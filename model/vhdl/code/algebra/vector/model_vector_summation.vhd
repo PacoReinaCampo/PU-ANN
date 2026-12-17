@@ -124,6 +124,8 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      summation_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT <= ZERO_DATA;
 
@@ -172,7 +174,11 @@ begin
             vector_in_int(to_integer(unsigned(index_loop)), to_integer(unsigned(index_l_loop))) <= DATA_IN;
 
             -- FSM Control
-            summation_ctrl_fsm_int <= ENDER_LENGTH_STATE;
+            if (unsigned(index_l_loop) = unsigned(LENGTH_IN)-unsigned(ONE_CONTROL)) then
+              summation_ctrl_fsm_int <= ENDER_STATE;
+            else
+              summation_ctrl_fsm_int <= ENDER_LENGTH_STATE;
+            end if;
           end if;
 
           -- Control Outputs

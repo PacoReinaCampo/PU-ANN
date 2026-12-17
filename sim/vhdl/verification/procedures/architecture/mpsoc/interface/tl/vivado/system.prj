@@ -1,0 +1,14 @@
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_arithmetic_vhdl_pkg.vhd
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_math_vhdl_pkg.vhd
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_core_vhdl_pkg.vhd
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_ann_controller_vhdl_pkg.vhd
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.vhd
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/top/accelerator_controller.vhd
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/architecture/pu/common/accelerator_pu.vhd
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/architecture/mpsoc/common/accelerator_mpsoc.vhd
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/architecture/mpsoc/interface/tl/accelerator_mpsoc_tl.vhd
+vhdl2008 work ../../../../../../../../../verification/procedures/vhdl/library/ann_accelerator_vectors.vhd
+vhdl2008 work ../../../../../../../../../verification/procedures/vhdl/application/architecture/mpsoc/common/ann_accelerator_mpsoc_steps.vhd
+vhdl2008 work ../../../../../../../../../verification/procedures/vhdl/application/architecture/mpsoc/interface/tl/ann_accelerator_mpsoc_tl_design.vhd
+vhdl2008 work ../../../../../../../../../verification/procedures/vhdl/library/architecture/mpsoc/common/ann_accelerator_mpsoc_procedures_clock.vhd
+vhdl2008 work ../../../../../../../../../verification/procedures/vhdl/library/architecture/mpsoc/interface/tl/ann_accelerator_mpsoc_tl_procedures_testbench.vhd

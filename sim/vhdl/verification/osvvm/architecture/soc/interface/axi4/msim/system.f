@@ -1,0 +1,17 @@
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_arithmetic_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_math_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_core_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_ann_controller_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.vhd
+../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/top/accelerator_controller.vhd
+../../../../../../../../../rtl/vhdl/code/architecture/pu/common/accelerator_pu.vhd
+../../../../../../../../../rtl/vhdl/code/architecture/soc/common/accelerator_soc.vhd
+../../../../../../../../../rtl/vhdl/code/architecture/soc/interface/axi4/accelerator_soc_axi4.vhd
+../../../../../../../../../verification/procedures/vhdl/library/ann_accelerator_vectors.vhd
+../../../../../../../../../verification/procedures/vhdl/application/architecture/soc/common/ann_accelerator_soc_steps.vhd
+../../../../../../../../../verification/procedures/vhdl/application/architecture/soc/interface/axi4/ann_accelerator_soc_axi4_design.vhd
+../../../../../../../../../verification/osvvm/library/ann_accelerator_coverage_pkg.vhd
+../../../../../../../../../verification/osvvm/application/architecture/soc/common/ann_accelerator_soc_osvvm_monitor.vhd
+../../../../../../../../../verification/osvvm/application/architecture/soc/interface/axi4/ann_accelerator_soc_axi4_osvvm_design.vhd
+../../../../../../../../../verification/osvvm/library/architecture/soc/common/ann_accelerator_soc_osvvm_clock.vhd
+../../../../../../../../../verification/osvvm/library/architecture/soc/interface/axi4/ann_accelerator_soc_axi4_osvvm_testbench.vhd

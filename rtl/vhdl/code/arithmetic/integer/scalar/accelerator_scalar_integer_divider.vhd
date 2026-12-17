@@ -90,10 +90,9 @@ architecture accelerator_scalar_integer_divider_architecture of accelerator_scal
   signal divider_ctrl_fsm_int : divider_ctrl_fsm;
 
   -- Data Internal
-  signal divider_int : std_logic_vector(DATA_SIZE-1 downto 0);
-
-  -- Control Internal
-  signal index_loop : std_logic_vector(DATA_SIZE-1 downto 0);
+  signal quotient, divisor, residual : unsigned(DATA_SIZE-1 downto 0);
+  signal negative_q, negative_r : std_logic;
+  signal remaining : natural range 0 to DATA_SIZE;
 
 begin
 
@@ -101,132 +100,55 @@ begin
   -- Body
   ------------------------------------------------------------------------------
 
-  -- DATA_OUT = DATA_A_IN / DATA_B_IN
-
-  -- CONTROL
+  -- Restoring division, one quotient bit per clock. The remainder follows A.
+  -- Division by zero returns quotient 1 and remainder 0.
   ctrl_fsm : process(CLK, RST)
+    variable trial : unsigned(DATA_SIZE-1 downto 0);
   begin
     if (RST = '0') then
-      -- Data Outputs
-      DATA_OUT      <= ZERO_SDATA;
-      REMAINDER_OUT <= ZERO_SDATA;
-
-      -- Control Outputs
+      divider_ctrl_fsm_int <= STARTER_STATE;
+      DATA_OUT      <= (others => '0');
+      REMAINDER_OUT <= (others => '0');
+      READY         <= '0';
+    elsif rising_edge(CLK) then
       READY <= '0';
-
-      -- Data Internal
-      divider_int <= ZERO_SDATA;
-
-      -- Control Internal
-      index_loop <= ZERO_SDATA;
-
-    elsif (rising_edge(CLK)) then
-
       case divider_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
-          -- Control Outputs
-          READY <= '0';
-
+        when STARTER_STATE =>
           if (START = '1') then
-            -- Data Internal
-            divider_int <= ZERO_SDATA;
-
-            -- Control Internal
-            index_loop <= DATA_A_IN;
-
-            -- FSM Control
+            quotient   <= unsigned(abs(signed(DATA_A_IN)));
+            divisor    <= unsigned(abs(signed(DATA_B_IN)));
+            residual   <= (others => '0');
+            negative_q <= DATA_A_IN(DATA_SIZE-1) xor DATA_B_IN(DATA_SIZE-1);
+            negative_r <= DATA_A_IN(DATA_SIZE-1);
+            remaining  <= DATA_SIZE;
             divider_ctrl_fsm_int <= ENDER_STATE;
           end if;
 
-        when ENDER_STATE =>             -- STEP 1
-
-          if (signed(DATA_B_IN) = signed(ZERO_SDATA)) then
-            -- Data Outputs
-            DATA_OUT      <= ONE_SDATA;
-            REMAINDER_OUT <= ZERO_SDATA;
-
-            -- Control Outputs
-            READY <= '1';
-
-            -- FSM Control
+        when ENDER_STATE =>
+          if divisor = 0 then
+            DATA_OUT      <= std_logic_vector(to_unsigned(1, DATA_SIZE));
+            REMAINDER_OUT <= (others => '0');
+            READY         <= '1';
             divider_ctrl_fsm_int <= STARTER_STATE;
-          elsif (DATA_A_IN(DATA_SIZE-1) = '0' and DATA_B_IN(DATA_SIZE-1) = '0') then
-            if (signed(DATA_B_IN) > signed(index_loop)) then
-              -- Data Outputs
-              DATA_OUT      <= divider_int;
-              REMAINDER_OUT <= index_loop;
-
-              -- Control Outputs
-              READY <= '1';
-
-              -- FSM Control
-              divider_ctrl_fsm_int <= STARTER_STATE;
+          elsif remaining = 0 then
+            DATA_OUT      <= std_logic_vector(quotient);
+            REMAINDER_OUT <= std_logic_vector(residual);
+            if negative_q = '1' then DATA_OUT <= std_logic_vector(-signed(quotient)); end if;
+            if negative_r = '1' then REMAINDER_OUT <= std_logic_vector(-signed(residual)); end if;
+            READY <= '1';
+            divider_ctrl_fsm_int <= STARTER_STATE;
+          else
+            trial := shift_left(residual, 1);
+            trial(0) := quotient(DATA_SIZE-1);
+            quotient <= shift_left(quotient, 1);
+            if trial >= divisor then
+              residual <= trial - divisor;
+              quotient(0) <= '1';
             else
-              -- Data Internal
-              divider_int <= std_logic_vector(signed(divider_int) + signed(ONE_SDATA));
-
-              -- Control Internal
-              index_loop <= std_logic_vector(signed(index_loop) - signed(DATA_B_IN));
+              residual <= trial;
             end if;
-          elsif (DATA_A_IN(DATA_SIZE-1) = '1' and DATA_B_IN(DATA_SIZE-1) = '0') then
-            if (signed(index_loop)+signed(DATA_B_IN) > signed(ZERO_SDATA)) then
-              -- Data Outputs
-              DATA_OUT      <= divider_int;
-              REMAINDER_OUT <= index_loop;
-
-              -- Control Outputs
-              READY <= '1';
-
-              -- FSM Control
-              divider_ctrl_fsm_int <= STARTER_STATE;
-            else
-              -- Data Internal
-              divider_int <= std_logic_vector(signed(divider_int) - signed(ONE_SDATA));
-
-              -- Control Internal
-              index_loop <= std_logic_vector(signed(index_loop) + signed(DATA_B_IN));
-            end if;
-          elsif (DATA_A_IN(DATA_SIZE-1) = '0' and DATA_B_IN(DATA_SIZE-1) = '1') then
-            if (signed(index_loop)+signed(DATA_B_IN) < signed(ZERO_SDATA)) then
-              -- Data Outputs
-              DATA_OUT      <= divider_int;
-              REMAINDER_OUT <= index_loop;
-
-              -- Control Outputs
-              READY <= '1';
-
-              -- FSM Control
-              divider_ctrl_fsm_int <= STARTER_STATE;
-            else
-              -- Data Internal
-              divider_int <= std_logic_vector(signed(divider_int) - signed(ONE_SDATA));
-
-              -- Control Internal
-              index_loop <= std_logic_vector(signed(index_loop) + signed(DATA_B_IN));
-            end if;
-          elsif (DATA_A_IN(DATA_SIZE-1) = '1' and DATA_B_IN(DATA_SIZE-1) = '1') then
-            if (signed(DATA_B_IN) < signed(index_loop)) then
-              -- Data Outputs
-              DATA_OUT      <= divider_int;
-              REMAINDER_OUT <= index_loop;
-
-              -- Control Outputs
-              READY <= '1';
-
-              -- FSM Control
-              divider_ctrl_fsm_int <= STARTER_STATE;
-            else
-              -- Data Internal
-              divider_int <= std_logic_vector(signed(divider_int) + signed(ONE_SDATA));
-
-              -- Control Internal
-              index_loop <= std_logic_vector(signed(index_loop) - signed(DATA_B_IN));
-            end if;
+            remaining <= remaining - 1;
           end if;
-
-        when others =>
-          -- FSM Control
-          divider_ctrl_fsm_int <= STARTER_STATE;
       end case;
     end if;
   end process;

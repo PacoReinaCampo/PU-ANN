@@ -125,6 +125,8 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      divider_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT      <= ZERO_DATA;
       REMAINDER_OUT <= ZERO_DATA;

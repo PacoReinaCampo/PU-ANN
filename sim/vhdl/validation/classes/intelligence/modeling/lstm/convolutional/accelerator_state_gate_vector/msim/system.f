@@ -42,6 +42,28 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../../../validation/classes/application/intelligence/modeling/lstm/convolutional/accelerator_state_gate_vector/accelerator_design.sv
-
-../../../../../../../../../validation/classes/library/intelligence/modeling/lstm/convolutional/accelerator_state_gate_vector/accelerator_testbench.sv
+../../../../../../../../../../model/verilog/code/pkg/model_arithmetic_verilog_pkg.sv
+../../../../../../../../../../model/verilog/code/pkg/model_math_verilog_pkg.sv
+../../../../../../../../../../model/verilog/code/pkg/model_ann_controller_verilog_pkg.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/ann/components/model_masked_multi_head_attention.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/ann/components/model_masked_scaled_dot_product_attention.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/ann/components/model_multi_head_attention.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/ann/components/model_scaled_dot_product_attention.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/ann/functions/model_layer_norm.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/ann/functions/model_positional_encoding.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/ann/inputs/model_inputs_vector.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/ann/inputs/model_keys_vector.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/ann/inputs/model_queries_vector.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/ann/inputs/model_values_vector.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/ann/top/model_controller.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/ann/top/model_decoder.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/ann/top/model_encoder.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/ann/controller/fnn/standard/model_fnn.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/ann/controller/lstm/standard/model_lstm.sv
+../../../../../../../../../../model/verilog/code/pkg/model_lstm_controller_verilog_pkg.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/lstm/convolutional/model_state_gate_vector.sv
+../../../../../../../../../../validation/tasks/verilog/library/ann_model_vectors.sv
+../../../../../../../../../../validation/tasks/verilog/application/intelligence/ann_model_intelligence_design.sv
+../../../../../../../../../../validation/classes/library/ann_model_classes_pkg.sv
+../../../../../../../../../../validation/classes/application/intelligence/ann_model_intelligence_classes_design.sv
+../../../../../../../../../../validation/classes/library/intelligence/ann_model_intelligence_classes_testbench.sv

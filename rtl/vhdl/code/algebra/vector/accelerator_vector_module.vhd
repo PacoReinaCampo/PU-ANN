@@ -43,7 +43,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_math_vhdl_pkg.all;
+use work.accelerator_core_vhdl_pkg.all;
 
 entity accelerator_vector_module is
   generic (
@@ -75,37 +75,36 @@ end entity;
 architecture accelerator_vector_module_architecture of accelerator_vector_module is
 
   ------------------------------------------------------------------------------
+  -- Functionality
+  ------------------------------------------------------------------------------
+
+  -- Euclidean norm. DATA_ENABLE requests a sample and DATA_OUT_ENABLE marks the result.
+  -- Dimensions and scalar inputs are latched on START. Each request accepts one sample.
+
+  ------------------------------------------------------------------------------
   -- Types
   ------------------------------------------------------------------------------
 
-  -- Finite State Machine
-  type module_ctrl_fsm is (
-    STARTER_STATE,                      -- STEP 0
-    INPUT_STATE,                        -- STEP 1
-    ENDER_STATE,                        -- STEP 3
-    CLEAN_STATE,                        -- STEP 5
-    OPERATION_STATE                     -- STEP 8
+  constant MAX_DIM : positive := 2**CONTROL_SIZE-1;
+  type controller_fsm is (
+    STARTER_STATE,
+    INPUT_STATE,
+    CLEAR_STATE,
+    SUM_STATE,
+    OUTPUT_STATE
     );
-
-  -- Buffer
-  type vector_buffer is array (CONTROL_SIZE-1 downto 0) of std_logic_vector(DATA_SIZE-1 downto 0);
-
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
-  -- Finite State Machine
-  signal module_ctrl_fsm_int : module_ctrl_fsm;
+  signal state : controller_fsm;
+  signal len_i : natural range 0 to MAX_DIM;
+  signal idx_i : natural range 0 to MAX_DIM;
+  signal count_data : natural range 0 to MAX_DIM;
 
-  -- Buffer
-  signal vector_int : vector_buffer;
-
-  -- Control Internal
-  signal index_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  signal squares : ann_word;
+  signal data_buf : ann_buffer(0 to MAX_DIM-1);
 
 begin
 
@@ -113,117 +112,68 @@ begin
   -- Body
   ------------------------------------------------------------------------------
 
-  -- DATA_OUT = module(DATA_IN)
-
-  -- CONTROL
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
-      -- Data Outputs
-      DATA_OUT <= ZERO_DATA;
-
-      -- Control Outputs
+      state <= STARTER_STATE;
       READY <= '0';
-
       DATA_ENABLE <= '0';
-
       DATA_OUT_ENABLE <= '0';
+      DATA_OUT <= ZERO_DATA;
+      idx_i <= 0;
+      len_i <= 0;
+      count_data <= 0;
+    elsif rising_edge(CLK) then
+      READY <= '0';
+      DATA_ENABLE <= '0';
+      DATA_OUT_ENABLE <= '0';
+      case state is
 
-      -- Control Internal
-      index_loop <= ZERO_CONTROL;
-
-    elsif (rising_edge(CLK)) then
-
-      case module_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
-          -- Control Outputs
-          READY <= '0';
-
-          DATA_ENABLE <= '0';
-
-          DATA_OUT_ENABLE <= '0';
-
+        when STARTER_STATE =>
           if (START = '1') then
-            -- Control Outputs
-            DATA_ENABLE <= '1';
-
-            -- Control Internal
-            index_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            module_ctrl_fsm_int <= INPUT_STATE;
+            len_i <= to_integer(unsigned(LENGTH_IN));
+            idx_i <= 0;
+            if (to_integer(unsigned(LENGTH_IN)) = 0) then
+              READY <= '1';
+            else
+              count_data <= 0;
+              DATA_ENABLE <= '1';
+              state <= INPUT_STATE;
+            end if;
           end if;
 
-        when INPUT_STATE =>             -- STEP 2
-
-          if (DATA_IN_ENABLE = '1') then
-            -- Data Inputs
-            vector_int(to_integer(unsigned(index_loop))) <= DATA_IN;
-
-            -- FSM Control
-            module_ctrl_fsm_int <= ENDER_STATE;
+        when INPUT_STATE =>
+          if (count_data < len_i and DATA_IN_ENABLE = '1') then
+            data_buf(count_data) <= DATA_IN;
+            count_data <= count_data + 1;
+            if (count_data + 1 < len_i) then
+              DATA_ENABLE <= '1';
+            end if;
+          end if;
+          if (count_data = len_i) then
+            state <= CLEAR_STATE;
           end if;
 
-          -- Control Outputs
-          DATA_ENABLE <= '0';
+        when CLEAR_STATE =>
+          squares <= ZERO_DATA;
+          state <= SUM_STATE;
 
-        when ENDER_STATE =>             -- STEP 4
-
-          if (unsigned(index_loop) = unsigned(LENGTH_IN)-unsigned(ONE_CONTROL)) then
-            -- Control Internal
-            index_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            module_ctrl_fsm_int <= CLEAN_STATE;
+        when SUM_STATE =>
+          squares <= fp_add(squares, fp_mul(data_buf(idx_i), data_buf(idx_i)));
+          if (idx_i + 1 = len_i) then
+            idx_i <= 0;
+            state <= OUTPUT_STATE;
           else
-            -- Control Internal
-            index_loop <= std_logic_vector(unsigned(index_loop)+unsigned(ONE_CONTROL));
-
-            -- Control Outputs
-            DATA_ENABLE <= '1';
-
-            -- FSM Control
-            module_ctrl_fsm_int <= INPUT_STATE;
+            idx_i <= idx_i + 1;
           end if;
 
-        when CLEAN_STATE =>             -- STEP 5
-
-          -- Control Outputs
-          DATA_ENABLE <= '0';
-
-          DATA_OUT_ENABLE <= '0';
-
-          -- FSM Control
-          module_ctrl_fsm_int <= OPERATION_STATE;
-
-        when OPERATION_STATE =>         -- STEP 8
-
-          if (unsigned(index_loop) = unsigned(LENGTH_IN)-unsigned(ONE_CONTROL)) then
-            -- Control Outputs
-            READY <= '1';
-
-            -- Control Internal
-            index_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            module_ctrl_fsm_int <= STARTER_STATE;
-          else
-            -- Control Internal
-            index_loop <= std_logic_vector(unsigned(index_loop)+unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            module_ctrl_fsm_int <= CLEAN_STATE;
-          end if;
-
-          -- Data Outputs
-          DATA_OUT <= vector_int(to_integer(unsigned(index_loop)));
-
-          -- Control Outputs
+        when OUTPUT_STATE =>
+          DATA_OUT <= fp_sqrt(squares);
           DATA_OUT_ENABLE <= '1';
+          state <= STARTER_STATE;
+          READY <= '1';
 
-        when others =>
-          -- FSM Control
-          module_ctrl_fsm_int <= STARTER_STATE;
+        when others => state <= STARTER_STATE;
       end case;
     end if;
   end process;

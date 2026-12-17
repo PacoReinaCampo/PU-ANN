@@ -118,12 +118,15 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      module_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT <= ZERO_DATA;
 
       -- Control Outputs
       READY <= '0';
 
+      DATA_ENABLE <= '0';
       DATA_OUT_ENABLE <= '0';
 
       -- Control Internal

@@ -42,6 +42,14 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-sv work ../../../../../../../../verification/classes/application/algebra/scalar/accelerator_scalar_multiplication/accelerator_design.sv
-
-sv work ../../../../../../../../verification/classes/library/algebra/scalar/accelerator_scalar_multiplication/accelerator_testbench.sv
+sv work ../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_arithmetic_verilog_pkg.sv
+sv work ../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_math_verilog_pkg.sv
+sv work ../../../../../../../../rtl/verilog/code/arithmetic/float/scalar/accelerator_scalar_float_adder.sv
+sv work ../../../../../../../../rtl/verilog/code/arithmetic/float/scalar/accelerator_scalar_float_multiplier.sv
+sv work ../../../../../../../../rtl/verilog/code/algebra/vector/accelerator_dot_product.sv
+sv work ../../../../../../../../rtl/verilog/code/algebra/matrix/accelerator_matrix_transpose.sv
+sv work ../../../../../../../../verification/tasks/verilog/library/ann_accelerator_vectors.sv
+sv work ../../../../../../../../verification/tasks/verilog/application/algebra/ann_accelerator_algebra_design.sv
+sv work ../../../../../../../../verification/classes/library/ann_accelerator_classes_pkg.sv
+sv work ../../../../../../../../verification/classes/application/algebra/ann_accelerator_algebra_classes_design.sv
+sv work ../../../../../../../../verification/classes/library/algebra/ann_accelerator_algebra_classes_testbench.sv

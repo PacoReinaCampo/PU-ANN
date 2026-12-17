@@ -42,8 +42,6 @@ package peripheral_apb4_pkg;
 
   localparam PADDR_SIZE = 32;
   localparam PDATA_SIZE = 32;
-
-  // Address Test
-  localparam APB_ADDRESS_TEST = 32'h0000000F;
+  localparam [31:0] APB_ADDRESS_TEST = 32'h0000000F;
 
 endpackage

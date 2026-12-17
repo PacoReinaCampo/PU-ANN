@@ -42,8 +42,15 @@
 ##                                                                               ##
 ###################################################################################
 
++define+UVM_NO_DPI
 +incdir+../../../../../../../../validation/uvm/src
-
-../../../../../../../../validation/uvm/application/math/matrix/accelerator_matrix_deviation_function/accelerator_design.sv
-
-../../../../../../../../validation/uvm/library/math/matrix/accelerator_matrix_deviation_function/accelerator_uvm_testbench.sv
+../../../../../../../../validation/uvm/src/uvm_pkg.sv
+../../../../../../../../model/verilog/code/pkg/model_arithmetic_verilog_pkg.sv
+../../../../../../../../model/verilog/code/pkg/model_math_verilog_pkg.sv
+../../../../../../../../model/verilog/code/math/scalar/model_scalar_cosh_function.sv
+../../../../../../../../model/verilog/code/math/scalar/model_scalar_sinh_function.sv
+../../../../../../../../validation/tasks/verilog/library/ann_model_vectors.sv
+../../../../../../../../validation/tasks/verilog/application/math/ann_model_math_design.sv
+../../../../../../../../validation/uvm/library/ann_model_uvm_pkg.sv
+../../../../../../../../validation/uvm/application/math/ann_model_math_uvm_design.sv
+../../../../../../../../validation/uvm/library/math/ann_model_math_uvm_testbench.sv

@@ -40,29 +40,29 @@
 
 package peripheral_axi4_pkg;
 
-  localparam AXI_ID_WIDTH   = 10;
-  localparam AXI_ADDR_WIDTH = 64;
-  localparam AXI_DATA_WIDTH = 64;
-  localparam AXI_STRB_WIDTH = 8;
+  localparam AXI_ID_WIDTH   = 4;
+  localparam AXI_ADDR_WIDTH = 32;
+  localparam AXI_DATA_WIDTH = 32;
+  localparam AXI_STRB_WIDTH = 4;
   localparam AXI_USER_WIDTH = 10;
 
   // Burst length specifies the number of data transfers that occur within each burst
-  localparam AXI_BURST_LENGTH_1 = 4'h0;
-  localparam AXI_BURST_LENGTH_2 = 4'h1;
-  localparam AXI_BURST_LENGTH_3 = 4'h2;
-  localparam AXI_BURST_LENGTH_4 = 4'h3;
-  localparam AXI_BURST_LENGTH_5 = 4'h4;
-  localparam AXI_BURST_LENGTH_6 = 4'h5;
-  localparam AXI_BURST_LENGTH_7 = 4'h6;
-  localparam AXI_BURST_LENGTH_8 = 4'h7;
-  localparam AXI_BURST_LENGTH_9 = 4'h8;
-  localparam AXI_BURST_LENGTH_10 = 4'h9;
-  localparam AXI_BURST_LENGTH_11 = 4'hA;
-  localparam AXI_BURST_LENGTH_12 = 4'hB;
-  localparam AXI_BURST_LENGTH_13 = 4'hC;
-  localparam AXI_BURST_LENGTH_14 = 4'hD;
-  localparam AXI_BURST_LENGTH_15 = 4'he;
-  localparam AXI_BURST_LENGTH_16 = 4'hF;
+  localparam AXI_BURST_LENGTH_1 = 8'h00;
+  localparam AXI_BURST_LENGTH_2 = 8'h01;
+  localparam AXI_BURST_LENGTH_3 = 8'h02;
+  localparam AXI_BURST_LENGTH_4 = 8'h03;
+  localparam AXI_BURST_LENGTH_5 = 8'h04;
+  localparam AXI_BURST_LENGTH_6 = 8'h05;
+  localparam AXI_BURST_LENGTH_7 = 8'h06;
+  localparam AXI_BURST_LENGTH_8 = 8'h07;
+  localparam AXI_BURST_LENGTH_9 = 8'h08;
+  localparam AXI_BURST_LENGTH_10 = 8'h09;
+  localparam AXI_BURST_LENGTH_11 = 8'h0A;
+  localparam AXI_BURST_LENGTH_12 = 8'h0B;
+  localparam AXI_BURST_LENGTH_13 = 8'h0C;
+  localparam AXI_BURST_LENGTH_14 = 8'h0D;
+  localparam AXI_BURST_LENGTH_15 = 8'h0e;
+  localparam AXI_BURST_LENGTH_16 = 8'h0F;
 
   // Burst Size specifies the maximum number of data bytes to transfer in each beat, or data transfer, within a burst
   localparam AXI_BURST_SIZE_BYTE = 3'b000;
@@ -81,10 +81,8 @@ package peripheral_axi4_pkg;
   localparam AXI_BURST_TYPE_RSRV = 2'b11;
 
   // Lock Type
-  localparam AXI_LOCK_NORMAL = 2'b00;
-  localparam AXI_LOCK_EXCLUSIVE = 2'b01;
-  localparam AXI_LOCK_LOCKED = 2'b10;
-  localparam AXI_LOCK__RESERVED = 2'b11;
+  localparam AXI_LOCK_NORMAL = 1'b0;
+  localparam AXI_LOCK_EXCLUSIVE = 1'b1;
 
   // Protection Type
   localparam AXI_PROTECTION_NORMAL = 3'b000;
@@ -98,7 +96,7 @@ package peripheral_axi4_pkg;
   localparam AXI_RESPONSE_OKAY = 2'b00;
   localparam AXI_RESPONSE_EXOKAY = 2'b01;
   localparam AXI_RESPONSE_SLAVE_ERROR = 2'b10;
-  localparam AXI_RESPONSE_DECODE_ERROR = 2'b10;
+  localparam AXI_RESPONSE_DECODE_ERROR = 2'b11;
 
   // Address Test
   localparam AXI_ADDRESS_TEST = 32'h0000000F;

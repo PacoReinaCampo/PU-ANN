@@ -43,7 +43,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_math_vhdl_pkg.all;
+use work.accelerator_core_vhdl_pkg.all;
 
 entity accelerator_tensor_inverse is
   generic (
@@ -83,47 +83,57 @@ end entity;
 architecture accelerator_tensor_inverse_architecture of accelerator_tensor_inverse is
 
   ------------------------------------------------------------------------------
+  -- Functionality
+  ------------------------------------------------------------------------------
+
+  -- Gauss-Jordan elimination with partial pivoting on the last two axes.
+  -- Return zeros for a singular slice. Empty or non-square inputs finish without data.
+  -- Dimensions and scalar inputs are latched on START. Each request accepts one sample.
+
+  ------------------------------------------------------------------------------
   -- Types
   ------------------------------------------------------------------------------
 
-  -- Finite State Machine
-  type inverse_ctrl_fsm is (
-    STARTER_STATE,                      -- STEP 0
-    INPUT_I_STATE,                      -- STEP 1
-    INPUT_J_STATE,                      -- STEP 2
-    INPUT_K_STATE,                      -- STEP 3
-    ENDER_I_STATE,                      -- STEP 4
-    ENDER_J_STATE,                      -- STEP 5
-    ENDER_K_STATE,                      -- STEP 6
-    CLEAN_I_STATE,                      -- STEP 7
-    CLEAN_J_STATE,                      -- STEP 8
-    CLEAN_K_STATE,                      -- STEP 9
-    OPERATION_I_STATE,                  -- STEP 10
-    OPERATION_J_STATE,                  -- STEP 11
-    OPERATION_K_STATE                   -- STEP 12
+  constant MAX_DIM : positive := 2**CONTROL_SIZE-1;
+  type controller_fsm is (
+    STARTER_STATE,
+    INPUT_STATE,
+    IDENTITY_STATE,
+    START_PIVOT_STATE,
+    FIND_PIVOT_STATE,
+    EXCHANGE_STATE,
+    PIVOT_STATE,
+    NORMALIZE_STATE,
+    ELIMINATE_LOAD_STATE,
+    ELIMINATE_SUBTRACT_STATE,
+    ELIMINATE_NEXT_STATE,
+    NEXT_COLUMN_STATE,
+    OUTPUT_STATE,
+    NEXT_SLICE_STATE
     );
-
-  -- Buffer
-  type tensor_buffer is array (CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0) of std_logic_vector(DATA_SIZE-1 downto 0);
-
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
-  -- Finite State Machine
-  signal inverse_ctrl_fsm_int : inverse_ctrl_fsm;
+  signal state : controller_fsm;
+  signal len_i : natural range 0 to MAX_DIM;
+  signal len_j : natural range 0 to MAX_DIM;
+  signal len_k : natural range 0 to MAX_DIM;
+  signal idx_h : natural range 0 to MAX_DIM;
+  signal idx_i : natural range 0 to MAX_DIM;
+  signal idx_j : natural range 0 to MAX_DIM;
+  signal idx_k : natural range 0 to MAX_DIM;
+  signal idx_p : natural range 0 to MAX_DIM;
+  signal count_data : natural range 0 to MAX_DIM*MAX_DIM*MAX_DIM;
+  signal pos_data_1 : natural range 0 to MAX_DIM;
+  signal pos_data_2 : natural range 0 to MAX_DIM;
 
-  -- Buffer
-  signal tensor_int : tensor_buffer;
-
-  -- Control Internal
-  signal index_i_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_j_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_k_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  signal pivot_value : ann_word;
+  signal factor : ann_word;
+  signal singular : std_logic;
+  signal data_buf : ann_buffer(0 to MAX_DIM*MAX_DIM*MAX_DIM-1);
+  signal inv_buf : ann_buffer(0 to MAX_DIM*MAX_DIM*MAX_DIM-1);
 
 begin
 
@@ -131,293 +141,227 @@ begin
   -- Body
   ------------------------------------------------------------------------------
 
-  -- DATA_OUT = inverse(DATA_IN)
-
-  -- CONTROL
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
-      -- Data Outputs
-      DATA_OUT <= ZERO_DATA;
-
-      -- Control Outputs
+      state <= STARTER_STATE;
       READY <= '0';
-
       DATA_I_ENABLE <= '0';
       DATA_J_ENABLE <= '0';
       DATA_K_ENABLE <= '0';
-
       DATA_OUT_I_ENABLE <= '0';
       DATA_OUT_J_ENABLE <= '0';
       DATA_OUT_K_ENABLE <= '0';
+      DATA_OUT <= ZERO_DATA;
+      idx_h <= 0;
+      idx_i <= 0;
+      idx_j <= 0;
+      idx_k <= 0;
+      idx_p <= 0;
+      singular <= '0';
+      len_i <= 0;
+      len_j <= 0;
+      len_k <= 0;
+      count_data <= 0;
+      pos_data_1 <= 0;
+      pos_data_2 <= 0;
+    elsif rising_edge(CLK) then
+      READY <= '0';
+      DATA_I_ENABLE <= '0';
+      DATA_J_ENABLE <= '0';
+      DATA_K_ENABLE <= '0';
+      DATA_OUT_I_ENABLE <= '0';
+      DATA_OUT_J_ENABLE <= '0';
+      DATA_OUT_K_ENABLE <= '0';
+      case state is
 
-      -- Control Internal
-      index_i_loop <= ZERO_CONTROL;
-      index_j_loop <= ZERO_CONTROL;
-      index_k_loop <= ZERO_CONTROL;
-
-    elsif (rising_edge(CLK)) then
-
-      case inverse_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
-          -- Control Outputs
-          READY <= '0';
-
-          DATA_OUT_I_ENABLE <= '0';
-          DATA_OUT_J_ENABLE <= '0';
-          DATA_OUT_K_ENABLE <= '0';
-
+        when STARTER_STATE =>
           if (START = '1') then
-            -- Control Outputs
-            DATA_I_ENABLE <= '1';
-            DATA_J_ENABLE <= '1';
-            DATA_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_i_loop <= ZERO_CONTROL;
-            index_j_loop <= ZERO_CONTROL;
-            index_k_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            inverse_ctrl_fsm_int <= INPUT_I_STATE;
-          else
-            -- Control Outputs
-            DATA_I_ENABLE <= '0';
-            DATA_J_ENABLE <= '0';
-            DATA_K_ENABLE <= '0';
-          end if;
-
-        when INPUT_I_STATE =>           -- STEP 1
-
-          if ((DATA_IN_I_ENABLE = '1') and (DATA_IN_J_ENABLE = '1') and (DATA_IN_K_ENABLE = '1')) then
-            -- Data Inputs
-            tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_IN;
-
-            -- FSM Control
-            inverse_ctrl_fsm_int <= ENDER_K_STATE;
-          end if;
-
-          -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
-
-        when INPUT_J_STATE =>           -- STEP 2
-
-          if ((DATA_IN_J_ENABLE = '1') and (DATA_IN_K_ENABLE = '1')) then
-            -- Data Inputs
-            tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_IN;
-
-            -- FSM Control
-            if (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
-              inverse_ctrl_fsm_int <= ENDER_J_STATE;
+            len_i <= to_integer(unsigned(SIZE_I_IN));
+            len_j <= to_integer(unsigned(SIZE_J_IN));
+            len_k <= to_integer(unsigned(SIZE_K_IN));
+            idx_h <= 0;
+            idx_i <= 0;
+            idx_j <= 0;
+            idx_k <= 0;
+            idx_p <= 0;
+            if (to_integer(unsigned(SIZE_I_IN)) = 0 or to_integer(unsigned(SIZE_J_IN)) = 0 or to_integer(unsigned(SIZE_K_IN)) = 0 or to_integer(unsigned(SIZE_J_IN)) /= to_integer(unsigned(SIZE_K_IN))) then
+              READY <= '1';
             else
-              inverse_ctrl_fsm_int <= ENDER_K_STATE;
+              count_data <= 0;
+              pos_data_1 <= 0;
+              pos_data_2 <= 0;
+              DATA_I_ENABLE <= '1';
+              DATA_J_ENABLE <= '1';
+              DATA_K_ENABLE <= '1';
+              state <= INPUT_STATE;
             end if;
           end if;
 
-          -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
-
-        when INPUT_K_STATE =>           -- STEP 3
-
-          if (DATA_IN_K_ENABLE = '1') then
-            -- Data Inputs
-            tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_IN;
-
-            -- FSM Control
-            if ((unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
-              inverse_ctrl_fsm_int <= ENDER_I_STATE;
-            elsif (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
-              inverse_ctrl_fsm_int <= ENDER_J_STATE;
+        when INPUT_STATE =>
+          if (count_data < len_i*len_j*len_k and DATA_IN_K_ENABLE = '1' and (DATA_IN_I_ENABLE = '1' or pos_data_1 /= 0 or pos_data_2 /= 0) and (DATA_IN_J_ENABLE = '1' or pos_data_2 /= 0)) then
+            data_buf(count_data) <= DATA_IN;
+            count_data <= count_data + 1;
+            if (count_data + 1 < len_i*len_j*len_k) then
+              if (pos_data_1 + 1 = len_j and pos_data_2 + 1 = len_k) then
+                DATA_I_ENABLE <= '1';
+              end if;
+              if (pos_data_2 + 1 = len_k) then
+                DATA_J_ENABLE <= '1';
+              end if;
+              DATA_K_ENABLE <= '1';
+            end if;
+            if (pos_data_2 + 1 = len_k) then
+              pos_data_2 <= 0;
+              if (pos_data_1 + 1 = len_j) then
+                pos_data_1 <= 0;
+              else
+                pos_data_1 <= pos_data_1 + 1;
+              end if;
             else
-              inverse_ctrl_fsm_int <= ENDER_K_STATE;
+              pos_data_2 <= pos_data_2 + 1;
             end if;
           end if;
-
-          -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
-
-        when ENDER_I_STATE =>           -- STEP 4
-
-          if ((unsigned(index_i_loop) = unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then  -- Control Internal
-            index_i_loop <= ZERO_CONTROL;
-            index_j_loop <= ZERO_CONTROL;
-            index_k_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            inverse_ctrl_fsm_int <= CLEAN_I_STATE;
-          elsif ((unsigned(index_i_loop) < unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then  -- Control Outputs
-            DATA_I_ENABLE <= '1';
-            DATA_J_ENABLE <= '1';
-            DATA_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_i_loop <= std_logic_vector(unsigned(index_i_loop)+unsigned(ONE_CONTROL));
-            index_j_loop <= ZERO_CONTROL;
-            index_k_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            inverse_ctrl_fsm_int <= INPUT_I_STATE;
+          if (count_data = len_i*len_j*len_k) then
+            state <= IDENTITY_STATE;
           end if;
 
-        when ENDER_J_STATE =>           -- STEP 5
-
-          if ((unsigned(index_j_loop) < unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then  -- Control Outputs
-            DATA_J_ENABLE <= '1';
-            DATA_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_j_loop <= std_logic_vector(unsigned(index_j_loop)+unsigned(ONE_CONTROL));
-            index_k_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            inverse_ctrl_fsm_int <= INPUT_J_STATE;
-          end if;
-
-        when ENDER_K_STATE =>           -- STEP 6
-
-          if (unsigned(index_k_loop) < unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then  -- Control Outputs
-            DATA_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_k_loop <= std_logic_vector(unsigned(index_k_loop)+unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            inverse_ctrl_fsm_int <= INPUT_K_STATE;
-          end if;
-
-        when CLEAN_I_STATE =>           -- STEP 7
-
-          -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
-
-          DATA_OUT_I_ENABLE <= '0';
-          DATA_OUT_J_ENABLE <= '0';
-          DATA_OUT_K_ENABLE <= '0';
-
-          -- FSM Control
-          inverse_ctrl_fsm_int <= OPERATION_K_STATE;
-
-        when CLEAN_J_STATE =>           -- STEP 8
-
-          -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
-
-          DATA_OUT_I_ENABLE <= '0';
-          DATA_OUT_J_ENABLE <= '0';
-          DATA_OUT_K_ENABLE <= '0';
-
-          -- FSM Control
-          if (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
-            inverse_ctrl_fsm_int <= OPERATION_J_STATE;
+        when IDENTITY_STATE =>
+          if (idx_j = idx_k) then
+            inv_buf(((idx_i*len_j + idx_j)*len_k + idx_k)) <= ONE_DATA;
           else
-            inverse_ctrl_fsm_int <= OPERATION_K_STATE;
+            inv_buf(((idx_i*len_j + idx_j)*len_k + idx_k)) <= ZERO_DATA;
           end if;
-
-        when CLEAN_K_STATE =>           -- STEP 9
-
-          -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
-
-          DATA_OUT_I_ENABLE <= '0';
-          DATA_OUT_J_ENABLE <= '0';
-          DATA_OUT_K_ENABLE <= '0';
-
-          -- FSM Control
-          if ((unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
-            inverse_ctrl_fsm_int <= OPERATION_I_STATE;
-          elsif (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
-            inverse_ctrl_fsm_int <= OPERATION_J_STATE;
+          singular <= '0';
+          if (idx_k + 1 = len_k) then
+            idx_k <= 0;
+            if (idx_j + 1 = len_k) then
+              idx_j <= 0;
+              state <= START_PIVOT_STATE;
+            else
+              idx_j <= idx_j + 1;
+            end if;
           else
-            inverse_ctrl_fsm_int <= OPERATION_K_STATE;
+            idx_k <= idx_k + 1;
           end if;
 
-        when OPERATION_I_STATE =>       -- STEP 10
+        when START_PIVOT_STATE =>
+          idx_p <= idx_h;
+          state <= FIND_PIVOT_STATE;
 
-          if ((unsigned(index_i_loop) = unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_k_loop)), to_integer(unsigned(index_j_loop)));
+        when FIND_PIVOT_STATE =>
+          -- Select the largest absolute pivot in the remaining rows.
+          if (unsigned(data_buf(((idx_i*len_j + idx_j)*len_k + idx_h))(62 downto 0)) > unsigned(data_buf(((idx_i*len_j + idx_p)*len_k + idx_h))(62 downto 0)) and idx_j >= idx_h) then
+            idx_p <= idx_j;
+          end if;
+          if (idx_j + 1 = len_k) then
+            idx_j <= 0;
+            state <= EXCHANGE_STATE;
+          else
+            idx_j <= idx_j + 1;
+          end if;
 
-            -- Control Outputs
+        when EXCHANGE_STATE =>
+          if (idx_p /= idx_h) then
+            data_buf(((idx_i*len_j + idx_p)*len_k + idx_k)) <= data_buf(((idx_i*len_j + idx_h)*len_k + idx_k));
+            data_buf(((idx_i*len_j + idx_h)*len_k + idx_k)) <= data_buf(((idx_i*len_j + idx_p)*len_k + idx_k));
+            inv_buf(((idx_i*len_j + idx_p)*len_k + idx_k)) <= inv_buf(((idx_i*len_j + idx_h)*len_k + idx_k));
+            inv_buf(((idx_i*len_j + idx_h)*len_k + idx_k)) <= inv_buf(((idx_i*len_j + idx_p)*len_k + idx_k));
+          end if;
+          if (idx_k + 1 = len_k) then
+            idx_k <= 0;
+            state <= PIVOT_STATE;
+          else
+            idx_k <= idx_k + 1;
+          end if;
+
+        when PIVOT_STATE =>
+          pivot_value <= data_buf(((idx_i*len_j + idx_h)*len_k + idx_h));
+          if (data_buf(((idx_i*len_j + idx_h)*len_k + idx_h)) = ZERO_DATA) then
+            singular <= '1';
+          end if;
+          state <= NORMALIZE_STATE;
+
+        when NORMALIZE_STATE =>
+          data_buf(((idx_i*len_j + idx_h)*len_k + idx_k)) <= fp_div(data_buf(((idx_i*len_j + idx_h)*len_k + idx_k)), pivot_value);
+          inv_buf(((idx_i*len_j + idx_h)*len_k + idx_k)) <= fp_div(inv_buf(((idx_i*len_j + idx_h)*len_k + idx_k)), pivot_value);
+          if (idx_k + 1 = len_k) then
+            idx_k <= 0;
+            state <= ELIMINATE_LOAD_STATE;
+          else
+            idx_k <= idx_k + 1;
+          end if;
+
+        when ELIMINATE_LOAD_STATE =>
+          factor <= data_buf(((idx_i*len_j + idx_j)*len_k + idx_h));
+          state <= ELIMINATE_SUBTRACT_STATE;
+
+        when ELIMINATE_SUBTRACT_STATE =>
+          if (idx_j /= idx_h) then
+            data_buf(((idx_i*len_j + idx_j)*len_k + idx_k)) <= fp_sub(data_buf(((idx_i*len_j + idx_j)*len_k + idx_k)), fp_mul(factor, data_buf(((idx_i*len_j + idx_h)*len_k + idx_k))));
+            inv_buf(((idx_i*len_j + idx_j)*len_k + idx_k)) <= fp_sub(inv_buf(((idx_i*len_j + idx_j)*len_k + idx_k)), fp_mul(factor, inv_buf(((idx_i*len_j + idx_h)*len_k + idx_k))));
+          end if;
+          if (idx_k + 1 = len_k) then
+            idx_k <= 0;
+            state <= ELIMINATE_NEXT_STATE;
+          else
+            idx_k <= idx_k + 1;
+          end if;
+
+        when ELIMINATE_NEXT_STATE =>
+          if (idx_j + 1 = len_k) then
+            idx_j <= 0;
+            state <= NEXT_COLUMN_STATE;
+          else
+            idx_j <= idx_j + 1;
+            state <= ELIMINATE_LOAD_STATE;
+          end if;
+
+        when NEXT_COLUMN_STATE =>
+          if (idx_h + 1 = len_k) then
+            idx_h <= 0;
+            state <= OUTPUT_STATE;
+          else
+            idx_h <= idx_h + 1;
+            state <= START_PIVOT_STATE;
+          end if;
+
+        when OUTPUT_STATE =>
+          if (singular = '1') then
+            DATA_OUT <= ZERO_DATA;
+          else
+            DATA_OUT <= inv_buf(((idx_i*len_j + idx_j)*len_k + idx_k));
+          end if;
+          if (idx_j = 0 and idx_k = 0) then
+            DATA_OUT_I_ENABLE <= '1';
+          end if;
+          if (idx_k = 0) then
+            DATA_OUT_J_ENABLE <= '1';
+          end if;
+          DATA_OUT_K_ENABLE <= '1';
+          if (idx_k + 1 = len_k) then
+            idx_k <= 0;
+            if (idx_j + 1 = len_k) then
+              idx_j <= 0;
+              state <= NEXT_SLICE_STATE;
+            else
+              idx_j <= idx_j + 1;
+            end if;
+          else
+            idx_k <= idx_k + 1;
+          end if;
+
+        when NEXT_SLICE_STATE =>
+          if (idx_i + 1 = len_i) then
+            idx_i <= 0;
+            state <= STARTER_STATE;
             READY <= '1';
-
-            DATA_OUT_I_ENABLE <= '1';
-            DATA_OUT_J_ENABLE <= '1';
-            DATA_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_i_loop <= ZERO_CONTROL;
-            index_j_loop <= ZERO_CONTROL;
-            index_k_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            inverse_ctrl_fsm_int <= STARTER_STATE;
-          elsif ((unsigned(index_i_loop) < unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_k_loop)), to_integer(unsigned(index_j_loop)));
-
-            -- Control Outputs
-            DATA_OUT_I_ENABLE <= '1';
-            DATA_OUT_J_ENABLE <= '1';
-            DATA_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_i_loop <= std_logic_vector(unsigned(index_i_loop)+unsigned(ONE_CONTROL));
-            index_j_loop <= ZERO_CONTROL;
-            index_k_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            inverse_ctrl_fsm_int <= CLEAN_I_STATE;
+          else
+            idx_i <= idx_i + 1;
+            state <= IDENTITY_STATE;
           end if;
 
-        when OPERATION_J_STATE =>       -- STEP 11
-
-          if ((unsigned(index_j_loop) < unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_k_loop)), to_integer(unsigned(index_j_loop)));
-
-            -- Control Outputs
-            DATA_OUT_J_ENABLE <= '1';
-            DATA_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_j_loop <= std_logic_vector(unsigned(index_j_loop)+unsigned(ONE_CONTROL));
-            index_k_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            inverse_ctrl_fsm_int <= CLEAN_J_STATE;
-          end if;
-
-        when OPERATION_K_STATE =>       -- STEP 12
-
-          if (unsigned(index_k_loop) < unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
-            -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_k_loop)), to_integer(unsigned(index_j_loop)));
-
-            -- Control Outputs
-            DATA_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_k_loop <= std_logic_vector(unsigned(index_k_loop)+unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            inverse_ctrl_fsm_int <= CLEAN_K_STATE;
-          end if;
-
-        when others =>
-          -- FSM Control
-          inverse_ctrl_fsm_int <= STARTER_STATE;
+        when others => state <= STARTER_STATE;
       end case;
     end if;
   end process;

@@ -1,0 +1,12 @@
+../../../../../../../../../model/verilog/code/pkg/model_arithmetic_verilog_pkg.sv
+../../../../../../../../../model/verilog/code/pkg/model_math_verilog_pkg.sv
+../../../../../../../../../model/verilog/code/pkg/model_ann_controller_verilog_pkg.sv
+../../../../../../../../../model/verilog/code/arithmetic/integer/scalar/model_scalar_integer_adder.sv
+../../../../../../../../../model/verilog/code/intelligence/modeling/ann/top/model_controller.sv
+../../../../../../../../../model/verilog/code/architecture/pu/common/model_pu.sv
+../../../../../../../../../model/verilog/code/architecture/pu/interface/ahb4/model_pu_ahb4.sv
+../../../../../../../../../validation/procedures/verilog/library/ann_model_vectors.sv
+../../../../../../../../../validation/procedures/verilog/application/architecture/pu/common/ann_model_pu_steps.sv
+../../../../../../../../../validation/procedures/verilog/application/architecture/pu/interface/ahb4/ann_model_pu_ahb4_design.sv
+../../../../../../../../../validation/procedures/verilog/library/architecture/pu/common/ann_model_pu_procedures_clock.sv
+../../../../../../../../../validation/procedures/verilog/library/architecture/pu/interface/ahb4/ann_model_pu_ahb4_procedures_testbench.sv

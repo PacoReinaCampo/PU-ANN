@@ -9,8 +9,8 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              Peripheral-ANN for MPSoC                                      //
+//              Artificial Neural Network for MPSoC                           //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2020-2021 by the author(s)
@@ -42,385 +42,268 @@ module accelerator_trainer #(
   parameter CONTROL_SIZE = 4
 ) (
   // GLOBAL
-  input CLK,
-  input RST,
+  input  wire  CLK,
+  input  wire  RST,
 
   // CONTROL
-  input      START,
-  output reg READY,
-
-  input X_IN_ENABLE,  // for l in 0 to L-1
-
-  output reg X_OUT_ENABLE,  // for l in 0 to L-1
-
-  input R_IN_I_ENABLE,  // for i in 0 to R-1 (read heads flow)
-  input R_IN_K_ENABLE,  // for k in 0 to W-1
-
-  output reg R_OUT_I_ENABLE,  // for i in 0 to R-1 (read heads flow)
-  output reg R_OUT_K_ENABLE,  // for k in 0 to W-1
-
-  input H_IN_ENABLE,  // for l in 0 to L-1
-
-  output reg H_OUT_ENABLE,  // for l in 0 to L-1
-
-  output reg W_OUT_L_ENABLE,  // for l in 0 to L-1
-  output reg W_OUT_X_ENABLE,  // for x in 0 to X-1
-
-  output reg K_OUT_I_ENABLE,  // for i in 0 to R-1 (read heads flow)
-  output reg K_OUT_L_ENABLE,  // for l in 0 to L-1
-  output reg K_OUT_K_ENABLE,  // for k in 0 to W-1
-
-  output reg U_OUT_L_ENABLE,  // for l in 0 to L-1
-  output reg U_OUT_P_ENABLE,  // for p in 0 to L-1
-
-  output reg B_OUT_ENABLE,  // for l in 0 to L-1
+  input  wire  START,
+  output logic READY,
+  input  wire  X_IN_T_ENABLE,
+  input  wire  X_IN_X_ENABLE,
+  output logic X_OUT_T_ENABLE,
+  output logic X_OUT_X_ENABLE,
+  output logic W_OUT_L_ENABLE,
+  output logic W_OUT_X_ENABLE,
+  output logic B_OUT_L_ENABLE,
 
   // DATA
-  input [DATA_SIZE-1:0] SIZE_X_IN,
-  input [DATA_SIZE-1:0] SIZE_W_IN,
-  input [DATA_SIZE-1:0] SIZE_L_IN,
-  input [DATA_SIZE-1:0] SIZE_R_IN,
-
-  input [DATA_SIZE-1:0] X_IN,
-  input [DATA_SIZE-1:0] R_IN,
-  input [DATA_SIZE-1:0] H_IN,
-
-  output reg [DATA_SIZE-1:0] W_OUT,
-  output reg [DATA_SIZE-1:0] K_OUT,
-  output reg [DATA_SIZE-1:0] U_OUT,
-  output reg [DATA_SIZE-1:0] B_OUT
+  input  wire  [CONTROL_SIZE-1:0] SIZE_T_IN,
+  input  wire  [CONTROL_SIZE-1:0] SIZE_X_IN,
+  input  wire  [CONTROL_SIZE-1:0] SIZE_L_IN,
+  input  wire  [DATA_SIZE-1:0] X_IN,
+  output logic [DATA_SIZE-1:0] W_OUT,
+  output logic [DATA_SIZE-1:0] B_OUT,
+  input  wire  H_IN_T_ENABLE,
+  input  wire  H_IN_L_ENABLE,
+  output logic H_OUT_T_ENABLE,
+  output logic H_OUT_L_ENABLE,
+  input  wire  [DATA_SIZE-1:0] H_IN
 );
+
+  import accelerator_arithmetic_verilog_pkg::*;
+  import accelerator_core_verilog_pkg::*;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Functionality
+  //////////////////////////////////////////////////////////////////////////////
+
+  // dW = sum over t of dh[t,l]*x[t,x]. db = sum over t of dh[t,l].
+  // Use unit time steps and a zero initial derivative.
+  // Dimensions and scalar inputs are latched on START. Each request accepts one sample.
 
   //////////////////////////////////////////////////////////////////////////////
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
-  parameter [2:0] STARTER_STATE = 0;
-  parameter [2:0] VECTOR_DIFFERENTIATION_W_STATE = 1;
-  parameter [2:0] VECTOR_DIFFERENTIATION_K_STATE = 2;
-  parameter [2:0] VECTOR_DIFFERENTIATION_U_STATE = 3;
-  parameter [2:0] VECTOR_DIFFERENTIATION_B_STATE = 4;
-
-  parameter [2:0] STARTER_DW_STATE = 0;
-  parameter [2:0] VECTOR_DIFFERENTIATION_DW_STATE = 1;
-  parameter [2:0] MATRIX_PRODUCT_DW_STATE = 2;
-  parameter [2:0] VECTOR_SUMMATION_DW_STATE = 3;
-
-  parameter [2:0] STARTER_DK_STATE = 0;
-  parameter [2:0] VECTOR_DIFFERENTIATION_DK_STATE = 1;
-  parameter [2:0] MATRIX_PRODUCT_DK_STATE = 2;
-  parameter [2:0] VECTOR_SUMMATION_DK_STATE = 3;
-
-  parameter [2:0] STARTER_DU_STATE = 0;
-  parameter [2:0] VECTOR_DIFFERENTIATION_DU_STATE = 1;
-  parameter [2:0] MATRIX_PRODUCT_DU_STATE = 2;
-  parameter [2:0] VECTOR_SUMMATION_DU_STATE = 3;
-
-  parameter [1:0] STARTER_DB_STATE = 0;
-  parameter [1:0] VECTOR_DIFFERENTIATION_DB_STATE = 1;
-  parameter [1:0] VECTOR_SUMMATION_DB_STATE = 2;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
-  parameter ZERO_CONTROL = 0;
-  parameter ONE_CONTROL = 1;
-  parameter TWO_CONTROL = 2;
-  parameter THREE_CONTROL = 3;
-
-  parameter ZERO_DATA = 0;
-  parameter ONE_DATA = 1;
-  parameter TWO_DATA = 2;
-  parameter THREE_DATA = 3;
-
-  parameter FULL = 1;
-  parameter EMPTY = 0;
-
-  parameter EULER = 0;
+  localparam integer MAX_DIM = 2**CONTROL_SIZE-1;
+  typedef enum logic [3:0] {
+    STARTER_STATE,
+    INPUT_STATE,
+    DIFFERENCE_STATE,
+    WEIGHT_START_STATE,
+    WEIGHT_SUM_STATE,
+    WEIGHT_STORE_STATE,
+    BIAS_START_STATE,
+    BIAS_SUM_STATE,
+    BIAS_STORE_STATE
+  } controller_fsm;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  // Finite State Machine
-  reg  [          2:0] controller_ctrl_fsm_int;
+  controller_fsm state;
+  logic [$clog2(MAX_DIM+1)-1:0] len_t;
+  logic [$clog2(MAX_DIM+1)-1:0] len_x;
+  logic [$clog2(MAX_DIM+1)-1:0] len_l;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_l;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_t;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_x;
+  logic [$clog2(MAX_DIM*MAX_DIM+1)-1:0] count_x;
+  logic [$clog2(MAX_DIM+1)-1:0] pos_x_1;
+  logic [$clog2(MAX_DIM*MAX_DIM+1)-1:0] count_h;
+  logic [$clog2(MAX_DIM+1)-1:0] pos_h_1;
 
-  reg  [          2:0] differentiation_w_ctrl_fsm_int;
-  reg  [          2:0] differentiation_k_ctrl_fsm_int;
-  reg  [          2:0] differentiation_u_ctrl_fsm_int;
-  reg  [          1:0] differentiation_b_ctrl_fsm_int;
-
-  // VECTOR SUMMATION
-  // CONTROL
-  wire                 start_vector_summation;
-  wire                 ready_vector_summation;
-  wire                 data_in_vector_enable_vector_summation;
-  wire                 data_in_scalar_enable_vector_summation;
-  wire                 data_out_vector_enable_vector_summation;
-  wire                 data_out_scalar_enable_vector_summation;
-
-  // DATA
-  wire [DATA_SIZE-1:0] size_in_vector_summation;
-  wire [DATA_SIZE-1:0] length_in_vector_summation;
-  wire [DATA_SIZE-1:0] data_in_vector_summation;
-  wire [DATA_SIZE-1:0] data_out_vector_summation;
-
-  // VECTOR DIFFERENTIATION
-  // CONTROL
-  wire                 start_vector_differentiation;
-  wire                 ready_vector_differentiation;
-
-  wire                 data_in_vector_enable_vector_differentiation;
-  wire                 data_in_scalar_enable_vector_differentiation;
-
-  wire                 data_out_vector_enable_vector_differentiation;
-  wire                 data_out_scalar_enable_vector_differentiation;
-
-  // DATA
-  wire [DATA_SIZE-1:0] size_in_vector_differentiation;
-  wire [DATA_SIZE-1:0] period_in_vector_differentiation;
-  wire [DATA_SIZE-1:0] length_in_vector_differentiation;
-  wire [DATA_SIZE-1:0] data_in_vector_differentiation;
-  wire [DATA_SIZE-1:0] data_out_vector_differentiation;
-
-  // MATRIX PRODUCT
-  // CONTROL
-  wire                 start_matrix_product;
-  wire                 ready_matrix_product;
-  wire                 data_a_in_i_enable_matrix_product;
-  wire                 data_a_in_j_enable_matrix_product;
-  wire                 data_b_in_i_enable_matrix_product;
-  wire                 data_b_in_j_enable_matrix_product;
-  wire                 data_out_i_enable_matrix_product;
-  wire                 data_out_j_enable_matrix_product;
-
-  // DATA
-  wire [DATA_SIZE-1:0] size_a_i_in_matrix_product;
-  wire [DATA_SIZE-1:0] size_a_j_in_matrix_product;
-  wire [DATA_SIZE-1:0] size_b_i_in_matrix_product;
-  wire [DATA_SIZE-1:0] size_b_j_in_matrix_product;
-  wire [DATA_SIZE-1:0] data_a_in_matrix_product;
-  wire [DATA_SIZE-1:0] data_b_in_matrix_product;
-  wire [DATA_SIZE-1:0] data_out_matrix_product;
+  ann_word acc_weight;
+  ann_word acc_bias;
+  ann_word x_buf [0:MAX_DIM*MAX_DIM-1];
+  ann_word h_buf [0:MAX_DIM*MAX_DIM-1];
+  ann_word delta_buf [0:MAX_DIM*MAX_DIM-1];
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  // dW(t;l) = summation(d*(t;l) · x(t;x))[t in 0 to T]
-  // dK(t;l) = summation(d*(t;l) · r(t;i;k))[t in 0 to T-1]
-  // dU(t;l) = summation(d*(t+1;l) · h(t;l))[t in 0 to T-1]
-  // db(l) = summation(d*(t;l))[t in 0 to T]
-
-  // CONTROL
-  always @(posedge CLK or posedge RST) begin
+  always @(posedge CLK or negedge RST) begin : ctrl_fsm
     if (RST == 1'b0) begin
-      // Data Outputs
-      W_OUT <= ZERO_DATA;
-      K_OUT <= ZERO_DATA;
-      U_OUT <= ZERO_DATA;
-      B_OUT <= ZERO_DATA;
-
-      // Control Outputs
+      state <= STARTER_STATE;
       READY <= 1'b0;
+      X_OUT_T_ENABLE <= 1'b0;
+      X_OUT_X_ENABLE <= 1'b0;
+      W_OUT_L_ENABLE <= 1'b0;
+      W_OUT_X_ENABLE <= 1'b0;
+      B_OUT_L_ENABLE <= 1'b0;
+      W_OUT <= ZERO_DATA;
+      B_OUT <= ZERO_DATA;
+      H_OUT_T_ENABLE <= 1'b0;
+      H_OUT_L_ENABLE <= 1'b0;
+      idx_l <= 0;
+      idx_t <= 0;
+      idx_x <= 0;
+      len_t <= 0;
+      len_x <= 0;
+      len_l <= 0;
+      count_x <= 0;
+      pos_x_1 <= 0;
+      count_h <= 0;
+      pos_h_1 <= 0;
     end else begin
-      case (controller_ctrl_fsm_int)
-        STARTER_STATE: begin  // STEP 0
-          // Control Outputs
-          READY <= 1'b0;
+      READY <= 1'b0;
+      X_OUT_T_ENABLE <= 1'b0;
+      X_OUT_X_ENABLE <= 1'b0;
+      W_OUT_L_ENABLE <= 1'b0;
+      W_OUT_X_ENABLE <= 1'b0;
+      B_OUT_L_ENABLE <= 1'b0;
+      H_OUT_T_ENABLE <= 1'b0;
+      H_OUT_L_ENABLE <= 1'b0;
+      case (state)
 
+        STARTER_STATE: begin
           if (START == 1'b1) begin
-            // FSM Control
-            controller_ctrl_fsm_int <= VECTOR_DIFFERENTIATION_W_STATE;
+            len_t <= SIZE_T_IN;
+            len_x <= SIZE_X_IN;
+            len_l <= SIZE_L_IN;
+            idx_l <= 0;
+            idx_t <= 0;
+            idx_x <= 0;
+            if (SIZE_T_IN == 0 || SIZE_X_IN == 0 || SIZE_L_IN == 0) begin
+              READY <= 1'b1;
+            end else begin
+              count_x <= 0;
+              pos_x_1 <= 0;
+              X_OUT_T_ENABLE <= 1'b1;
+              X_OUT_X_ENABLE <= 1'b1;
+              count_h <= 0;
+              pos_h_1 <= 0;
+              H_OUT_T_ENABLE <= 1'b1;
+              H_OUT_L_ENABLE <= 1'b1;
+              state <= INPUT_STATE;
+            end
           end
         end
 
-        VECTOR_DIFFERENTIATION_W_STATE: begin  // STEP 1
-
-          case (differentiation_w_ctrl_fsm_int)
-            STARTER_DW_STATE: begin  // STEP 0
+        INPUT_STATE: begin
+          if (count_x < len_t*len_x && X_IN_X_ENABLE == 1'b1 && (X_IN_T_ENABLE == 1'b1 || pos_x_1 != 0)) begin
+            x_buf[count_x] <= X_IN;
+            count_x <= count_x + 1;
+            if (count_x + 1 < len_t*len_x) begin
+              if (pos_x_1 + 1 == len_x) begin
+                X_OUT_T_ENABLE <= 1'b1;
+              end
+              X_OUT_X_ENABLE <= 1'b1;
             end
-
-            VECTOR_DIFFERENTIATION_DW_STATE: begin  // STEP 1
+            if (pos_x_1 + 1 == len_x) begin
+              pos_x_1 <= 0;
+            end else begin
+              pos_x_1 <= pos_x_1 + 1;
             end
-
-            MATRIX_PRODUCT_DW_STATE: begin  // STEP 2
+          end
+          if (count_h < len_t*len_l && H_IN_L_ENABLE == 1'b1 && (H_IN_T_ENABLE == 1'b1 || pos_h_1 != 0)) begin
+            h_buf[count_h] <= H_IN;
+            count_h <= count_h + 1;
+            if (count_h + 1 < len_t*len_l) begin
+              if (pos_h_1 + 1 == len_l) begin
+                H_OUT_T_ENABLE <= 1'b1;
+              end
+              H_OUT_L_ENABLE <= 1'b1;
             end
-
-            VECTOR_SUMMATION_DW_STATE: begin  // STEP 3
-
-              // Data Outputs
-              W_OUT <= data_out_vector_summation;
+            if (pos_h_1 + 1 == len_l) begin
+              pos_h_1 <= 0;
+            end else begin
+              pos_h_1 <= pos_h_1 + 1;
             end
-
-            default: begin
-              // FSM Control
-              differentiation_w_ctrl_fsm_int <= STARTER_DW_STATE;
-            end
-          endcase
+          end
+          if (count_x == len_t*len_x && count_h == len_t*len_l) begin
+            state <= DIFFERENCE_STATE;
+          end
         end
 
-        VECTOR_DIFFERENTIATION_K_STATE: begin  // STEP 2
-
-          case (differentiation_k_ctrl_fsm_int)
-            STARTER_DK_STATE: begin  // STEP 0
+        DIFFERENCE_STATE: begin
+          if (idx_t == 0) begin
+            delta_buf[int'(idx_t)*int'(len_l) + int'(idx_l)] <= ZERO_DATA;
+          end else begin
+            delta_buf[int'(idx_t)*int'(len_l) + int'(idx_l)] <= fp_sub(h_buf[int'(idx_t)*int'(len_l) + int'(idx_l)], h_buf[(int'(idx_t) - 1)*int'(len_l) + int'(idx_l)]);
+          end
+          if (idx_l + 1 == len_l) begin
+            idx_l <= 0;
+            if (idx_t + 1 == len_t) begin
+              idx_t <= 0;
+              state <= WEIGHT_START_STATE;
+            end else begin
+              idx_t <= idx_t + 1;
             end
-
-            VECTOR_DIFFERENTIATION_DK_STATE: begin  // STEP 1
-            end
-
-            MATRIX_PRODUCT_DK_STATE: begin  // STEP 2
-            end
-
-            VECTOR_SUMMATION_DK_STATE: begin  // STEP 3
-
-              // Data Outputs
-              K_OUT <= data_out_vector_summation;
-            end
-
-            default: begin
-              // FSM Control
-              differentiation_k_ctrl_fsm_int <= STARTER_DK_STATE;
-            end
-          endcase
+          end else begin
+            idx_l <= idx_l + 1;
+          end
         end
 
-        VECTOR_DIFFERENTIATION_U_STATE: begin  // STEP 3
-
-          case (differentiation_u_ctrl_fsm_int)
-            STARTER_DK_STATE: begin  // STEP 0
-            end
-
-            VECTOR_DIFFERENTIATION_DU_STATE: begin  // STEP 1
-            end
-
-            MATRIX_PRODUCT_DU_STATE: begin  // STEP 2
-            end
-
-            VECTOR_SUMMATION_DU_STATE: begin  // STEP 3
-
-              // Data Outputs
-              U_OUT <= data_out_vector_summation;
-            end
-
-            default: begin
-              // FSM Control
-              differentiation_u_ctrl_fsm_int <= STARTER_DU_STATE;
-            end
-          endcase
+        WEIGHT_START_STATE: begin
+          acc_weight <= ZERO_DATA;
+          state <= WEIGHT_SUM_STATE;
         end
 
-        VECTOR_DIFFERENTIATION_B_STATE: begin  // STEP 4
-
-          case (differentiation_b_ctrl_fsm_int)
-            STARTER_DB_STATE: begin  // STEP 0
-            end
-
-            VECTOR_DIFFERENTIATION_DB_STATE: begin  // STEP 1
-            end
-
-            VECTOR_SUMMATION_DB_STATE: begin  // STEP 2
-
-              // Data Outputs
-              B_OUT <= data_out_vector_summation;
-            end
-
-            default: begin
-              // FSM Control
-              differentiation_b_ctrl_fsm_int <= STARTER_DB_STATE;
-            end
-          endcase
+        WEIGHT_SUM_STATE: begin
+          acc_weight <= fp_add(acc_weight, fp_mul(delta_buf[int'(idx_t)*int'(len_l) + int'(idx_l)], x_buf[int'(idx_t)*int'(len_x) + int'(idx_x)]));
+          if (idx_t + 1 == len_t) begin
+            idx_t <= 0;
+            state <= WEIGHT_STORE_STATE;
+          end else begin
+            idx_t <= idx_t + 1;
+          end
         end
 
-        default: begin
-          // FSM Control
-          controller_ctrl_fsm_int <= STARTER_STATE;
+        WEIGHT_STORE_STATE: begin
+          W_OUT <= acc_weight;
+          if (idx_x == 0) begin
+            W_OUT_L_ENABLE <= 1'b1;
+          end
+          W_OUT_X_ENABLE <= 1'b1;
+          if (idx_x + 1 == len_x) begin
+            idx_x <= 0;
+            if (idx_l + 1 == len_l) begin
+              idx_l <= 0;
+              state <= BIAS_START_STATE;
+            end else begin
+              idx_l <= idx_l + 1;
+              state <= WEIGHT_START_STATE;
+            end
+          end else begin
+            idx_x <= idx_x + 1;
+            state <= WEIGHT_START_STATE;
+          end
         end
+
+        BIAS_START_STATE: begin
+          acc_bias <= ZERO_DATA;
+          state <= BIAS_SUM_STATE;
+        end
+
+        BIAS_SUM_STATE: begin
+          acc_bias <= fp_add(acc_bias, delta_buf[int'(idx_t)*int'(len_l) + int'(idx_l)]);
+          if (idx_t + 1 == len_t) begin
+            idx_t <= 0;
+            state <= BIAS_STORE_STATE;
+          end else begin
+            idx_t <= idx_t + 1;
+          end
+        end
+
+        BIAS_STORE_STATE: begin
+          B_OUT <= acc_bias;
+          B_OUT_L_ENABLE <= 1'b1;
+          if (idx_l + 1 == len_l) begin
+            idx_l <= 0;
+            state <= STARTER_STATE;
+            READY <= 1'b1;
+          end else begin
+            idx_l <= idx_l + 1;
+            state <= BIAS_START_STATE;
+          end
+        end
+
+        default: state <= STARTER_STATE;
       endcase
     end
   end
-
-  // VECTOR SUMMATION
-  accelerator_vector_summation #(
-    .DATA_SIZE   (DATA_SIZE),
-    .CONTROL_SIZE(CONTROL_SIZE)
-  ) vector_summation (
-    // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
-
-    // CONTROL
-    .START(start_vector_summation),
-    .READY(ready_vector_summation),
-
-    .DATA_IN_VECTOR_ENABLE (data_in_vector_enable_vector_summation),
-    .DATA_IN_SCALAR_ENABLE (data_in_scalar_enable_vector_summation),
-    .DATA_OUT_VECTOR_ENABLE(data_out_vector_enable_vector_summation),
-    .DATA_OUT_SCALAR_ENABLE(data_out_scalar_enable_vector_summation),
-
-    // DATA
-    .SIZE_IN  (size_in_vector_summation),
-    .LENGTH_IN(length_in_vector_summation),
-    .DATA_IN  (data_in_vector_summation),
-    .DATA_OUT (data_out_vector_summation)
-  );
-
-  // VECTOR DIFFERENTIATION
-  accelerator_vector_differentiation #(
-    .DATA_SIZE   (DATA_SIZE),
-    .CONTROL_SIZE(CONTROL_SIZE)
-  ) vector_differentiation (
-    // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
-
-    // CONTROL
-    .START(start_vector_differentiation),
-    .READY(ready_vector_differentiation),
-
-    .DATA_IN_VECTOR_ENABLE(data_in_vector_enable_vector_differentiation),
-    .DATA_IN_SCALAR_ENABLE(data_in_scalar_enable_vector_differentiation),
-
-    .DATA_OUT_VECTOR_ENABLE(data_out_vector_enable_vector_differentiation),
-    .DATA_OUT_SCALAR_ENABLE(data_out_scalar_enable_vector_differentiation),
-
-    // DATA
-    .SIZE_IN  (size_in_vector_differentiation),
-    .PERIOD_IN(period_in_vector_differentiation),
-    .LENGTH_IN(length_in_vector_differentiation),
-    .DATA_IN  (data_in_vector_differentiation),
-    .DATA_OUT (data_out_vector_differentiation)
-  );
-
-  // MATRIX PRODUCT
-  accelerator_matrix_product #(
-    .DATA_SIZE   (DATA_SIZE),
-    .CONTROL_SIZE(CONTROL_SIZE)
-  ) matrix_product (
-    // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
-
-    // CONTROL
-    .START(start_matrix_product),
-    .READY(ready_matrix_product),
-
-    .DATA_A_IN_I_ENABLE(data_a_in_i_enable_matrix_product),
-    .DATA_A_IN_J_ENABLE(data_a_in_j_enable_matrix_product),
-    .DATA_B_IN_I_ENABLE(data_b_in_i_enable_matrix_product),
-    .DATA_B_IN_J_ENABLE(data_b_in_j_enable_matrix_product),
-    .DATA_OUT_I_ENABLE (data_out_i_enable_matrix_product),
-    .DATA_OUT_J_ENABLE (data_out_j_enable_matrix_product),
-
-    // DATA
-    .SIZE_A_I_IN(size_a_i_in_matrix_product),
-    .SIZE_A_J_IN(size_a_j_in_matrix_product),
-    .SIZE_B_I_IN(size_b_i_in_matrix_product),
-    .SIZE_B_J_IN(size_b_j_in_matrix_product),
-    .DATA_A_IN  (data_a_in_matrix_product),
-    .DATA_B_IN  (data_b_in_matrix_product),
-    .DATA_OUT   (data_out_matrix_product)
-  );
 
 endmodule

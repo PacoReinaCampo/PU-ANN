@@ -42,12 +42,11 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-use ieee.math_real.all;
 
 package peripheral_ahb4_pkg is
 
-  constant HADDR_SIZE : integer := 64;
-  constant HDATA_SIZE : integer := 64;
+  constant HADDR_SIZE : integer := 32;
+  constant HDATA_SIZE : integer := 32;
 
   -- HTRANS
   constant HTRANS_IDLE   : std_logic_vector(1 downto 0) := "00";

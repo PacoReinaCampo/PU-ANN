@@ -9,8 +9,8 @@
 ##                  |_|                                                          ##
 ##                                                                               ##
 ##                                                                               ##
-##              Peripheral-NTM for MPSoC                                         ##
-##              Neural Turing Machine for MPSoC                                  ##
+##              PU-ANN                                                           ##
+##              Numerical accelerator model                                      ##
 ##                                                                               ##
 ###################################################################################
 
@@ -42,39 +42,77 @@
 ##                                                                               ##
 ###################################################################################
 
+import math
+
 import numpy as np
 
-def accelerator_addressing(K_IN, BETA_IN, G_IN, S_IN, GAMMA_IN, M_IN, W_IN):
-  # Constants
-  SIZE_R_IN, SIZE_N_IN = W_IN.shape
 
-  # Internal Signals
-  vector_operation_int = np.zeros(SIZE_N_IN)
-
-  # Output Signals
-  W_OUT = np.zeros((SIZE_R_IN, SIZE_N_IN))
-
-  # Body
-  # wc(t;i;j) = C(M(t;j;k),k(t;i;k),beta(i;t))
-  matrix_operation_int = accelerator_matrix_content_based_addressing(K_IN, BETA_IN, M_IN)
-
-  for i in range(len(SIZE_R_IN)):
-    # wg(t;i;j) = g(t;i)·wc(t;i;j) + (1 - g(t;i))·w(t-1;i;j)
-    for j in range(len(SIZE_N_IN)):
-      matrix_operation_int[i][j] = G_IN[i]*matrix_operation_int[i][j] + (1-G_IN[i])*W_IN[i][j]
-
-      vector_operation_int[j] = matrix_operation_int[i][j]
-    
-    # w(t;i;j) = wg(t;i;j)*s(t;i;k)
-    vector_operation_int = accelerator_vector_convolution(vector_operation_int, S_IN[i, :])
-
-    # w(t;i;j) = exponentiation(w(t;i;k),gamma(t;i)) / summation(exponentiation(w(t;i;k),gamma(t;i)))[j in 0 to N-1]
-    data_summation_int = 0;
-
-    for j in range(len(SIZE_N_IN)):
-      data_summation_int = data_summation_int + vector_operation_int[j]^GAMMA_IN[i]
-    
-    for j in range(len(SIZE_N_IN)):
-      W_OUT[i][j] = vector_operation_int[j]^GAMMA_IN[i]/data_summation_int
-
-  return W_OUT
+def accelerator_addressing(keys, strength, gate, shift, gamma, memory, previous):
+  """Interpolate, circularly shift and sharpen content weights.
+  keys[n], strength, gate, shift[m], gamma, memory[m, n], previous[m] -> result[m]."""
+  keys = np.asarray(keys, dtype=float)
+  if keys.ndim == 2 and 1 in keys.shape:
+    keys = keys.reshape(-1)
+  if keys.ndim != 1 or not keys.size:
+    raise ValueError("Invalid rank or empty keys")
+  n = keys.shape[0]
+  strength = float(strength)
+  gate = float(gate)
+  shift = np.asarray(shift, dtype=float)
+  if shift.ndim == 2 and 1 in shift.shape:
+    shift = shift.reshape(-1)
+  if shift.ndim != 1 or not shift.size:
+    raise ValueError("Invalid rank or empty shift")
+  m = shift.shape[0]
+  gamma = float(gamma)
+  memory = np.asarray(memory, dtype=float)
+  if memory.ndim != 2 or not memory.size:
+    raise ValueError("Invalid rank or empty memory")
+  if memory.shape != (m, n):
+    raise ValueError("Incompatible memory dimensions")
+  previous = np.asarray(previous, dtype=float)
+  if previous.ndim == 2 and 1 in previous.shape:
+    previous = previous.reshape(-1)
+  if previous.ndim != 1 or not previous.size:
+    raise ValueError("Invalid rank or empty previous")
+  if previous.shape != (m,):
+    raise ValueError("Incompatible previous dimensions")
+  scores = np.zeros((m,))
+  lookup = np.zeros((m,))
+  result = np.zeros((m,))
+  for i in range(m):
+    dot = 0.0
+    aa = 0.0
+    bb = 0.0
+    for j in range(n):
+      dot += keys[j] * memory[i, j]
+      aa += keys[j] * keys[j]
+      bb += memory[i, j] * memory[i, j]
+    scores[i] = strength * dot / (math.sqrt(aa * bb) + 1.0e-8)
+  peak = scores[0]
+  for i in range(m):
+    if scores[i] > peak:
+      peak = scores[i]
+  total = 0.0
+  for i in range(m):
+    scores[i] = math.exp(scores[i] - peak)
+    total += scores[i]
+  for i in range(m):
+    lookup[i] = gate * scores[i] / total + (1.0 - gate) * previous[i]
+  if not (gamma >= 1.0):
+    raise ValueError("Required condition: gamma >= 1.0")
+  total = 0.0
+  for i in range(m):
+    shifted = 0.0
+    for j in range(m):
+      shifted += lookup[(i+m-j)%m] * shift[j]
+    if not (shifted >= 0.0):
+      raise ValueError("Required condition: shifted >= 0.0")
+    if shifted > 0.0:
+      result[i] = math.exp(gamma * math.log(shifted))
+    total += result[i]
+  if not (total > 0.0):
+    raise ValueError("Required condition: total > 0.0")
+  for i in range(m):
+    result[i] /= total
+  return result

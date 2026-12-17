@@ -9,8 +9,8 @@
 //                  |_|                                                          //
 //                                                                               //
 //                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
+//              PU-ANN                                                           //
+//              Numerical accelerator model                                      //
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
@@ -44,7 +44,28 @@
 
 package main
 
-import "fmt"
+import (
+	model "go/library/intelligence/modeling/ntm/memory"
+	"math"
+)
+
+func checkAcceleratorAddressing() {
+	{
+		actual := model.AcceleratorAddressing(2, 2, []float64{0.375, 0.75}, 0.5, 0.5, []float64{0.75, 0.25}, 1.25, []float64{0.125, 0.5, 0.875, 0.375}, []float64{0.25, 0.625})
+		expected := []float64{0.44643241733089095, 0.5535675826691091}
+		if len(actual) != len(expected) {
+			panic("Output size")
+		}
+		for i, value := range expected {
+			if !(math.Abs(actual[i]-value) < 1e-10) {
+				panic("addressing")
+			}
+		}
+	}
+}
+
 func main() {
-  fmt.Println("Hello QueenField!")
+	checkAcceleratorAddressing()
+	checkAcceleratorMatrixContentBasedAddressing()
+	checkAcceleratorVectorContentBasedAddressing()
 }

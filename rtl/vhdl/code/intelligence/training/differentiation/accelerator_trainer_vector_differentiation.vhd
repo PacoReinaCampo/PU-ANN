@@ -9,8 +9,8 @@
 --                  |_|                                                       --
 --                                                                            --
 --                                                                            --
---              Peripheral-NTM for MPSoC                                      --
---              Neural Turing Machine for MPSoC                               --
+--              Peripheral-ANN for MPSoC                                      --
+--              Artificial Neural Network for MPSoC                           --
 --                                                                            --
 --------------------------------------------------------------------------------
 
@@ -43,8 +43,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_math_vhdl_pkg.all;
-use work.accelerator_pnn_controller_vhdl_pkg.all;
+use work.accelerator_core_vhdl_pkg.all;
 
 entity accelerator_trainer_vector_differentiation is
   generic (
@@ -140,302 +139,89 @@ end entity;
 architecture accelerator_trainer_vector_differentiation_architecture of accelerator_trainer_vector_differentiation is
 
   ------------------------------------------------------------------------------
-  -- Constants
+  -- Functionality
   ------------------------------------------------------------------------------
+
+  -- Accumulate parameter gradients from the hidden differences.
+  -- Use unit time steps, zero initial derivative and the previous hidden state for dU.
+  -- Dimensions and scalar inputs are latched on START. Each request accepts one sample.
 
   ------------------------------------------------------------------------------
   -- Types
   ------------------------------------------------------------------------------
 
-  -- Finite State Machine
-  -- Input
-  type controller_x_in_fsm is (
-    STARTER_X_IN_STATE,                 -- STEP 0
-    INPUT_X_IN_T_STATE,                 -- STEP 1
-    INPUT_X_IN_X_STATE,                 -- STEP 2
-    CLEAN_X_IN_T_STATE,                 -- STEP 3
-    CLEAN_X_IN_X_STATE                  -- STEP 4
-    );
-
-  type controller_r_in_fsm is (
-    STARTER_R_IN_STATE,                 -- STEP 0
-    INPUT_R_IN_T_STATE,                 -- STEP 1
-    INPUT_R_IN_I_STATE,                 -- STEP 2
-    INPUT_R_IN_K_STATE,                 -- STEP 3
-    CLEAN_R_IN_T_STATE,                 -- STEP 4
-    CLEAN_R_IN_I_STATE,                 -- STEP 5
-    CLEAN_R_IN_K_STATE                  -- STEP 6
-    );
-
-  type controller_rho_in_fsm is (
-    STARTER_RHO_IN_STATE,               -- STEP 0
-    INPUT_RHO_IN_T_STATE,               -- STEP 1
-    INPUT_RHO_IN_I_STATE,               -- STEP 2
-    INPUT_RHO_IN_M_STATE,               -- STEP 3
-    CLEAN_RHO_IN_T_STATE,               -- STEP 4
-    CLEAN_RHO_IN_I_STATE,               -- STEP 5
-    CLEAN_RHO_IN_M_STATE                -- STEP 6
-    );
-
-  type controller_xi_in_fsm is (
-    STARTER_XI_IN_STATE,                -- STEP 0
-    INPUT_XI_IN_T_STATE,                -- STEP 1
-    INPUT_XI_IN_S_STATE,                -- STEP 2
-    CLEAN_XI_IN_T_STATE,                -- STEP 3
-    CLEAN_XI_IN_S_STATE                 -- STEP 4
-    );
-
-  type controller_h_in_fsm is (
-    STARTER_H_IN_STATE,                 -- STEP 0
-    INPUT_H_IN_T_STATE,                 -- STEP 1
-    INPUT_H_IN_L_STATE,                 -- STEP 2
-    CLEAN_H_IN_T_STATE,                 -- STEP 3
-    CLEAN_H_IN_L_STATE                  -- STEP 4
-    );
-
-  type controller_k_out_fsm is (
-    STARTER_K_OUT_STATE,                -- STEP 0
-    CLEAN_K_OUT_L_STATE,                -- STEP 1
-    CLEAN_K_OUT_I_STATE,                -- STEP 2
-    CLEAN_K_OUT_K_STATE,                -- STEP 3
-    OUTPUT_K_OUT_L_STATE,               -- STEP 4
-    OUTPUT_K_OUT_I_STATE,               -- STEP 5
-    OUTPUT_K_OUT_K_STATE                -- STEP 6
-    );
-
-  type controller_d_out_fsm is (
-    STARTER_D_OUT_STATE,                -- STEP 0
-    CLEAN_D_OUT_L_STATE,                -- STEP 1
-    CLEAN_D_OUT_I_STATE,                -- STEP 2
-    CLEAN_D_OUT_M_STATE,                -- STEP 3
-    OUTPUT_D_OUT_L_STATE,               -- STEP 4
-    OUTPUT_D_OUT_I_STATE,               -- STEP 5
-    OUTPUT_D_OUT_M_STATE                -- STEP 6
-    );
-
-  type controller_w_out_fsm is (
-    STARTER_W_OUT_STATE,                -- STEP 0
-    CLEAN_W_OUT_L_STATE,                -- STEP 1
-    CLEAN_W_OUT_X_STATE,                -- STEP 2
-    OUTPUT_W_OUT_L_STATE,               -- STEP 3
-    OUTPUT_W_OUT_X_STATE                -- STEP 4
-    );
-
-  type controller_v_out_fsm is (
-    STARTER_V_OUT_STATE,                -- STEP 0
-    CLEAN_V_OUT_L_STATE,                -- STEP 1
-    CLEAN_V_OUT_S_STATE,                -- STEP 2
-    OUTPUT_V_OUT_L_STATE,               -- STEP 3
-    OUTPUT_V_OUT_S_STATE                -- STEP 4
-    );
-
-  type controller_u_out_fsm is (
-    STARTER_U_OUT_STATE,                -- STEP 0
-    CLEAN_U_OUT_L_STATE,                -- STEP 1
-    CLEAN_U_OUT_P_STATE,                -- STEP 2
-    OUTPUT_U_OUT_L_STATE,               -- STEP 3
-    OUTPUT_U_OUT_P_STATE                -- STEP 4
-    );
-
-  -- Ops
-  type controller_differentiation_fsm is (
-    STARTER_DIFFERENTIATION_STATE,      -- STEP 0
-    INPUT_I_DIFFERENTIATION_STATE,      -- STEP 1
-    INPUT_J_DIFFERENTIATION_STATE,      -- STEP 2
-    INPUT_K_DIFFERENTIATION_STATE,      -- STEP 3
-    CLEAN_I_DIFFERENTIATION_STATE,      -- STEP 4
-    CLEAN_J_DIFFERENTIATION_STATE,      -- STEP 5
-    CLEAN_K_DIFFERENTIATION_STATE       -- STEP 6
-    );
-
-  -- Output
-  type controller_b_out_fsm is (
-    STARTER_B_OUT_STATE,                -- STEP 0
-    CLEAN_B_OUT_T_STATE,                -- STEP 1
-    CLEAN_B_OUT_L_STATE,                -- STEP 2
-    OUTPUT_B_OUT_T_STATE,               -- STEP 3
-    OUTPUT_B_OUT_L_STATE                -- STEP 4
+  constant MAX_DIM : positive := 2**CONTROL_SIZE-1;
+  type controller_fsm is (
+    STARTER_STATE,
+    INPUT_STATE,
+    DERIVATIVE_DIFFERENCE_STATE,
+    DERIVATIVE_GATE_STATE,
+    WEIGHT_START_STATE,
+    WEIGHT_SUM_STATE,
+    WEIGHT_STORE_STATE,
+    READ_START_STATE,
+    READ_SUM_STATE,
+    READ_STORE_STATE,
+    INTERFACE_START_STATE,
+    INTERFACE_SUM_STATE,
+    INTERFACE_STORE_STATE,
+    CONTEXT_START_STATE,
+    CONTEXT_SUM_STATE,
+    CONTEXT_STORE_STATE,
+    BIAS_START_STATE,
+    BIAS_SUM_STATE,
+    BIAS_STORE_STATE,
+    RECURRENT_START_STATE,
+    RECURRENT_SUM_STATE,
+    RECURRENT_STORE_STATE
     );
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
-  -- Finite State Machine
-  -- Input
-  signal controller_x_in_fsm_int   : controller_x_in_fsm;
-  signal controller_r_in_fsm_int   : controller_r_in_fsm;
-  signal controller_rho_in_fsm_int : controller_rho_in_fsm;
-  signal controller_xi_in_fsm_int  : controller_xi_in_fsm;
-  signal controller_h_in_fsm_int   : controller_h_in_fsm;
+  signal state : controller_fsm;
+  signal len_t : natural range 0 to MAX_DIM;
+  signal len_x : natural range 0 to MAX_DIM;
+  signal len_w : natural range 0 to MAX_DIM;
+  signal len_l : natural range 0 to MAX_DIM;
+  signal len_r : natural range 0 to MAX_DIM;
+  signal len_s : natural range 0 to MAX_DIM;
+  signal len_m : natural range 0 to MAX_DIM;
+  signal idx_i : natural range 0 to MAX_DIM;
+  signal idx_k : natural range 0 to MAX_DIM;
+  signal idx_l : natural range 0 to MAX_DIM;
+  signal idx_m : natural range 0 to MAX_DIM;
+  signal idx_p : natural range 0 to MAX_DIM;
+  signal idx_s : natural range 0 to MAX_DIM;
+  signal idx_t : natural range 0 to MAX_DIM;
+  signal idx_x : natural range 0 to MAX_DIM;
+  signal count_x : natural range 0 to MAX_DIM*MAX_DIM;
+  signal pos_x_1 : natural range 0 to MAX_DIM;
+  signal count_r : natural range 0 to MAX_DIM*MAX_DIM*MAX_DIM;
+  signal pos_r_1 : natural range 0 to MAX_DIM;
+  signal pos_r_2 : natural range 0 to MAX_DIM;
+  signal count_rho : natural range 0 to MAX_DIM*MAX_DIM*MAX_DIM;
+  signal pos_rho_1 : natural range 0 to MAX_DIM;
+  signal pos_rho_2 : natural range 0 to MAX_DIM;
+  signal count_xi : natural range 0 to MAX_DIM*MAX_DIM;
+  signal pos_xi_1 : natural range 0 to MAX_DIM;
+  signal count_h : natural range 0 to MAX_DIM*MAX_DIM;
+  signal pos_h_1 : natural range 0 to MAX_DIM;
 
-  -- Ops
-  signal controller_differentiation_fsm_int : controller_differentiation_fsm;
-
-  -- Output
-  signal controller_w_out_fsm_int : controller_w_out_fsm;
-  signal controller_k_out_fsm_int : controller_k_out_fsm;
-  signal controller_d_out_fsm_int : controller_d_out_fsm;
-  signal controller_u_out_fsm_int : controller_u_out_fsm;
-  signal controller_v_out_fsm_int : controller_v_out_fsm;
-  signal controller_b_out_fsm_int : controller_b_out_fsm;
-
-  -- Buffer
-  -- Input
-  signal matrix_x_in_int   : matrix_buffer;
-  signal tensor_r_in_int   : tensor_buffer;
-  signal tensor_rho_in_int : tensor_buffer;
-  signal matrix_xi_in_int  : matrix_buffer;
-  signal matrix_h_in_int   : matrix_buffer;
-
-  -- Ops
-  signal tensor_operation_int : tensor_buffer;
-
-  -- Output
-  signal matrix_w_out_int : matrix_buffer;
-  signal tensor_k_out_int : tensor_buffer;
-  signal tensor_d_out_int : tensor_buffer;
-  signal matrix_u_out_int : matrix_buffer;
-  signal matrix_v_out_int : matrix_buffer;
-  signal vector_b_out_int : vector_buffer;
-
-  -- Control Internal - Index
-  -- Input
-  signal index_t_x_in_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_x_x_in_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-  signal index_t_r_in_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_i_r_in_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_k_r_in_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-  signal index_t_rho_in_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_i_rho_in_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_m_rho_in_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-  signal index_t_xi_in_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_s_xi_in_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-  signal index_t_h_in_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_l_h_in_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-  -- Ops
-  signal index_i_differentiation_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_j_differentiation_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_k_differentiation_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-  -- Output
-  signal index_l_w_out_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_x_w_out_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-  signal index_l_k_out_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_i_k_out_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_k_k_out_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-  signal index_l_d_out_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_i_d_out_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_m_d_out_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-  signal index_l_u_out_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_p_u_out_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-  signal index_l_v_out_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_s_v_out_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-  signal index_l_b_out_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-  -- Control Internal - Enable
-  -- Input
-  signal data_x_in_enable_int   : std_logic;
-  signal data_r_in_enable_int   : std_logic;
-  signal data_rho_in_enable_int : std_logic;
-  signal data_xi_in_enable_int  : std_logic;
-  signal data_h_in_enable_int   : std_logic;
-
-  -- Ops
-  signal data_differentiation_enable_int : std_logic;
-
-  -- DIFFERENTIATION
-  -- CONTROL
-  signal start_differentiation : std_logic;
-  signal ready_differentiation : std_logic;
-
-  signal data_in_i_enable_differentiation : std_logic;
-  signal data_in_j_enable_differentiation : std_logic;
-  signal data_in_k_enable_differentiation : std_logic;
-
-  signal data_i_enable_differentiation : std_logic;
-  signal data_j_enable_differentiation : std_logic;
-  signal data_k_enable_differentiation : std_logic;
-
-  signal data_out_i_enable_differentiation : std_logic;
-  signal data_out_j_enable_differentiation : std_logic;
-
-  -- DATA
-  signal size_i_in_differentiation : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_j_in_differentiation : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_k_in_differentiation : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal data_in_differentiation   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_out_differentiation  : std_logic_vector(DATA_SIZE-1 downto 0);
-
-  -- SCALAR FLOAT ADDER
-  -- CONTROL
-  signal start_scalar_float_adder : std_logic;
-  signal ready_scalar_float_adder : std_logic;
-
-  signal operation_scalar_float_adder : std_logic;
-
-  -- DATA
-  signal data_a_in_scalar_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_scalar_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
-
-  signal data_out_scalar_float_adder     : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal overflow_out_scalar_float_adder : std_logic;
-
-  -- VECTOR SUMMATION
-  -- CONTROL
-  signal start_vector_summation : std_logic;
-  signal ready_vector_summation : std_logic;
-
-  signal data_in_length_enable_vector_summation : std_logic;
-  signal data_in_enable_vector_summation        : std_logic;
-
-  signal data_enable_length_vector_summation : std_logic;
-  signal data_enable_vector_summation        : std_logic;
-
-  signal data_out_enable_vector_summation : std_logic;
-
-  -- DATA
-  signal size_in_vector_summation   : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal length_in_vector_summation : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal data_in_vector_summation   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_out_vector_summation  : std_logic_vector(DATA_SIZE-1 downto 0);
-
-  -- SCALAR FLOAT MULTIPLIER
-  -- CONTROL
-  signal start_scalar_float_multiplier : std_logic;
-  signal ready_scalar_float_multiplier : std_logic;
-
-  -- DATA
-  signal data_a_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
-
-  signal data_out_scalar_float_multiplier     : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal overflow_out_scalar_float_multiplier : std_logic;
-
-  -- VECTOR DIFFERENTIATION
-  -- CONTROL
-  signal start_vector_differentiation : std_logic;
-  signal ready_vector_differentiation : std_logic;
-
-  signal data_in_enable_vector_differentiation : std_logic;
-
-  signal data_out_enable_vector_differentiation : std_logic;
-
-  -- DATA
-  signal size_in_vector_differentiation   : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal length_in_vector_differentiation : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_in_vector_differentiation   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_out_vector_differentiation  : std_logic_vector(DATA_SIZE-1 downto 0);
+  signal change : ann_word;
+  signal acc_weight : ann_word;
+  signal acc_read : ann_word;
+  signal acc_interface : ann_word;
+  signal acc_context : ann_word;
+  signal acc_bias : ann_word;
+  signal acc_recurrent : ann_word;
+  signal x_buf : ann_buffer(0 to MAX_DIM*MAX_DIM-1);
+  signal r_buf : ann_buffer(0 to MAX_DIM*MAX_DIM*MAX_DIM-1);
+  signal rho_buf : ann_buffer(0 to MAX_DIM*MAX_DIM*MAX_DIM-1);
+  signal xi_buf : ann_buffer(0 to MAX_DIM*MAX_DIM-1);
+  signal h_buf : ann_buffer(0 to MAX_DIM*MAX_DIM-1);
+  signal delta_buf : ann_buffer(0 to MAX_DIM*MAX_DIM-1);
 
 begin
 
@@ -443,1654 +229,483 @@ begin
   -- Body
   ------------------------------------------------------------------------------
 
-  -- INPUT CONTROL
-  x_in_fsm : process(CLK, RST)
+  ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
-      -- Control Outputs
+      state <= STARTER_STATE;
+      READY <= '0';
       X_OUT_T_ENABLE <= '0';
       X_OUT_X_ENABLE <= '0';
-
-      -- Control Internal
-      index_t_x_in_loop <= ZERO_CONTROL;
-      index_x_x_in_loop <= ZERO_CONTROL;
-
-      data_x_in_enable_int <= '0';
-
-    elsif (rising_edge(CLK)) then
-
-      case controller_x_in_fsm_int is
-        when STARTER_X_IN_STATE =>      -- STEP 0
-          if (START = '1') then
-            -- Control Outputs
-            X_OUT_T_ENABLE <= '1';
-            X_OUT_X_ENABLE <= '1';
-
-            -- Control Internal
-            index_t_x_in_loop <= ZERO_CONTROL;
-            index_x_x_in_loop <= ZERO_CONTROL;
-
-            data_x_in_enable_int <= '0';
-
-            -- FSM Control
-            controller_x_in_fsm_int <= INPUT_X_IN_T_STATE;
-          else
-            -- Control Outputs
-            X_OUT_T_ENABLE <= '0';
-            X_OUT_X_ENABLE <= '0';
-          end if;
-
-        when INPUT_X_IN_T_STATE =>      -- STEP 1
-
-          if ((X_IN_T_ENABLE = '1') and (X_IN_X_ENABLE = '1')) then
-            -- Data Inputs
-            matrix_x_in_int(to_integer(unsigned(index_t_x_in_loop)), to_integer(unsigned(index_x_x_in_loop))) <= X_IN;
-
-            -- FSM Control
-            controller_x_in_fsm_int <= CLEAN_X_IN_X_STATE;
-          end if;
-
-          -- Control Outputs
-          X_OUT_T_ENABLE <= '0';
-          X_OUT_X_ENABLE <= '0';
-
-        when INPUT_X_IN_X_STATE =>      -- STEP 2
-
-          if (X_IN_X_ENABLE = '1') then
-            -- Data Inputs
-            matrix_x_in_int(to_integer(unsigned(index_t_x_in_loop)), to_integer(unsigned(index_x_x_in_loop))) <= X_IN;
-
-            -- FSM Control
-            if (unsigned(index_x_x_in_loop) = unsigned(SIZE_X_IN)-unsigned(ONE_CONTROL)) then
-              controller_x_in_fsm_int <= CLEAN_X_IN_T_STATE;
-            else
-              controller_x_in_fsm_int <= CLEAN_X_IN_X_STATE;
-            end if;
-          end if;
-
-          -- Control Outputs
-          X_OUT_X_ENABLE <= '0';
-
-        when CLEAN_X_IN_T_STATE =>      -- STEP 3
-
-          if ((unsigned(index_t_x_in_loop) = unsigned(SIZE_T_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_x_x_in_loop) = unsigned(SIZE_X_IN)-unsigned(ONE_CONTROL))) then
-            -- Control Outputs
-            X_OUT_T_ENABLE <= '1';
-            X_OUT_X_ENABLE <= '1';
-
-            -- Control Internal
-            index_t_x_in_loop <= ZERO_CONTROL;
-            index_x_x_in_loop <= ZERO_CONTROL;
-
-            data_x_in_enable_int <= '1';
-
-            -- FSM Control
-            controller_x_in_fsm_int <= STARTER_X_IN_STATE;
-          elsif ((unsigned(index_t_x_in_loop) < unsigned(SIZE_T_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_x_x_in_loop) = unsigned(SIZE_X_IN)-unsigned(ONE_CONTROL))) then
-            -- Control Outputs
-            X_OUT_T_ENABLE <= '1';
-            X_OUT_X_ENABLE <= '1';
-
-            -- Control Internal
-            index_t_x_in_loop <= std_logic_vector(unsigned(index_t_x_in_loop) + unsigned(ONE_CONTROL));
-            index_x_x_in_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_x_in_fsm_int <= INPUT_X_IN_T_STATE;
-          end if;
-
-        when CLEAN_X_IN_X_STATE =>      -- STEP 4
-
-          if (unsigned(index_x_x_in_loop) < unsigned(SIZE_X_IN)-unsigned(ONE_CONTROL)) then
-            -- Control Outputs
-            X_OUT_X_ENABLE <= '1';
-
-            -- Control Internal
-            index_x_x_in_loop <= std_logic_vector(unsigned(index_x_x_in_loop) + unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            controller_x_in_fsm_int <= INPUT_X_IN_X_STATE;
-          end if;
-
-        when others =>
-          -- FSM Control
-          controller_x_in_fsm_int <= STARTER_X_IN_STATE;
-      end case;
-    end if;
-  end process;
-
-  r_in_fsm : process(CLK, RST)
-  begin
-    if (RST = '0') then
-      -- Control Outputs
       R_OUT_T_ENABLE <= '0';
       R_OUT_I_ENABLE <= '0';
       R_OUT_K_ENABLE <= '0';
-
-      -- Control Internal
-      index_t_r_in_loop <= ZERO_CONTROL;
-      index_i_r_in_loop <= ZERO_CONTROL;
-      index_k_r_in_loop <= ZERO_CONTROL;
-
-      data_r_in_enable_int <= '0';
-
-    elsif (rising_edge(CLK)) then
-
-      case controller_r_in_fsm_int is
-        when STARTER_R_IN_STATE =>      -- STEP 0
-          if (START = '1') then
-            -- Control Outputs
-            R_OUT_T_ENABLE <= '1';
-            R_OUT_I_ENABLE <= '1';
-            R_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_t_r_in_loop <= ZERO_CONTROL;
-            index_i_r_in_loop <= ZERO_CONTROL;
-            index_k_r_in_loop <= ZERO_CONTROL;
-
-            data_r_in_enable_int <= '0';
-
-            -- FSM Control
-            controller_r_in_fsm_int <= INPUT_R_IN_I_STATE;
-          else
-            -- Control Outputs
-            R_OUT_T_ENABLE <= '0';
-            R_OUT_I_ENABLE <= '0';
-            R_OUT_K_ENABLE <= '0';
-          end if;
-
-        when INPUT_R_IN_T_STATE =>      -- STEP 1
-
-          if ((R_IN_T_ENABLE = '1') and (R_IN_I_ENABLE = '1') and (R_IN_K_ENABLE = '1')) then
-            -- Data Inputs
-            tensor_r_in_int(to_integer(unsigned(index_t_r_in_loop)), to_integer(unsigned(index_i_r_in_loop)), to_integer(unsigned(index_k_r_in_loop))) <= R_IN;
-
-            -- FSM Control
-            controller_r_in_fsm_int <= CLEAN_R_IN_T_STATE;
-          end if;
-
-          -- Control Outputs
-          R_OUT_T_ENABLE <= '0';
-          R_OUT_I_ENABLE <= '0';
-          R_OUT_K_ENABLE <= '0';
-
-        when INPUT_R_IN_I_STATE =>      -- STEP 2
-
-          if ((R_IN_I_ENABLE = '1') and (R_IN_K_ENABLE = '1')) then
-            -- Data Inputs
-            tensor_r_in_int(to_integer(unsigned(index_t_r_in_loop)), to_integer(unsigned(index_i_r_in_loop)), to_integer(unsigned(index_k_r_in_loop))) <= R_IN;
-
-            -- FSM Control
-            if (unsigned(index_k_r_in_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL)) then
-              controller_r_in_fsm_int <= CLEAN_R_IN_T_STATE;
-            else
-              controller_r_in_fsm_int <= CLEAN_R_IN_I_STATE;
-            end if;
-          end if;
-
-          -- Control Outputs
-          R_OUT_I_ENABLE <= '0';
-          R_OUT_K_ENABLE <= '0';
-
-        when INPUT_R_IN_K_STATE =>      -- STEP 3
-
-          if (R_IN_K_ENABLE = '1') then
-            -- Data Inputs
-            tensor_r_in_int(to_integer(unsigned(index_t_r_in_loop)), to_integer(unsigned(index_i_r_in_loop)), to_integer(unsigned(index_k_r_in_loop))) <= R_IN;
-
-            -- FSM Control
-            if ((unsigned(index_i_r_in_loop) = unsigned(SIZE_R_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_r_in_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-              controller_r_in_fsm_int <= CLEAN_R_IN_T_STATE;
-            elsif (unsigned(index_k_r_in_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL)) then
-              controller_r_in_fsm_int <= CLEAN_R_IN_I_STATE;
-            else
-              controller_r_in_fsm_int <= CLEAN_R_IN_K_STATE;
-            end if;
-          end if;
-
-          -- Control Outputs
-          R_OUT_K_ENABLE <= '0';
-
-        when CLEAN_R_IN_T_STATE =>      -- STEP 3
-
-          if ((unsigned(index_t_r_in_loop) = unsigned(SIZE_T_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_i_r_in_loop) = unsigned(SIZE_R_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_r_in_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-            -- Control Outputs
-            R_OUT_T_ENABLE <= '1';
-            R_OUT_I_ENABLE <= '1';
-            R_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_t_r_in_loop <= ZERO_CONTROL;
-            index_i_r_in_loop <= ZERO_CONTROL;
-            index_k_r_in_loop <= ZERO_CONTROL;
-
-            data_r_in_enable_int <= '1';
-
-            -- FSM Control
-            controller_r_in_fsm_int <= STARTER_R_IN_STATE;
-          elsif ((unsigned(index_t_r_in_loop) < unsigned(SIZE_T_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_i_r_in_loop) = unsigned(SIZE_R_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_r_in_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-            -- Control Outputs
-            R_OUT_T_ENABLE <= '1';
-            R_OUT_I_ENABLE <= '1';
-            R_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_t_r_in_loop <= std_logic_vector(unsigned(index_t_r_in_loop) + unsigned(ONE_CONTROL));
-            index_i_r_in_loop <= ZERO_CONTROL;
-            index_k_r_in_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_r_in_fsm_int <= INPUT_R_IN_T_STATE;
-          end if;
-
-        when CLEAN_R_IN_I_STATE =>      -- STEP 3
-
-          if ((unsigned(index_i_r_in_loop) < unsigned(SIZE_R_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_r_in_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-            -- Control Outputs
-            R_OUT_I_ENABLE <= '1';
-            R_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_i_r_in_loop <= std_logic_vector(unsigned(index_i_r_in_loop) + unsigned(ONE_CONTROL));
-            index_k_r_in_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_r_in_fsm_int <= INPUT_R_IN_I_STATE;
-          end if;
-
-        when CLEAN_R_IN_K_STATE =>      -- STEP 4
-
-          if (unsigned(index_k_r_in_loop) < unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL)) then
-            -- Control Outputs
-            R_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_k_r_in_loop <= std_logic_vector(unsigned(index_k_r_in_loop) + unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            controller_r_in_fsm_int <= INPUT_R_IN_K_STATE;
-          end if;
-
-        when others =>
-          -- FSM Control
-          controller_r_in_fsm_int <= STARTER_R_IN_STATE;
-      end case;
-    end if;
-  end process;
-
-  rho_in_fsm : process(CLK, RST)
-  begin
-    if (RST = '0') then
-      -- Control Outputs
       RHO_OUT_T_ENABLE <= '0';
       RHO_OUT_I_ENABLE <= '0';
       RHO_OUT_M_ENABLE <= '0';
-
-      -- Control Internal
-      index_t_rho_in_loop <= ZERO_CONTROL;
-      index_i_rho_in_loop <= ZERO_CONTROL;
-      index_m_rho_in_loop <= ZERO_CONTROL;
-
-      data_rho_in_enable_int <= '0';
-
-    elsif (rising_edge(CLK)) then
-
-      case controller_rho_in_fsm_int is
-        when STARTER_RHO_IN_STATE =>    -- STEP 0
-          if (START = '1') then
-            -- Control Outputs
-            RHO_OUT_T_ENABLE <= '1';
-            RHO_OUT_I_ENABLE <= '1';
-            RHO_OUT_M_ENABLE <= '1';
-
-            -- Control Internal
-            index_t_rho_in_loop <= ZERO_CONTROL;
-            index_i_rho_in_loop <= ZERO_CONTROL;
-            index_m_rho_in_loop <= ZERO_CONTROL;
-
-            data_rho_in_enable_int <= '0';
-
-            -- FSM Control
-            controller_rho_in_fsm_int <= INPUT_RHO_IN_I_STATE;
-          else
-            -- Control Outputs
-            RHO_OUT_T_ENABLE <= '0';
-            RHO_OUT_I_ENABLE <= '0';
-            RHO_OUT_M_ENABLE <= '0';
-          end if;
-
-        when INPUT_RHO_IN_T_STATE =>    -- STEP 1
-
-          if ((RHO_IN_T_ENABLE = '1') and (RHO_IN_I_ENABLE = '1') and (RHO_IN_M_ENABLE = '1')) then
-            -- Data Inputs
-            tensor_rho_in_int(to_integer(unsigned(index_t_rho_in_loop)), to_integer(unsigned(index_i_rho_in_loop)), to_integer(unsigned(index_m_rho_in_loop))) <= RHO_IN;
-
-            -- FSM Control
-            controller_rho_in_fsm_int <= CLEAN_RHO_IN_T_STATE;
-          end if;
-
-          -- Control Outputs
-          RHO_OUT_T_ENABLE <= '0';
-          RHO_OUT_I_ENABLE <= '0';
-          RHO_OUT_M_ENABLE <= '0';
-
-        when INPUT_RHO_IN_I_STATE =>    -- STEP 2
-
-          if ((RHO_IN_I_ENABLE = '1') and (RHO_IN_M_ENABLE = '1')) then
-            -- Data Inputs
-            tensor_rho_in_int(to_integer(unsigned(index_t_rho_in_loop)), to_integer(unsigned(index_i_rho_in_loop)), to_integer(unsigned(index_m_rho_in_loop))) <= RHO_IN;
-
-            -- FSM Control
-            if (unsigned(index_m_rho_in_loop) = unsigned(SIZE_M_IN)-unsigned(ONE_CONTROL)) then
-              controller_rho_in_fsm_int <= CLEAN_RHO_IN_T_STATE;
-            else
-              controller_rho_in_fsm_int <= CLEAN_RHO_IN_I_STATE;
-            end if;
-          end if;
-
-          -- Control Outputs
-          RHO_OUT_I_ENABLE <= '0';
-          RHO_OUT_M_ENABLE <= '0';
-
-        when INPUT_RHO_IN_M_STATE =>    -- STEP 3
-
-          if (RHO_IN_M_ENABLE = '1') then
-            -- Data Inputs
-            tensor_rho_in_int(to_integer(unsigned(index_t_rho_in_loop)), to_integer(unsigned(index_i_rho_in_loop)), to_integer(unsigned(index_m_rho_in_loop))) <= RHO_IN;
-
-            -- FSM Control
-            if ((unsigned(index_i_rho_in_loop) = unsigned(SIZE_M_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_m_rho_in_loop) = unsigned(SIZE_M_IN)-unsigned(ONE_CONTROL))) then
-              controller_rho_in_fsm_int <= CLEAN_RHO_IN_T_STATE;
-            elsif (unsigned(index_m_rho_in_loop) = unsigned(SIZE_M_IN)-unsigned(ONE_CONTROL)) then
-              controller_rho_in_fsm_int <= CLEAN_RHO_IN_I_STATE;
-            else
-              controller_rho_in_fsm_int <= CLEAN_RHO_IN_M_STATE;
-            end if;
-          end if;
-
-          -- Control Outputs
-          RHO_OUT_M_ENABLE <= '0';
-
-        when CLEAN_RHO_IN_T_STATE =>    -- STEP 3
-
-          if ((unsigned(index_t_rho_in_loop) = unsigned(SIZE_T_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_i_rho_in_loop) = unsigned(SIZE_M_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_m_rho_in_loop) = unsigned(SIZE_M_IN)-unsigned(ONE_CONTROL))) then
-            -- Control Outputs
-            RHO_OUT_T_ENABLE <= '1';
-            RHO_OUT_I_ENABLE <= '1';
-            RHO_OUT_M_ENABLE <= '1';
-
-            -- Control Internal
-            index_t_rho_in_loop <= ZERO_CONTROL;
-            index_i_rho_in_loop <= ZERO_CONTROL;
-            index_m_rho_in_loop <= ZERO_CONTROL;
-
-            data_rho_in_enable_int <= '1';
-
-            -- FSM Control
-            controller_rho_in_fsm_int <= STARTER_RHO_IN_STATE;
-          elsif ((unsigned(index_t_rho_in_loop) < unsigned(SIZE_T_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_i_rho_in_loop) = unsigned(SIZE_M_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_m_rho_in_loop) = unsigned(SIZE_M_IN)-unsigned(ONE_CONTROL))) then
-            -- Control Outputs
-            RHO_OUT_T_ENABLE <= '1';
-            RHO_OUT_I_ENABLE <= '1';
-            RHO_OUT_M_ENABLE <= '1';
-
-            -- Control Internal
-            index_t_rho_in_loop <= std_logic_vector(unsigned(index_t_rho_in_loop) + unsigned(ONE_CONTROL));
-            index_i_rho_in_loop <= ZERO_CONTROL;
-            index_m_rho_in_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_rho_in_fsm_int <= INPUT_RHO_IN_T_STATE;
-          end if;
-
-        when CLEAN_RHO_IN_I_STATE =>    -- STEP 3
-
-          if ((unsigned(index_i_rho_in_loop) < unsigned(SIZE_M_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_m_rho_in_loop) = unsigned(SIZE_M_IN)-unsigned(ONE_CONTROL))) then
-            -- Control Outputs
-            RHO_OUT_I_ENABLE <= '1';
-            RHO_OUT_M_ENABLE <= '1';
-
-            -- Control Internal
-            index_i_rho_in_loop <= std_logic_vector(unsigned(index_i_rho_in_loop) + unsigned(ONE_CONTROL));
-            index_m_rho_in_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_rho_in_fsm_int <= INPUT_RHO_IN_I_STATE;
-          end if;
-
-        when CLEAN_RHO_IN_M_STATE =>    -- STEP 4
-
-          if (unsigned(index_m_rho_in_loop) < unsigned(SIZE_M_IN)-unsigned(ONE_CONTROL)) then
-            -- Control Outputs
-            RHO_OUT_M_ENABLE <= '1';
-
-            -- Control Internal
-            index_m_rho_in_loop <= std_logic_vector(unsigned(index_m_rho_in_loop) + unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            controller_rho_in_fsm_int <= INPUT_RHO_IN_M_STATE;
-          end if;
-
-        when others =>
-          -- FSM Control
-          controller_rho_in_fsm_int <= STARTER_RHO_IN_STATE;
-      end case;
-    end if;
-  end process;
-
-  xi_in_fsm : process(CLK, RST)
-  begin
-    if (RST = '0') then
-      -- Control Outputs
       XI_OUT_T_ENABLE <= '0';
       XI_OUT_S_ENABLE <= '0';
-
-      -- Control Internal
-      index_t_xi_in_loop <= ZERO_CONTROL;
-      index_s_xi_in_loop <= ZERO_CONTROL;
-
-      data_xi_in_enable_int <= '0';
-
-    elsif (rising_edge(CLK)) then
-
-      case controller_xi_in_fsm_int is
-        when STARTER_XI_IN_STATE =>     -- STEP 0
-          if (START = '1') then
-            -- Control Outputs
-            XI_OUT_T_ENABLE <= '1';
-            XI_OUT_S_ENABLE <= '1';
-
-            -- Control Internal
-            index_t_xi_in_loop <= ZERO_CONTROL;
-            index_s_xi_in_loop <= ZERO_CONTROL;
-
-            data_xi_in_enable_int <= '0';
-
-            -- FSM Control
-            controller_xi_in_fsm_int <= INPUT_XI_IN_T_STATE;
-          else
-            -- Control Outputs
-            XI_OUT_T_ENABLE <= '0';
-            XI_OUT_S_ENABLE <= '0';
-          end if;
-
-        when INPUT_XI_IN_T_STATE =>     -- STEP 1
-
-          if ((XI_IN_T_ENABLE = '1') and (XI_IN_S_ENABLE = '1')) then
-            -- Data Inputs
-            matrix_xi_in_int(to_integer(unsigned(index_t_xi_in_loop)), to_integer(unsigned(index_s_xi_in_loop))) <= XI_IN;
-
-            -- FSM Control
-            controller_xi_in_fsm_int <= CLEAN_XI_IN_S_STATE;
-          end if;
-
-          -- Control Outputs
-          XI_OUT_T_ENABLE <= '0';
-          XI_OUT_S_ENABLE <= '0';
-
-        when INPUT_XI_IN_S_STATE =>     -- STEP 2
-
-          if (XI_IN_S_ENABLE = '1') then
-            -- Data Inputs
-            matrix_xi_in_int(to_integer(unsigned(index_t_xi_in_loop)), to_integer(unsigned(index_s_xi_in_loop))) <= XI_IN;
-
-            -- FSM Control
-            if (unsigned(index_s_xi_in_loop) = unsigned(SIZE_S_IN)-unsigned(ONE_CONTROL)) then
-              controller_xi_in_fsm_int <= CLEAN_XI_IN_T_STATE;
-            else
-              controller_xi_in_fsm_int <= CLEAN_XI_IN_S_STATE;
-            end if;
-          end if;
-
-          -- Control Outputs
-          XI_OUT_S_ENABLE <= '0';
-
-        when CLEAN_XI_IN_T_STATE =>     -- STEP 3
-
-          if ((unsigned(index_t_xi_in_loop) = unsigned(SIZE_T_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_s_xi_in_loop) = unsigned(SIZE_S_IN)-unsigned(ONE_CONTROL))) then
-            -- Control Outputs
-            XI_OUT_T_ENABLE <= '1';
-            XI_OUT_S_ENABLE <= '1';
-
-            -- Control Internal
-            index_t_xi_in_loop <= ZERO_CONTROL;
-            index_s_xi_in_loop <= ZERO_CONTROL;
-
-            data_xi_in_enable_int <= '1';
-
-            -- FSM Control
-            controller_xi_in_fsm_int <= STARTER_XI_IN_STATE;
-          elsif ((unsigned(index_t_xi_in_loop) < unsigned(SIZE_T_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_s_xi_in_loop) = unsigned(SIZE_S_IN)-unsigned(ONE_CONTROL))) then
-            -- Control Outputs
-            XI_OUT_T_ENABLE <= '1';
-            XI_OUT_S_ENABLE <= '1';
-
-            -- Control Internal
-            index_t_xi_in_loop <= std_logic_vector(unsigned(index_t_xi_in_loop) + unsigned(ONE_CONTROL));
-            index_s_xi_in_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_xi_in_fsm_int <= INPUT_XI_IN_T_STATE;
-          end if;
-
-        when CLEAN_XI_IN_S_STATE =>     -- STEP 4
-
-          if (unsigned(index_s_xi_in_loop) < unsigned(SIZE_S_IN)-unsigned(ONE_CONTROL)) then
-            -- Control Outputs
-            XI_OUT_S_ENABLE <= '1';
-
-            -- Control Internal
-            index_s_xi_in_loop <= std_logic_vector(unsigned(index_s_xi_in_loop) + unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            controller_xi_in_fsm_int <= INPUT_XI_IN_S_STATE;
-          end if;
-
-        when others =>
-          -- FSM Control
-          controller_xi_in_fsm_int <= STARTER_XI_IN_STATE;
-      end case;
-    end if;
-  end process;
-
-  h_in_fsm : process(CLK, RST)
-  begin
-    if (RST = '0') then
-      -- Control Outputs
       H_OUT_T_ENABLE <= '0';
       H_OUT_L_ENABLE <= '0';
-
-      -- Control Internal
-      index_t_h_in_loop <= ZERO_CONTROL;
-      index_l_h_in_loop <= ZERO_CONTROL;
-
-      data_h_in_enable_int <= '0';
-
-    elsif (rising_edge(CLK)) then
-
-      case controller_h_in_fsm_int is
-        when STARTER_H_IN_STATE =>      -- STEP 0
-          if (START = '1') then
-            -- Control Outputs
-            H_OUT_T_ENABLE <= '1';
-            H_OUT_L_ENABLE <= '1';
-
-            -- Control Internal
-            index_t_h_in_loop <= ZERO_CONTROL;
-            index_l_h_in_loop <= ZERO_CONTROL;
-
-            data_h_in_enable_int <= '0';
-
-            -- FSM Control
-            controller_h_in_fsm_int <= INPUT_H_IN_T_STATE;
-          else
-            -- Control Outputs
-            H_OUT_T_ENABLE <= '0';
-            H_OUT_L_ENABLE <= '0';
-          end if;
-
-        when INPUT_H_IN_T_STATE =>      -- STEP 1
-
-          if ((H_IN_T_ENABLE = '1') and (H_IN_L_ENABLE = '1')) then
-            -- Data Inputs
-            matrix_h_in_int(to_integer(unsigned(index_t_h_in_loop)), to_integer(unsigned(index_l_h_in_loop))) <= H_IN;
-
-            -- FSM Control
-            controller_h_in_fsm_int <= CLEAN_H_IN_L_STATE;
-          end if;
-
-          -- Control Outputs
-          H_OUT_T_ENABLE <= '0';
-          H_OUT_L_ENABLE <= '0';
-
-        when INPUT_H_IN_L_STATE =>      -- STEP 2
-
-          if (H_IN_L_ENABLE = '1') then
-            -- Data Inputs
-            matrix_h_in_int(to_integer(unsigned(index_t_h_in_loop)), to_integer(unsigned(index_l_h_in_loop))) <= H_IN;
-
-            -- FSM Control
-            if (unsigned(index_l_h_in_loop) = unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) then
-              controller_h_in_fsm_int <= CLEAN_H_IN_T_STATE;
-            else
-              controller_h_in_fsm_int <= CLEAN_H_IN_L_STATE;
-            end if;
-          end if;
-
-          -- Control Outputs
-          H_OUT_L_ENABLE <= '0';
-
-        when CLEAN_H_IN_T_STATE =>      -- STEP 3
-
-          if ((unsigned(index_t_h_in_loop) = unsigned(SIZE_T_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_l_h_in_loop) = unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL))) then
-            -- Control Outputs
-            H_OUT_T_ENABLE <= '1';
-            H_OUT_L_ENABLE <= '1';
-
-            -- Control Internal
-            index_t_h_in_loop <= ZERO_CONTROL;
-            index_l_h_in_loop <= ZERO_CONTROL;
-
-            data_h_in_enable_int <= '1';
-
-            -- FSM Control
-            controller_h_in_fsm_int <= STARTER_H_IN_STATE;
-          elsif ((unsigned(index_t_h_in_loop) < unsigned(SIZE_T_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_l_h_in_loop) = unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL))) then
-            -- Control Outputs
-            H_OUT_T_ENABLE <= '1';
-            H_OUT_L_ENABLE <= '1';
-
-            -- Control Internal
-            index_t_h_in_loop <= std_logic_vector(unsigned(index_t_h_in_loop) + unsigned(ONE_CONTROL));
-            index_l_h_in_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_h_in_fsm_int <= INPUT_H_IN_T_STATE;
-          end if;
-
-        when CLEAN_H_IN_L_STATE =>      -- STEP 4
-
-          if (unsigned(index_l_h_in_loop) < unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) then
-            -- Control Outputs
-            H_OUT_L_ENABLE <= '1';
-
-            -- Control Internal
-            index_l_h_in_loop <= std_logic_vector(unsigned(index_l_h_in_loop) + unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            controller_h_in_fsm_int <= INPUT_H_IN_L_STATE;
-          end if;
-
-        when others =>
-          -- FSM Control
-          controller_h_in_fsm_int <= STARTER_H_IN_STATE;
-      end case;
-    end if;
-  end process;
-
-  -- OPS CONTROL
-  differentiation_fsm : process(CLK, RST)
-  begin
-    if (RST = '0') then
-      -- Control Internal
-      data_in_i_enable_differentiation <= '0';
-      data_in_j_enable_differentiation <= '0';
-      data_in_k_enable_differentiation <= '0';
-
-      data_differentiation_enable_int <= '0';
-
-      index_i_differentiation_loop <= ZERO_CONTROL;
-      index_j_differentiation_loop <= ZERO_CONTROL;
-      index_k_differentiation_loop <= ZERO_CONTROL;
-
-    elsif (rising_edge(CLK)) then
-
-      case controller_differentiation_fsm_int is
-        when STARTER_DIFFERENTIATION_STATE =>  -- STEP 0
-          -- Control Internal
-          data_in_i_enable_differentiation <= '0';
-          data_in_j_enable_differentiation <= '0';
-          data_in_k_enable_differentiation <= '0';
-
-          data_differentiation_enable_int <= '0';
-
-          if (START = '1') then
-            -- Data Inputs
-            size_i_in_differentiation <= SIZE_R_IN;
-            size_j_in_differentiation <= SIZE_L_IN;
-            size_k_in_differentiation <= SIZE_W_IN;
-
-            -- Control Internal
-            index_i_differentiation_loop <= ZERO_CONTROL;
-            index_j_differentiation_loop <= ZERO_CONTROL;
-            index_k_differentiation_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_differentiation_fsm_int <= INPUT_I_DIFFERENTIATION_STATE;
-          end if;
-
-        when INPUT_I_DIFFERENTIATION_STATE =>  -- STEP 5
-
-          -- Data Inputs
-          data_in_differentiation <= tensor_operation_int(to_integer(unsigned(index_i_differentiation_loop)), to_integer(unsigned(index_j_differentiation_loop)), to_integer(unsigned(index_k_differentiation_loop)));
-
-          -- Control Internal
-          if (unsigned(index_i_differentiation_loop) = unsigned(ZERO_CONTROL) and unsigned(index_j_differentiation_loop) = unsigned(ZERO_CONTROL) and unsigned(index_k_differentiation_loop) = unsigned(ZERO_CONTROL)) then
-            start_differentiation <= '1';
-          end if;
-
-          data_in_i_enable_differentiation <= '1';
-          data_in_j_enable_differentiation <= '1';
-          data_in_k_enable_differentiation <= '1';
-
-          -- FSM Control
-          controller_differentiation_fsm_int <= CLEAN_K_DIFFERENTIATION_STATE;
-
-        when INPUT_J_DIFFERENTIATION_STATE =>  -- STEP 5
-
-          -- Data Inputs
-          data_in_differentiation <= tensor_operation_int(to_integer(unsigned(index_i_differentiation_loop)), to_integer(unsigned(index_j_differentiation_loop)), to_integer(unsigned(index_k_differentiation_loop)));
-
-          data_in_j_enable_differentiation <= '1';
-          data_in_k_enable_differentiation <= '1';
-
-          -- FSM Control
-          if (unsigned(index_k_differentiation_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL)) then
-            controller_differentiation_fsm_int <= CLEAN_J_DIFFERENTIATION_STATE;
-          else
-            controller_differentiation_fsm_int <= CLEAN_K_DIFFERENTIATION_STATE;
-          end if;
-
-        when INPUT_K_DIFFERENTIATION_STATE =>  -- STEP 6
-
-          -- Data Inputs
-          data_in_differentiation <= tensor_operation_int(to_integer(unsigned(index_i_differentiation_loop)), to_integer(unsigned(index_j_differentiation_loop)), to_integer(unsigned(index_k_differentiation_loop)));
-
-          -- Control Internal
-          data_in_k_enable_differentiation <= '1';
-
-          -- FSM Control
-          if ((unsigned(index_j_differentiation_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_differentiation_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-            controller_differentiation_fsm_int <= CLEAN_I_DIFFERENTIATION_STATE;
-          elsif (unsigned(index_k_differentiation_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL)) then
-            controller_differentiation_fsm_int <= CLEAN_J_DIFFERENTIATION_STATE;
-          else
-            controller_differentiation_fsm_int <= CLEAN_K_DIFFERENTIATION_STATE;
-          end if;
-
-        when CLEAN_I_DIFFERENTIATION_STATE =>  -- STEP 7
-
-          if (data_i_enable_differentiation = '1' and data_j_enable_differentiation = '1' and data_k_enable_differentiation = '1') then
-            if ((unsigned(index_j_differentiation_loop) = unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_differentiation_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-              -- Data Internal
-              tensor_operation_int(to_integer(unsigned(index_i_differentiation_loop)), to_integer(unsigned(index_j_differentiation_loop)), to_integer(unsigned(index_k_differentiation_loop))) <= data_out_differentiation;
-
-              -- Control Internal
-              data_differentiation_enable_int <= '1';
-
-              index_i_differentiation_loop <= ZERO_CONTROL;
-              index_j_differentiation_loop <= ZERO_CONTROL;
-              index_k_differentiation_loop <= ZERO_CONTROL;
-
-              -- FSM Control
-              controller_differentiation_fsm_int <= STARTER_DIFFERENTIATION_STATE;
-            elsif ((unsigned(index_j_differentiation_loop) < unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_differentiation_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-              -- Data Internal
-              tensor_operation_int(to_integer(unsigned(index_i_differentiation_loop)), to_integer(unsigned(index_j_differentiation_loop)), to_integer(unsigned(index_k_differentiation_loop))) <= data_out_differentiation;
-
-              -- Control Internal
-              index_i_differentiation_loop <= std_logic_vector(unsigned(index_i_differentiation_loop) + unsigned(ONE_CONTROL));
-              index_j_differentiation_loop <= ZERO_CONTROL;
-              index_k_differentiation_loop <= ZERO_CONTROL;
-
-              -- FSM Control
-              controller_differentiation_fsm_int <= INPUT_J_DIFFERENTIATION_STATE;
-            end if;
-          else
-            -- Control Internal
-            start_differentiation <= '0';
-
-            data_in_i_enable_differentiation <= '0';
-            data_in_j_enable_differentiation <= '0';
-            data_in_k_enable_differentiation <= '0';
-          end if;
-
-        when CLEAN_J_DIFFERENTIATION_STATE =>  -- STEP 7
-
-          if (data_j_enable_differentiation = '1' and data_k_enable_differentiation = '1') then
-            if ((unsigned(index_j_differentiation_loop) < unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_differentiation_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-              -- Data Internal
-              tensor_operation_int(to_integer(unsigned(index_i_differentiation_loop)), to_integer(unsigned(index_j_differentiation_loop)), to_integer(unsigned(index_k_differentiation_loop))) <= data_out_differentiation;
-
-              -- Control Internal
-              index_j_differentiation_loop <= std_logic_vector(unsigned(index_j_differentiation_loop) + unsigned(ONE_CONTROL));
-              index_k_differentiation_loop <= ZERO_CONTROL;
-
-              -- FSM Control
-              controller_differentiation_fsm_int <= INPUT_J_DIFFERENTIATION_STATE;
-            end if;
-          else
-            -- Control Internal
-            start_differentiation <= '0';
-
-            data_in_i_enable_differentiation <= '0';
-            data_in_j_enable_differentiation <= '0';
-            data_in_k_enable_differentiation <= '0';
-          end if;
-
-        when CLEAN_K_DIFFERENTIATION_STATE =>  -- STEP 8
-
-          if (data_k_enable_differentiation = '1') then
-            if (unsigned(index_k_differentiation_loop) < unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL)) then
-              -- Data Internal
-              tensor_operation_int(to_integer(unsigned(index_i_differentiation_loop)), to_integer(unsigned(index_j_differentiation_loop)), to_integer(unsigned(index_k_differentiation_loop))) <= data_out_differentiation;
-
-              -- Control Internal
-              index_k_differentiation_loop <= std_logic_vector(unsigned(index_k_differentiation_loop) + unsigned(ONE_CONTROL));
-
-              -- FSM Control
-              controller_differentiation_fsm_int <= INPUT_J_DIFFERENTIATION_STATE;
-            end if;
-          else
-            -- Control Internal
-            start_differentiation <= '0';
-
-            data_in_i_enable_differentiation <= '0';
-            data_in_j_enable_differentiation <= '0';
-            data_in_k_enable_differentiation <= '0';
-          end if;
-
-        when others =>
-          -- FSM Control
-          controller_differentiation_fsm_int <= STARTER_DIFFERENTIATION_STATE;
-      end case;
-    end if;
-  end process;
-
-  -- OUTPUT CONTROL
-  -- dW(l;x) = summation(d*(t;l) · x(t;x))[t in 0 to T]
-  w_out_fsm : process(CLK, RST)
-  begin
-    if (RST = '0') then
-      -- Data Outputs
-      W_OUT <= ZERO_DATA;
-
-      -- Control Outputs
-      READY <= '0';
-
       W_OUT_L_ENABLE <= '0';
       W_OUT_X_ENABLE <= '0';
-
-      -- Control Internal
-      index_l_w_out_loop <= ZERO_CONTROL;
-      index_x_w_out_loop <= ZERO_CONTROL;
-
-    elsif (rising_edge(CLK)) then
-
-      case controller_w_out_fsm_int is
-        when STARTER_W_OUT_STATE =>     -- STEP 0
-          if (data_h_in_enable_int = '1') then
-            -- Data Internal
-
-            -- Control Internal
-            index_l_w_out_loop <= ZERO_CONTROL;
-            index_x_w_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_w_out_fsm_int <= CLEAN_W_OUT_L_STATE;
-          end if;
-
-        when CLEAN_W_OUT_L_STATE =>     -- STEP 1
-          -- Control Outputs
-          W_OUT_L_ENABLE <= '0';
-          W_OUT_X_ENABLE <= '0';
-
-          -- FSM Control
-          controller_w_out_fsm_int <= OUTPUT_W_OUT_X_STATE;
-
-        when CLEAN_W_OUT_X_STATE =>     -- STEP 2
-
-          -- Control Outputs
-          W_OUT_X_ENABLE <= '0';
-
-          -- FSM Control
-          if (unsigned(index_x_w_out_loop) = unsigned(SIZE_X_IN)-unsigned(ONE_CONTROL)) then
-            controller_w_out_fsm_int <= OUTPUT_W_OUT_L_STATE;
-          else
-            controller_w_out_fsm_int <= OUTPUT_W_OUT_X_STATE;
-          end if;
-
-        when OUTPUT_W_OUT_L_STATE =>    -- STEP 3
-
-          if ((unsigned(index_l_w_out_loop) = unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_x_w_out_loop) = unsigned(SIZE_X_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            W_OUT <= matrix_w_out_int(to_integer(unsigned(index_l_w_out_loop)), to_integer(unsigned(index_x_w_out_loop)));
-
-            -- Control Outputs
-            READY <= '1';
-
-            W_OUT_L_ENABLE <= '1';
-            W_OUT_X_ENABLE <= '1';
-
-            -- Control Internal
-            index_l_w_out_loop <= ZERO_CONTROL;
-            index_x_w_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_w_out_fsm_int <= STARTER_W_OUT_STATE;
-          elsif ((unsigned(index_l_w_out_loop) < unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_x_w_out_loop) = unsigned(SIZE_X_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            W_OUT <= matrix_w_out_int(to_integer(unsigned(index_l_w_out_loop)), to_integer(unsigned(index_x_w_out_loop)));
-
-            -- Control Outputs
-            W_OUT_L_ENABLE <= '1';
-            W_OUT_X_ENABLE <= '1';
-
-            -- Control Internal
-            index_l_w_out_loop <= std_logic_vector(unsigned(index_l_w_out_loop) + unsigned(ONE_CONTROL));
-            index_x_w_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_w_out_fsm_int <= CLEAN_W_OUT_L_STATE;
-          end if;
-
-        when OUTPUT_W_OUT_X_STATE =>    -- STEP 4
-
-          if (unsigned(index_x_w_out_loop) < unsigned(SIZE_X_IN)-unsigned(ONE_CONTROL)) then
-            -- Control Outputs
-            W_OUT_X_ENABLE <= '1';
-
-            -- Control Internal
-            index_x_w_out_loop <= std_logic_vector(unsigned(index_x_w_out_loop) + unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            controller_w_out_fsm_int <= CLEAN_W_OUT_X_STATE;
-          end if;
-
-        when others =>
-          -- FSM Control
-          controller_w_out_fsm_int <= STARTER_W_OUT_STATE;
-      end case;
-    end if;
-  end process;
-
-  -- dK(l;i;k) = summation(d*(t;l) · r(t;i;k))[t in 0 to T-1]
-  k_out_fsm : process(CLK, RST)
-  begin
-    if (RST = '0') then
-      -- Data Outputs
-      K_OUT <= ZERO_DATA;
-
-      -- Control Outputs
-      READY <= '0';
-
       K_OUT_L_ENABLE <= '0';
       K_OUT_I_ENABLE <= '0';
       K_OUT_K_ENABLE <= '0';
-
-      -- Control Internal
-      index_l_k_out_loop <= ZERO_CONTROL;
-      index_i_k_out_loop <= ZERO_CONTROL;
-      index_k_k_out_loop <= ZERO_CONTROL;
-
-    elsif (rising_edge(CLK)) then
-
-      case controller_k_out_fsm_int is
-        when STARTER_K_OUT_STATE =>     -- STEP 0
-          if (data_h_in_enable_int = '1') then
-            -- Data Internal
-
-            -- Control Internal
-            index_l_k_out_loop <= ZERO_CONTROL;
-            index_i_k_out_loop <= ZERO_CONTROL;
-            index_k_k_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_k_out_fsm_int <= CLEAN_K_OUT_L_STATE;
-          end if;
-
-        when CLEAN_K_OUT_L_STATE =>     -- STEP 1
-
-          -- Control Outputs
-          K_OUT_L_ENABLE <= '0';
-          K_OUT_I_ENABLE <= '0';
-          K_OUT_K_ENABLE <= '0';
-
-          -- FSM Control
-          controller_k_out_fsm_int <= OUTPUT_K_OUT_K_STATE;
-
-        when CLEAN_K_OUT_I_STATE =>     -- STEP 2
-
-          -- Control Outputs
-          K_OUT_I_ENABLE <= '0';
-          K_OUT_K_ENABLE <= '0';
-
-          -- FSM Control
-          if (unsigned(index_k_k_out_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL)) then
-            controller_k_out_fsm_int <= OUTPUT_K_OUT_I_STATE;
-          else
-            controller_k_out_fsm_int <= OUTPUT_K_OUT_K_STATE;
-          end if;
-
-        when CLEAN_K_OUT_K_STATE =>     -- STEP 2
-
-          -- Control Outputs
-          K_OUT_K_ENABLE <= '0';
-
-          -- FSM Control
-          if ((unsigned(index_l_k_out_loop) = unsigned(SIZE_R_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_k_out_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-            controller_k_out_fsm_int <= OUTPUT_K_OUT_L_STATE;
-          elsif (unsigned(index_k_k_out_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL)) then
-            controller_k_out_fsm_int <= OUTPUT_K_OUT_I_STATE;
-          else
-            controller_k_out_fsm_int <= OUTPUT_K_OUT_K_STATE;
-          end if;
-
-        when OUTPUT_K_OUT_L_STATE =>    -- STEP 3
-
-          if ((unsigned(index_l_k_out_loop) = unsigned(SIZE_R_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_i_k_out_loop) = unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_k_out_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            K_OUT <= tensor_k_out_int(to_integer(unsigned(index_l_k_out_loop)), to_integer(unsigned(index_i_k_out_loop)), to_integer(unsigned(index_k_k_out_loop)));
-
-            -- Control Outputs
-            READY <= '1';
-
-            K_OUT_L_ENABLE <= '1';
-            K_OUT_I_ENABLE <= '1';
-            K_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_l_k_out_loop <= ZERO_CONTROL;
-            index_i_k_out_loop <= ZERO_CONTROL;
-            index_k_k_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_k_out_fsm_int <= STARTER_K_OUT_STATE;
-          elsif ((unsigned(index_l_k_out_loop) < unsigned(SIZE_R_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_i_k_out_loop) = unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_k_out_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            K_OUT <= tensor_k_out_int(to_integer(unsigned(index_l_k_out_loop)), to_integer(unsigned(index_i_k_out_loop)), to_integer(unsigned(index_k_k_out_loop)));
-
-            -- Control Outputs
-            K_OUT_L_ENABLE <= '1';
-            K_OUT_I_ENABLE <= '1';
-            K_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_l_k_out_loop <= std_logic_vector(unsigned(index_l_k_out_loop) + unsigned(ONE_CONTROL));
-            index_i_k_out_loop <= ZERO_CONTROL;
-            index_k_k_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_k_out_fsm_int <= CLEAN_K_OUT_L_STATE;
-          end if;
-
-        when OUTPUT_K_OUT_I_STATE =>    -- STEP 3
-
-          if ((unsigned(index_i_k_out_loop) < unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_k_out_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            K_OUT <= tensor_k_out_int(to_integer(unsigned(index_l_k_out_loop)), to_integer(unsigned(index_i_k_out_loop)), to_integer(unsigned(index_k_k_out_loop)));
-
-            -- Control Outputs
-            K_OUT_I_ENABLE <= '1';
-            K_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_i_k_out_loop <= std_logic_vector(unsigned(index_i_k_out_loop) + unsigned(ONE_CONTROL));
-            index_k_k_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_k_out_fsm_int <= CLEAN_K_OUT_I_STATE;
-          end if;
-
-        when OUTPUT_K_OUT_K_STATE =>    -- STEP 4
-
-          if (unsigned(index_k_k_out_loop) < unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL)) then
-            -- Data Outputs
-            K_OUT <= tensor_k_out_int(to_integer(unsigned(index_l_k_out_loop)), to_integer(unsigned(index_i_k_out_loop)), to_integer(unsigned(index_k_k_out_loop)));
-
-            -- Control Outputs
-            K_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_k_k_out_loop <= std_logic_vector(unsigned(index_k_k_out_loop) + unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            controller_k_out_fsm_int <= CLEAN_K_OUT_K_STATE;
-          end if;
-
-        when others =>
-          -- FSM Control
-          controller_k_out_fsm_int <= STARTER_K_OUT_STATE;
-      end case;
-    end if;
-  end process;
-
-  -- dD(l;i;m) = summation(d*(t;l) · rho(t;i;m))[t in 0 to T-1]
-  d_out_fsm : process(CLK, RST)
-  begin
-    if (RST = '0') then
-      -- Data Outputs
-      D_OUT <= ZERO_DATA;
-
-      -- Control Outputs
-      READY <= '0';
-
       D_OUT_L_ENABLE <= '0';
       D_OUT_I_ENABLE <= '0';
       D_OUT_M_ENABLE <= '0';
-
-      -- Control Internal
-      index_l_d_out_loop <= ZERO_CONTROL;
-      index_i_d_out_loop <= ZERO_CONTROL;
-      index_m_d_out_loop <= ZERO_CONTROL;
-
-    elsif (rising_edge(CLK)) then
-
-      case controller_d_out_fsm_int is
-        when STARTER_D_OUT_STATE =>     -- STEP 0
-          if (data_h_in_enable_int = '1') then
-            -- Data Internal
-
-            -- Control Internal
-            index_l_d_out_loop <= ZERO_CONTROL;
-            index_i_d_out_loop <= ZERO_CONTROL;
-            index_m_d_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_d_out_fsm_int <= CLEAN_D_OUT_L_STATE;
-          end if;
-
-        when CLEAN_D_OUT_L_STATE =>     -- STEP 1
-
-          -- Control Outputs
-          D_OUT_L_ENABLE <= '0';
-          D_OUT_I_ENABLE <= '0';
-          D_OUT_M_ENABLE <= '0';
-
-          -- FSM Control
-          controller_d_out_fsm_int <= OUTPUT_D_OUT_M_STATE;
-
-        when CLEAN_D_OUT_I_STATE =>     -- STEP 2
-
-          -- Control Outputs
-          D_OUT_I_ENABLE <= '0';
-          D_OUT_M_ENABLE <= '0';
-
-          -- FSM Control
-          if (unsigned(index_m_d_out_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL)) then
-            controller_d_out_fsm_int <= OUTPUT_D_OUT_I_STATE;
-          else
-            controller_d_out_fsm_int <= OUTPUT_D_OUT_M_STATE;
-          end if;
-
-        when CLEAN_D_OUT_M_STATE =>     -- STEP 2
-
-          -- Control Outputs
-          D_OUT_M_ENABLE <= '0';
-
-          -- FSM Control
-          if ((unsigned(index_l_d_out_loop) = unsigned(SIZE_R_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_m_d_out_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-            controller_d_out_fsm_int <= OUTPUT_D_OUT_L_STATE;
-          elsif (unsigned(index_m_d_out_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL)) then
-            controller_d_out_fsm_int <= OUTPUT_D_OUT_I_STATE;
-          else
-            controller_d_out_fsm_int <= OUTPUT_D_OUT_M_STATE;
-          end if;
-
-        when OUTPUT_D_OUT_L_STATE =>    -- STEP 3
-
-          if ((unsigned(index_l_d_out_loop) = unsigned(SIZE_R_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_i_d_out_loop) = unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_m_d_out_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            D_OUT <= tensor_d_out_int(to_integer(unsigned(index_l_d_out_loop)), to_integer(unsigned(index_i_d_out_loop)), to_integer(unsigned(index_m_d_out_loop)));
-
-            -- Control Outputs
-            READY <= '1';
-
-            D_OUT_L_ENABLE <= '1';
-            D_OUT_I_ENABLE <= '1';
-            D_OUT_M_ENABLE <= '1';
-
-            -- Control Internal
-            index_l_d_out_loop <= ZERO_CONTROL;
-            index_i_d_out_loop <= ZERO_CONTROL;
-            index_m_d_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_d_out_fsm_int <= STARTER_D_OUT_STATE;
-          elsif ((unsigned(index_l_d_out_loop) < unsigned(SIZE_R_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_i_d_out_loop) = unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_m_d_out_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            D_OUT <= tensor_d_out_int(to_integer(unsigned(index_l_d_out_loop)), to_integer(unsigned(index_i_d_out_loop)), to_integer(unsigned(index_m_d_out_loop)));
-
-            -- Control Outputs
-            D_OUT_L_ENABLE <= '1';
-            D_OUT_I_ENABLE <= '1';
-            D_OUT_M_ENABLE <= '1';
-
-            -- Control Internal
-            index_l_d_out_loop <= std_logic_vector(unsigned(index_l_d_out_loop) + unsigned(ONE_CONTROL));
-            index_i_d_out_loop <= ZERO_CONTROL;
-            index_m_d_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_d_out_fsm_int <= CLEAN_D_OUT_L_STATE;
-          end if;
-
-        when OUTPUT_D_OUT_I_STATE =>    -- STEP 3
-
-          if ((unsigned(index_i_d_out_loop) < unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_m_d_out_loop) = unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            D_OUT <= tensor_d_out_int(to_integer(unsigned(index_l_d_out_loop)), to_integer(unsigned(index_i_d_out_loop)), to_integer(unsigned(index_m_d_out_loop)));
-
-            -- Control Outputs
-            D_OUT_I_ENABLE <= '1';
-            D_OUT_M_ENABLE <= '1';
-
-            -- Control Internal
-            index_i_d_out_loop <= std_logic_vector(unsigned(index_i_d_out_loop) + unsigned(ONE_CONTROL));
-            index_m_d_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_d_out_fsm_int <= CLEAN_D_OUT_I_STATE;
-          end if;
-
-        when OUTPUT_D_OUT_M_STATE =>    -- STEP 4
-
-          if (unsigned(index_m_d_out_loop) < unsigned(SIZE_W_IN)-unsigned(ONE_CONTROL)) then
-            -- Data Outputs
-            D_OUT <= tensor_d_out_int(to_integer(unsigned(index_l_d_out_loop)), to_integer(unsigned(index_i_d_out_loop)), to_integer(unsigned(index_m_d_out_loop)));
-
-            -- Control Outputs
-            D_OUT_M_ENABLE <= '1';
-
-            -- Control Internal
-            index_m_d_out_loop <= std_logic_vector(unsigned(index_m_d_out_loop) + unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            controller_d_out_fsm_int <= CLEAN_D_OUT_M_STATE;
-          end if;
-
-        when others =>
-          -- FSM Control
-          controller_d_out_fsm_int <= STARTER_D_OUT_STATE;
-      end case;
-    end if;
-  end process;
-
-  -- dU(l;m) = summation(d*(t+1;l) · h(t;l))[t in 0 to T-1]
-  u_out_fsm : process(CLK, RST)
-  begin
-    if (RST = '0') then
-      -- Data Outputs
-      U_OUT <= ZERO_DATA;
-
-      -- Control Outputs
-      READY <= '0';
-
       U_OUT_L_ENABLE <= '0';
       U_OUT_P_ENABLE <= '0';
-
-      -- Control Internal
-      index_l_u_out_loop <= ZERO_CONTROL;
-      index_p_u_out_loop <= ZERO_CONTROL;
-
-    elsif (rising_edge(CLK)) then
-
-      case controller_u_out_fsm_int is
-        when STARTER_U_OUT_STATE =>     -- STEP 0
-          if (data_h_in_enable_int = '1') then
-            -- Data Internal
-
-            -- Control Internal
-            index_l_u_out_loop <= ZERO_CONTROL;
-            index_p_u_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_u_out_fsm_int <= CLEAN_U_OUT_L_STATE;
-          end if;
-
-        when CLEAN_U_OUT_L_STATE =>     -- STEP 1
-          -- Control Outputs
-          U_OUT_L_ENABLE <= '0';
-          U_OUT_P_ENABLE <= '0';
-
-          -- FSM Control
-          controller_u_out_fsm_int <= OUTPUT_U_OUT_P_STATE;
-
-        when CLEAN_U_OUT_P_STATE =>     -- STEP 2
-
-          -- Control Outputs
-          U_OUT_P_ENABLE <= '0';
-
-          -- FSM Control
-          if (unsigned(index_p_u_out_loop) = unsigned(THREE_CONTROL)-unsigned(ONE_CONTROL)) then
-            controller_u_out_fsm_int <= OUTPUT_U_OUT_L_STATE;
-          else
-            controller_u_out_fsm_int <= OUTPUT_U_OUT_P_STATE;
-          end if;
-
-        when OUTPUT_U_OUT_L_STATE =>    -- STEP 3
-
-          if ((unsigned(index_l_u_out_loop) = unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_p_u_out_loop) = unsigned(THREE_CONTROL)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            U_OUT <= matrix_u_out_int(to_integer(unsigned(index_l_u_out_loop)), to_integer(unsigned(index_p_u_out_loop)));
-
-            -- Control Outputs
-            READY <= '1';
-
-            U_OUT_L_ENABLE <= '1';
-            U_OUT_P_ENABLE <= '1';
-
-            -- Control Internal
-            index_l_u_out_loop <= ZERO_CONTROL;
-            index_p_u_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_u_out_fsm_int <= STARTER_U_OUT_STATE;
-          elsif ((unsigned(index_l_u_out_loop) < unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_p_u_out_loop) = unsigned(THREE_CONTROL)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            U_OUT <= matrix_u_out_int(to_integer(unsigned(index_l_u_out_loop)), to_integer(unsigned(index_p_u_out_loop)));
-
-            -- Control Outputs
-            U_OUT_L_ENABLE <= '1';
-            U_OUT_P_ENABLE <= '1';
-
-            -- Control Internal
-            index_l_u_out_loop <= std_logic_vector(unsigned(index_l_u_out_loop) + unsigned(ONE_CONTROL));
-            index_p_u_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_u_out_fsm_int <= CLEAN_U_OUT_L_STATE;
-          end if;
-
-        when OUTPUT_U_OUT_P_STATE =>    -- STEP 4
-
-          if (unsigned(index_p_u_out_loop) < unsigned(THREE_CONTROL)-unsigned(ONE_CONTROL)) then
-          elsif ((unsigned(index_l_u_out_loop) < unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_p_u_out_loop) = unsigned(THREE_CONTROL)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            U_OUT <= matrix_u_out_int(to_integer(unsigned(index_l_u_out_loop)), to_integer(unsigned(index_p_u_out_loop)));
-
-            -- Control Outputs
-            U_OUT_P_ENABLE <= '1';
-
-            -- Control Internal
-            index_p_u_out_loop <= std_logic_vector(unsigned(index_p_u_out_loop) + unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            controller_u_out_fsm_int <= CLEAN_U_OUT_P_STATE;
-          end if;
-
-        when others =>
-          -- FSM Control
-          controller_u_out_fsm_int <= STARTER_U_OUT_STATE;
-      end case;
-    end if;
-  end process;
-
-  -- dV(l;s) = summation(d*(t;l) · xi(t;s))[t in 0 to T-1]
-  v_out_fsm : process(CLK, RST)
-  begin
-    if (RST = '0') then
-      -- Data Outputs
-      V_OUT <= ZERO_DATA;
-
-      -- Control Outputs
-      READY <= '0';
-
       V_OUT_L_ENABLE <= '0';
       V_OUT_S_ENABLE <= '0';
-
-      -- Control Internal
-      index_l_v_out_loop <= ZERO_CONTROL;
-      index_s_v_out_loop <= ZERO_CONTROL;
-
-    elsif (rising_edge(CLK)) then
-
-      case controller_v_out_fsm_int is
-        when STARTER_V_OUT_STATE =>     -- STEP 0
-          if (data_h_in_enable_int = '1') then
-            -- Data Internal
-
-            -- Control Internal
-            index_l_v_out_loop <= ZERO_CONTROL;
-            index_s_v_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_v_out_fsm_int <= CLEAN_V_OUT_L_STATE;
-          end if;
-
-        when CLEAN_V_OUT_L_STATE =>     -- STEP 1
-          -- Control Outputs
-          V_OUT_L_ENABLE <= '0';
-          V_OUT_S_ENABLE <= '0';
-
-          -- FSM Control
-          controller_v_out_fsm_int <= OUTPUT_V_OUT_S_STATE;
-
-        when CLEAN_V_OUT_S_STATE =>     -- STEP 2
-
-          -- Control Outputs
-          V_OUT_S_ENABLE <= '0';
-
-          -- FSM Control
-          if (unsigned(index_s_v_out_loop) = unsigned(SIZE_S_IN)-unsigned(ONE_CONTROL)) then
-            controller_v_out_fsm_int <= OUTPUT_V_OUT_L_STATE;
-          else
-            controller_v_out_fsm_int <= OUTPUT_V_OUT_S_STATE;
-          end if;
-
-        when OUTPUT_V_OUT_L_STATE =>    -- STEP 3
-
-          if ((unsigned(index_l_v_out_loop) = unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_s_v_out_loop) = unsigned(SIZE_S_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            V_OUT <= matrix_v_out_int(to_integer(unsigned(index_l_v_out_loop)), to_integer(unsigned(index_s_v_out_loop)));
-
-            -- Control Outputs
-            READY <= '1';
-
-            V_OUT_L_ENABLE <= '1';
-            V_OUT_S_ENABLE <= '1';
-
-            -- Control Internal
-            index_l_v_out_loop <= ZERO_CONTROL;
-            index_s_v_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_v_out_fsm_int <= STARTER_V_OUT_STATE;
-          elsif ((unsigned(index_l_v_out_loop) < unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_s_v_out_loop) = unsigned(SIZE_S_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            V_OUT <= matrix_v_out_int(to_integer(unsigned(index_l_v_out_loop)), to_integer(unsigned(index_s_v_out_loop)));
-
-            -- Control Outputs
-            V_OUT_L_ENABLE <= '1';
-            V_OUT_S_ENABLE <= '1';
-
-            -- Control Internal
-            index_l_v_out_loop <= std_logic_vector(unsigned(index_l_v_out_loop) + unsigned(ONE_CONTROL));
-            index_s_v_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_v_out_fsm_int <= CLEAN_V_OUT_L_STATE;
-          end if;
-
-        when OUTPUT_V_OUT_S_STATE =>    -- STEP 4
-
-          if (unsigned(index_s_v_out_loop) < unsigned(SIZE_S_IN)-unsigned(ONE_CONTROL)) then
-            -- Data Outputs
-            V_OUT <= matrix_v_out_int(to_integer(unsigned(index_l_v_out_loop)), to_integer(unsigned(index_s_v_out_loop)));
-
-            -- Control Outputs
-            V_OUT_S_ENABLE <= '1';
-
-            -- Control Internal
-            index_s_v_out_loop <= std_logic_vector(unsigned(index_s_v_out_loop) + unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            controller_v_out_fsm_int <= CLEAN_V_OUT_S_STATE;
-          end if;
-
-        when others =>
-          -- FSM Control
-          controller_v_out_fsm_int <= STARTER_V_OUT_STATE;
-      end case;
-    end if;
-  end process;
-
-  -- db(l) = summation(d*(t;l))[t in 0 to T]
-  b_out_fsm : process(CLK, RST)
-  begin
-    if (RST = '0') then
-      -- Data Outputs
-      B_OUT <= ZERO_DATA;
-
-      -- Control Outputs
-      READY <= '0';
-
       B_OUT_L_ENABLE <= '0';
+      W_OUT <= ZERO_DATA;
+      D_OUT <= ZERO_DATA;
+      K_OUT <= ZERO_DATA;
+      U_OUT <= ZERO_DATA;
+      V_OUT <= ZERO_DATA;
+      B_OUT <= ZERO_DATA;
+      idx_i <= 0;
+      idx_k <= 0;
+      idx_l <= 0;
+      idx_m <= 0;
+      idx_p <= 0;
+      idx_s <= 0;
+      idx_t <= 0;
+      idx_x <= 0;
+      len_t <= 0;
+      len_x <= 0;
+      len_w <= 0;
+      len_l <= 0;
+      len_r <= 0;
+      len_s <= 0;
+      len_m <= 0;
+      count_x <= 0;
+      pos_x_1 <= 0;
+      count_r <= 0;
+      pos_r_1 <= 0;
+      pos_r_2 <= 0;
+      count_rho <= 0;
+      pos_rho_1 <= 0;
+      pos_rho_2 <= 0;
+      count_xi <= 0;
+      pos_xi_1 <= 0;
+      count_h <= 0;
+      pos_h_1 <= 0;
+    elsif rising_edge(CLK) then
+      READY <= '0';
+      X_OUT_T_ENABLE <= '0';
+      X_OUT_X_ENABLE <= '0';
+      R_OUT_T_ENABLE <= '0';
+      R_OUT_I_ENABLE <= '0';
+      R_OUT_K_ENABLE <= '0';
+      RHO_OUT_T_ENABLE <= '0';
+      RHO_OUT_I_ENABLE <= '0';
+      RHO_OUT_M_ENABLE <= '0';
+      XI_OUT_T_ENABLE <= '0';
+      XI_OUT_S_ENABLE <= '0';
+      H_OUT_T_ENABLE <= '0';
+      H_OUT_L_ENABLE <= '0';
+      W_OUT_L_ENABLE <= '0';
+      W_OUT_X_ENABLE <= '0';
+      K_OUT_L_ENABLE <= '0';
+      K_OUT_I_ENABLE <= '0';
+      K_OUT_K_ENABLE <= '0';
+      D_OUT_L_ENABLE <= '0';
+      D_OUT_I_ENABLE <= '0';
+      D_OUT_M_ENABLE <= '0';
+      U_OUT_L_ENABLE <= '0';
+      U_OUT_P_ENABLE <= '0';
+      V_OUT_L_ENABLE <= '0';
+      V_OUT_S_ENABLE <= '0';
+      B_OUT_L_ENABLE <= '0';
+      case state is
 
-      -- Control Internal
-      index_l_b_out_loop <= ZERO_CONTROL;
-
-    elsif (rising_edge(CLK)) then
-
-      case controller_b_out_fsm_int is
-        when STARTER_B_OUT_STATE =>     -- STEP 0
-          if (data_h_in_enable_int = '1') then
-            -- Control Internal
-
-            -- Control Internal
-            index_l_b_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_b_out_fsm_int <= CLEAN_B_OUT_L_STATE;
+        when STARTER_STATE =>
+          if (START = '1') then
+            len_t <= to_integer(unsigned(SIZE_T_IN));
+            len_x <= to_integer(unsigned(SIZE_X_IN));
+            len_w <= to_integer(unsigned(SIZE_W_IN));
+            len_l <= to_integer(unsigned(SIZE_L_IN));
+            len_r <= to_integer(unsigned(SIZE_R_IN));
+            len_s <= to_integer(unsigned(SIZE_S_IN));
+            len_m <= to_integer(unsigned(SIZE_M_IN));
+            idx_i <= 0;
+            idx_k <= 0;
+            idx_l <= 0;
+            idx_m <= 0;
+            idx_p <= 0;
+            idx_s <= 0;
+            idx_t <= 0;
+            idx_x <= 0;
+            if (to_integer(unsigned(SIZE_T_IN)) = 0 or to_integer(unsigned(SIZE_X_IN)) = 0 or to_integer(unsigned(SIZE_W_IN)) = 0 or to_integer(unsigned(SIZE_L_IN)) = 0 or to_integer(unsigned(SIZE_R_IN)) = 0 or to_integer(unsigned(SIZE_S_IN)) = 0 or to_integer(unsigned(SIZE_M_IN)) = 0) then
+              READY <= '1';
+            else
+              count_x <= 0;
+              pos_x_1 <= 0;
+              X_OUT_T_ENABLE <= '1';
+              X_OUT_X_ENABLE <= '1';
+              count_r <= 0;
+              pos_r_1 <= 0;
+              pos_r_2 <= 0;
+              R_OUT_T_ENABLE <= '1';
+              R_OUT_I_ENABLE <= '1';
+              R_OUT_K_ENABLE <= '1';
+              count_rho <= 0;
+              pos_rho_1 <= 0;
+              pos_rho_2 <= 0;
+              RHO_OUT_T_ENABLE <= '1';
+              RHO_OUT_I_ENABLE <= '1';
+              RHO_OUT_M_ENABLE <= '1';
+              count_xi <= 0;
+              pos_xi_1 <= 0;
+              XI_OUT_T_ENABLE <= '1';
+              XI_OUT_S_ENABLE <= '1';
+              count_h <= 0;
+              pos_h_1 <= 0;
+              H_OUT_T_ENABLE <= '1';
+              H_OUT_L_ENABLE <= '1';
+              state <= INPUT_STATE;
+            end if;
           end if;
 
-        when CLEAN_B_OUT_L_STATE =>     -- STEP 1
-          -- Control Outputs
-          B_OUT_L_ENABLE <= '0';
-
-          -- FSM Control
-          controller_b_out_fsm_int <= OUTPUT_B_OUT_L_STATE;
-
-        when OUTPUT_B_OUT_L_STATE =>    -- STEP 2
-
-          if (unsigned(index_l_b_out_loop) = unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) then
-            -- Data Outputs
-            B_OUT <= vector_b_out_int(to_integer(unsigned(index_l_b_out_loop)));
-
-            -- Control Outputs
-            READY <= '1';
-
-            B_OUT_L_ENABLE <= '1';
-
-            -- Control Internal
-            index_l_b_out_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            controller_b_out_fsm_int <= STARTER_B_OUT_STATE;
-          elsif (unsigned(index_l_b_out_loop) < unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) then
-            -- Data Outputs
-            B_OUT <= vector_b_out_int(to_integer(unsigned(index_l_b_out_loop)));
-
-            -- Control Outputs
-            B_OUT_L_ENABLE <= '1';
-
-            -- Control Internal
-            index_l_b_out_loop <= std_logic_vector(unsigned(index_l_b_out_loop) + unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            controller_b_out_fsm_int <= CLEAN_B_OUT_L_STATE;
+        when INPUT_STATE =>
+          if (count_x < len_t*len_x and X_IN_X_ENABLE = '1' and (X_IN_T_ENABLE = '1' or pos_x_1 /= 0)) then
+            x_buf(count_x) <= X_IN;
+            count_x <= count_x + 1;
+            if (count_x + 1 < len_t*len_x) then
+              if (pos_x_1 + 1 = len_x) then
+                X_OUT_T_ENABLE <= '1';
+              end if;
+              X_OUT_X_ENABLE <= '1';
+            end if;
+            if (pos_x_1 + 1 = len_x) then
+              pos_x_1 <= 0;
+            else
+              pos_x_1 <= pos_x_1 + 1;
+            end if;
+          end if;
+          if (count_r < len_t*len_r*len_w and R_IN_K_ENABLE = '1' and (R_IN_T_ENABLE = '1' or pos_r_1 /= 0 or pos_r_2 /= 0) and (R_IN_I_ENABLE = '1' or pos_r_2 /= 0)) then
+            r_buf(count_r) <= R_IN;
+            count_r <= count_r + 1;
+            if (count_r + 1 < len_t*len_r*len_w) then
+              if (pos_r_1 + 1 = len_r and pos_r_2 + 1 = len_w) then
+                R_OUT_T_ENABLE <= '1';
+              end if;
+              if (pos_r_2 + 1 = len_w) then
+                R_OUT_I_ENABLE <= '1';
+              end if;
+              R_OUT_K_ENABLE <= '1';
+            end if;
+            if (pos_r_2 + 1 = len_w) then
+              pos_r_2 <= 0;
+              if (pos_r_1 + 1 = len_r) then
+                pos_r_1 <= 0;
+              else
+                pos_r_1 <= pos_r_1 + 1;
+              end if;
+            else
+              pos_r_2 <= pos_r_2 + 1;
+            end if;
+          end if;
+          if (count_rho < len_t*len_r*len_m and RHO_IN_M_ENABLE = '1' and (RHO_IN_T_ENABLE = '1' or pos_rho_1 /= 0 or pos_rho_2 /= 0) and (RHO_IN_I_ENABLE = '1' or pos_rho_2 /= 0)) then
+            rho_buf(count_rho) <= RHO_IN;
+            count_rho <= count_rho + 1;
+            if (count_rho + 1 < len_t*len_r*len_m) then
+              if (pos_rho_1 + 1 = len_r and pos_rho_2 + 1 = len_m) then
+                RHO_OUT_T_ENABLE <= '1';
+              end if;
+              if (pos_rho_2 + 1 = len_m) then
+                RHO_OUT_I_ENABLE <= '1';
+              end if;
+              RHO_OUT_M_ENABLE <= '1';
+            end if;
+            if (pos_rho_2 + 1 = len_m) then
+              pos_rho_2 <= 0;
+              if (pos_rho_1 + 1 = len_r) then
+                pos_rho_1 <= 0;
+              else
+                pos_rho_1 <= pos_rho_1 + 1;
+              end if;
+            else
+              pos_rho_2 <= pos_rho_2 + 1;
+            end if;
+          end if;
+          if (count_xi < len_t*len_s and XI_IN_S_ENABLE = '1' and (XI_IN_T_ENABLE = '1' or pos_xi_1 /= 0)) then
+            xi_buf(count_xi) <= XI_IN;
+            count_xi <= count_xi + 1;
+            if (count_xi + 1 < len_t*len_s) then
+              if (pos_xi_1 + 1 = len_s) then
+                XI_OUT_T_ENABLE <= '1';
+              end if;
+              XI_OUT_S_ENABLE <= '1';
+            end if;
+            if (pos_xi_1 + 1 = len_s) then
+              pos_xi_1 <= 0;
+            else
+              pos_xi_1 <= pos_xi_1 + 1;
+            end if;
+          end if;
+          if (count_h < len_t*len_l and H_IN_L_ENABLE = '1' and (H_IN_T_ENABLE = '1' or pos_h_1 /= 0)) then
+            h_buf(count_h) <= H_IN;
+            count_h <= count_h + 1;
+            if (count_h + 1 < len_t*len_l) then
+              if (pos_h_1 + 1 = len_l) then
+                H_OUT_T_ENABLE <= '1';
+              end if;
+              H_OUT_L_ENABLE <= '1';
+            end if;
+            if (pos_h_1 + 1 = len_l) then
+              pos_h_1 <= 0;
+            else
+              pos_h_1 <= pos_h_1 + 1;
+            end if;
+          end if;
+          if (count_x = len_t*len_x and count_r = len_t*len_r*len_w and count_rho = len_t*len_r*len_m and count_xi = len_t*len_s and count_h = len_t*len_l) then
+            state <= DERIVATIVE_DIFFERENCE_STATE;
           end if;
 
-        when others =>
-          -- FSM Control
-          controller_b_out_fsm_int <= STARTER_B_OUT_STATE;
+        when DERIVATIVE_DIFFERENCE_STATE =>
+          if (idx_t = 0) then
+            change <= ZERO_DATA;
+          else
+            change <= fp_sub(h_buf((idx_t*len_l + idx_l)), h_buf(((idx_t - 1)*len_l + idx_l)));
+          end if;
+          state <= DERIVATIVE_GATE_STATE;
+
+        when DERIVATIVE_GATE_STATE =>
+          if (idx_t = 0) then
+            delta_buf((idx_t*len_l + idx_l)) <= ZERO_DATA;
+          else
+            delta_buf((idx_t*len_l + idx_l)) <= change;
+          end if;
+          if (idx_l + 1 = len_l) then
+            idx_l <= 0;
+            if (idx_t + 1 = len_t) then
+              idx_t <= 0;
+              state <= WEIGHT_START_STATE;
+            else
+              idx_t <= idx_t + 1;
+              state <= DERIVATIVE_DIFFERENCE_STATE;
+            end if;
+          else
+            idx_l <= idx_l + 1;
+            state <= DERIVATIVE_DIFFERENCE_STATE;
+          end if;
+
+        when WEIGHT_START_STATE =>
+          acc_weight <= ZERO_DATA;
+          state <= WEIGHT_SUM_STATE;
+
+        when WEIGHT_SUM_STATE =>
+          acc_weight <= fp_add(acc_weight, fp_mul(delta_buf((idx_t*len_l + idx_l)), x_buf((idx_t*len_x + idx_x))));
+          if (idx_t + 1 = len_t) then
+            idx_t <= 0;
+            state <= WEIGHT_STORE_STATE;
+          else
+            idx_t <= idx_t + 1;
+          end if;
+
+        when WEIGHT_STORE_STATE =>
+          W_OUT <= acc_weight;
+          if (idx_x = 0) then
+            W_OUT_L_ENABLE <= '1';
+          end if;
+          W_OUT_X_ENABLE <= '1';
+          if (idx_x + 1 = len_x) then
+            idx_x <= 0;
+            if (idx_l + 1 = len_l) then
+              idx_l <= 0;
+              state <= READ_START_STATE;
+            else
+              idx_l <= idx_l + 1;
+              state <= WEIGHT_START_STATE;
+            end if;
+          else
+            idx_x <= idx_x + 1;
+            state <= WEIGHT_START_STATE;
+          end if;
+
+        when READ_START_STATE =>
+          acc_read <= ZERO_DATA;
+          state <= READ_SUM_STATE;
+
+        when READ_SUM_STATE =>
+          acc_read <= fp_add(acc_read, fp_mul(delta_buf((idx_t*len_l + idx_l)), r_buf(((idx_t*len_r + idx_i)*len_w + idx_k))));
+          if (idx_t + 1 = len_t) then
+            idx_t <= 0;
+            state <= READ_STORE_STATE;
+          else
+            idx_t <= idx_t + 1;
+          end if;
+
+        when READ_STORE_STATE =>
+          K_OUT <= acc_read;
+          if (idx_i = 0 and idx_k = 0) then
+            K_OUT_L_ENABLE <= '1';
+          end if;
+          if (idx_k = 0) then
+            K_OUT_I_ENABLE <= '1';
+          end if;
+          K_OUT_K_ENABLE <= '1';
+          if (idx_k + 1 = len_w) then
+            idx_k <= 0;
+            if (idx_i + 1 = len_r) then
+              idx_i <= 0;
+              if (idx_l + 1 = len_l) then
+                idx_l <= 0;
+                state <= INTERFACE_START_STATE;
+              else
+                idx_l <= idx_l + 1;
+                state <= READ_START_STATE;
+              end if;
+            else
+              idx_i <= idx_i + 1;
+              state <= READ_START_STATE;
+            end if;
+          else
+            idx_k <= idx_k + 1;
+            state <= READ_START_STATE;
+          end if;
+
+        when INTERFACE_START_STATE =>
+          acc_interface <= ZERO_DATA;
+          state <= INTERFACE_SUM_STATE;
+
+        when INTERFACE_SUM_STATE =>
+          acc_interface <= fp_add(acc_interface, fp_mul(delta_buf((idx_t*len_l + idx_l)), rho_buf(((idx_t*len_r + idx_i)*len_m + idx_m))));
+          if (idx_t + 1 = len_t) then
+            idx_t <= 0;
+            state <= INTERFACE_STORE_STATE;
+          else
+            idx_t <= idx_t + 1;
+          end if;
+
+        when INTERFACE_STORE_STATE =>
+          D_OUT <= acc_interface;
+          if (idx_i = 0 and idx_m = 0) then
+            D_OUT_L_ENABLE <= '1';
+          end if;
+          if (idx_m = 0) then
+            D_OUT_I_ENABLE <= '1';
+          end if;
+          D_OUT_M_ENABLE <= '1';
+          if (idx_m + 1 = len_m) then
+            idx_m <= 0;
+            if (idx_i + 1 = len_r) then
+              idx_i <= 0;
+              if (idx_l + 1 = len_l) then
+                idx_l <= 0;
+                state <= CONTEXT_START_STATE;
+              else
+                idx_l <= idx_l + 1;
+                state <= INTERFACE_START_STATE;
+              end if;
+            else
+              idx_i <= idx_i + 1;
+              state <= INTERFACE_START_STATE;
+            end if;
+          else
+            idx_m <= idx_m + 1;
+            state <= INTERFACE_START_STATE;
+          end if;
+
+        when CONTEXT_START_STATE =>
+          acc_context <= ZERO_DATA;
+          state <= CONTEXT_SUM_STATE;
+
+        when CONTEXT_SUM_STATE =>
+          acc_context <= fp_add(acc_context, fp_mul(delta_buf((idx_t*len_l + idx_l)), xi_buf((idx_t*len_s + idx_s))));
+          if (idx_t + 1 = len_t) then
+            idx_t <= 0;
+            state <= CONTEXT_STORE_STATE;
+          else
+            idx_t <= idx_t + 1;
+          end if;
+
+        when CONTEXT_STORE_STATE =>
+          V_OUT <= acc_context;
+          if (idx_s = 0) then
+            V_OUT_L_ENABLE <= '1';
+          end if;
+          V_OUT_S_ENABLE <= '1';
+          if (idx_s + 1 = len_s) then
+            idx_s <= 0;
+            if (idx_l + 1 = len_l) then
+              idx_l <= 0;
+              state <= BIAS_START_STATE;
+            else
+              idx_l <= idx_l + 1;
+              state <= CONTEXT_START_STATE;
+            end if;
+          else
+            idx_s <= idx_s + 1;
+            state <= CONTEXT_START_STATE;
+          end if;
+
+        when BIAS_START_STATE =>
+          acc_bias <= ZERO_DATA;
+          state <= BIAS_SUM_STATE;
+
+        when BIAS_SUM_STATE =>
+          acc_bias <= fp_add(acc_bias, delta_buf((idx_t*len_l + idx_l)));
+          if (idx_t + 1 = len_t) then
+            idx_t <= 0;
+            state <= BIAS_STORE_STATE;
+          else
+            idx_t <= idx_t + 1;
+          end if;
+
+        when BIAS_STORE_STATE =>
+          B_OUT <= acc_bias;
+          B_OUT_L_ENABLE <= '1';
+          if (idx_l + 1 = len_l) then
+            idx_l <= 0;
+            state <= RECURRENT_START_STATE;
+          else
+            idx_l <= idx_l + 1;
+            state <= BIAS_START_STATE;
+          end if;
+
+        when RECURRENT_START_STATE =>
+          acc_recurrent <= ZERO_DATA;
+          state <= RECURRENT_SUM_STATE;
+
+        when RECURRENT_SUM_STATE =>
+          if (idx_t > 0) then
+            acc_recurrent <= fp_add(acc_recurrent, fp_mul(delta_buf((idx_t*len_l + idx_l)), h_buf(((idx_t - 1)*len_l + idx_p))));
+          end if;
+          if (idx_t + 1 = len_t) then
+            idx_t <= 0;
+            state <= RECURRENT_STORE_STATE;
+          else
+            idx_t <= idx_t + 1;
+          end if;
+
+        when RECURRENT_STORE_STATE =>
+          U_OUT <= acc_recurrent;
+          if (idx_p = 0) then
+            U_OUT_L_ENABLE <= '1';
+          end if;
+          U_OUT_P_ENABLE <= '1';
+          if (idx_p + 1 = len_l) then
+            idx_p <= 0;
+            if (idx_l + 1 = len_l) then
+              idx_l <= 0;
+              state <= STARTER_STATE;
+              READY <= '1';
+            else
+              idx_l <= idx_l + 1;
+              state <= RECURRENT_START_STATE;
+            end if;
+          else
+            idx_p <= idx_p + 1;
+            state <= RECURRENT_START_STATE;
+          end if;
+
+        when others => state <= STARTER_STATE;
       end case;
     end if;
   end process;
-
-  -- SCALAR ADDER
-  scalar_float_adder : accelerator_scalar_float_adder
-    generic map (
-      DATA_SIZE    => DATA_SIZE,
-      CONTROL_SIZE => CONTROL_SIZE
-      )
-    port map (
-      -- GLOBAL
-      CLK => CLK,
-      RST => RST,
-
-      -- CONTROL
-      START => start_scalar_float_adder,
-      READY => ready_scalar_float_adder,
-
-      OPERATION => operation_scalar_float_adder,
-
-      -- DATA
-      DATA_A_IN => data_a_in_scalar_float_adder,
-      DATA_B_IN => data_b_in_scalar_float_adder,
-
-      DATA_OUT     => data_out_scalar_float_adder,
-      OVERFLOW_OUT => overflow_out_scalar_float_adder
-      );
-
-  -- SCALAR MULTIPLIER
-  scalar_float_multiplier : accelerator_scalar_float_multiplier
-    generic map (
-      DATA_SIZE    => DATA_SIZE,
-      CONTROL_SIZE => CONTROL_SIZE
-      )
-    port map (
-      -- GLOBAL
-      CLK => CLK,
-      RST => RST,
-
-      -- CONTROL
-      START => start_scalar_float_multiplier,
-      READY => ready_scalar_float_multiplier,
-
-      -- DATA
-      DATA_A_IN => data_a_in_scalar_float_multiplier,
-      DATA_B_IN => data_b_in_scalar_float_multiplier,
-
-      DATA_OUT     => data_out_scalar_float_multiplier,
-      OVERFLOW_OUT => overflow_out_scalar_float_multiplier
-      );
-
-  -- VECTOR SUMMATION
-  vector_summation : accelerator_vector_summation
-    generic map (
-      DATA_SIZE    => DATA_SIZE,
-      CONTROL_SIZE => CONTROL_SIZE
-      )
-    port map (
-      -- GLOBAL
-      CLK => CLK,
-      RST => RST,
-
-      -- CONTROL
-      START => start_vector_summation,
-      READY => ready_vector_summation,
-
-      DATA_IN_LENGTH_ENABLE => data_in_length_enable_vector_summation,
-      DATA_IN_ENABLE        => data_in_enable_vector_summation,
-
-      DATA_LENGTH_ENABLE => data_enable_length_vector_summation,
-      DATA_ENABLE        => data_enable_vector_summation,
-
-      DATA_OUT_ENABLE => data_out_enable_vector_summation,
-
-      -- DATA
-      SIZE_IN   => size_in_vector_summation,
-      LENGTH_IN => length_in_vector_summation,
-      DATA_IN   => data_in_vector_summation,
-      DATA_OUT  => data_out_vector_summation
-      );
-
-  -- VECTOR DIFFERENTIATION
-  vector_differentiation : accelerator_vector_differentiation
-    generic map (
-      DATA_SIZE    => DATA_SIZE,
-      CONTROL_SIZE => CONTROL_SIZE
-      )
-    port map (
-      -- GLOBAL
-      CLK => CLK,
-      RST => RST,
-
-      -- CONTROL
-      START => start_vector_differentiation,
-      READY => ready_vector_differentiation,
-
-      DATA_IN_ENABLE => data_in_enable_vector_differentiation,
-
-      DATA_OUT_ENABLE => data_out_enable_vector_differentiation,
-
-      -- DATA
-      SIZE_IN   => size_in_vector_differentiation,
-      LENGTH_IN => length_in_vector_differentiation,
-      DATA_IN   => data_in_vector_differentiation,
-      DATA_OUT  => data_out_vector_differentiation
-      );
 
 end architecture;

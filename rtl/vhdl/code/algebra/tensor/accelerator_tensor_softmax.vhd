@@ -43,7 +43,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_math_vhdl_pkg.all;
+use work.accelerator_core_vhdl_pkg.all;
 
 entity accelerator_tensor_softmax is
   generic (
@@ -83,47 +83,46 @@ end entity;
 architecture accelerator_tensor_softmax_architecture of accelerator_tensor_softmax is
 
   ------------------------------------------------------------------------------
+  -- Functionality
+  ------------------------------------------------------------------------------
+
+  -- Softmax along the last axis. Subtract the row maximum before exponentiation.
+  -- Dimensions and scalar inputs are latched on START. Each request accepts one sample.
+
+  ------------------------------------------------------------------------------
   -- Types
   ------------------------------------------------------------------------------
 
-  -- Finite State Machine
-  type softmax_ctrl_fsm is (
-    STARTER_STATE,                      -- STEP 0
-    INPUT_I_STATE,                      -- STEP 1
-    INPUT_J_STATE,                      -- STEP 2
-    INPUT_K_STATE,                      -- STEP 3
-    ENDER_I_STATE,                      -- STEP 4
-    ENDER_J_STATE,                      -- STEP 5
-    ENDER_K_STATE,                      -- STEP 6
-    CLEAN_I_STATE,                      -- STEP 7
-    CLEAN_J_STATE,                      -- STEP 8
-    CLEAN_K_STATE,                      -- STEP 9
-    OPERATION_I_STATE,                  -- STEP 10
-    OPERATION_J_STATE,                  -- STEP 11
-    OPERATION_K_STATE                   -- STEP 12
+  constant MAX_DIM : positive := 2**CONTROL_SIZE-1;
+  type controller_fsm is (
+    STARTER_STATE,
+    INPUT_STATE,
+    ROW_INIT_STATE,
+    ROW_MAX_STATE,
+    ROW_EXP_STATE,
+    ROW_SUM_STATE,
+    ROW_OUTPUT_STATE,
+    ROW_NEXT_STATE
     );
-
-  -- Buffer
-  type tensor_buffer is array (CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0) of std_logic_vector(DATA_SIZE-1 downto 0);
-
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
-  -- Finite State Machine
-  signal softmax_ctrl_fsm_int : softmax_ctrl_fsm;
+  signal state : controller_fsm;
+  signal len_i : natural range 0 to MAX_DIM;
+  signal len_j : natural range 0 to MAX_DIM;
+  signal len_k : natural range 0 to MAX_DIM;
+  signal idx_i : natural range 0 to MAX_DIM;
+  signal idx_j : natural range 0 to MAX_DIM;
+  signal idx_k : natural range 0 to MAX_DIM;
+  signal count_data : natural range 0 to MAX_DIM*MAX_DIM*MAX_DIM;
+  signal pos_data_1 : natural range 0 to MAX_DIM;
+  signal pos_data_2 : natural range 0 to MAX_DIM;
 
-  -- Buffer
-  signal tensor_int : tensor_buffer;
-
-  -- Control Internal
-  signal index_i_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_j_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_k_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  signal row_max : ann_word;
+  signal row_sum : ann_word;
+  signal data_buf : ann_buffer(0 to MAX_DIM*MAX_DIM*MAX_DIM-1);
 
 begin
 
@@ -131,309 +130,153 @@ begin
   -- Body
   ------------------------------------------------------------------------------
 
-  -- DATA_OUT = softmax(DATA_IN)
-
-  -- CONTROL
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
-      -- Data Outputs
-      DATA_OUT <= ZERO_DATA;
-
-      -- Control Outputs
+      state <= STARTER_STATE;
       READY <= '0';
-
       DATA_I_ENABLE <= '0';
       DATA_J_ENABLE <= '0';
       DATA_K_ENABLE <= '0';
-
       DATA_OUT_I_ENABLE <= '0';
       DATA_OUT_J_ENABLE <= '0';
       DATA_OUT_K_ENABLE <= '0';
+      DATA_OUT <= ZERO_DATA;
+      idx_i <= 0;
+      idx_j <= 0;
+      idx_k <= 0;
+      len_i <= 0;
+      len_j <= 0;
+      len_k <= 0;
+      count_data <= 0;
+      pos_data_1 <= 0;
+      pos_data_2 <= 0;
+    elsif rising_edge(CLK) then
+      READY <= '0';
+      DATA_I_ENABLE <= '0';
+      DATA_J_ENABLE <= '0';
+      DATA_K_ENABLE <= '0';
+      DATA_OUT_I_ENABLE <= '0';
+      DATA_OUT_J_ENABLE <= '0';
+      DATA_OUT_K_ENABLE <= '0';
+      case state is
 
-      -- Control Internal
-      index_i_loop <= ZERO_CONTROL;
-      index_j_loop <= ZERO_CONTROL;
-      index_k_loop <= ZERO_CONTROL;
-
-    elsif (rising_edge(CLK)) then
-
-      case softmax_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
-          -- Control Outputs
-          READY <= '0';
-
-          DATA_OUT_I_ENABLE <= '0';
-          DATA_OUT_J_ENABLE <= '0';
-          DATA_OUT_K_ENABLE <= '0';
-
+        when STARTER_STATE =>
           if (START = '1') then
-            -- Control Outputs
-            DATA_I_ENABLE <= '1';
-            DATA_J_ENABLE <= '1';
-            DATA_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_i_loop <= ZERO_CONTROL;
-            index_j_loop <= ZERO_CONTROL;
-            index_k_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            softmax_ctrl_fsm_int <= INPUT_I_STATE;
-          else
-            -- Control Outputs
-            DATA_I_ENABLE <= '0';
-            DATA_J_ENABLE <= '0';
-            DATA_K_ENABLE <= '0';
-          end if;
-
-        when INPUT_I_STATE =>           -- STEP 1
-
-          if ((DATA_IN_I_ENABLE = '1') and (DATA_IN_J_ENABLE = '1') and (DATA_IN_K_ENABLE = '1')) then
-            -- Data Inputs
-            tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_IN;
-
-            -- FSM Control
-            softmax_ctrl_fsm_int <= ENDER_K_STATE;
-          end if;
-
-          -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
-
-        when INPUT_J_STATE =>           -- STEP 2
-
-          if ((DATA_IN_J_ENABLE = '1') and (DATA_IN_K_ENABLE = '1')) then
-            -- Data Inputs
-            tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_IN;
-
-            -- FSM Control
-            if (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
-              softmax_ctrl_fsm_int <= ENDER_J_STATE;
+            len_i <= to_integer(unsigned(SIZE_I_IN));
+            len_j <= to_integer(unsigned(SIZE_J_IN));
+            len_k <= to_integer(unsigned(SIZE_K_IN));
+            idx_i <= 0;
+            idx_j <= 0;
+            idx_k <= 0;
+            if (to_integer(unsigned(SIZE_I_IN)) = 0 or to_integer(unsigned(SIZE_J_IN)) = 0 or to_integer(unsigned(SIZE_K_IN)) = 0) then
+              READY <= '1';
             else
-              softmax_ctrl_fsm_int <= ENDER_K_STATE;
+              count_data <= 0;
+              pos_data_1 <= 0;
+              pos_data_2 <= 0;
+              DATA_I_ENABLE <= '1';
+              DATA_J_ENABLE <= '1';
+              DATA_K_ENABLE <= '1';
+              state <= INPUT_STATE;
             end if;
           end if;
 
-          -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
-
-        when INPUT_K_STATE =>           -- STEP 3
-
-          if (DATA_IN_K_ENABLE = '1') then
-            -- Data Inputs
-            tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_IN;
-
-            -- FSM Control
-            if ((unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
-              softmax_ctrl_fsm_int <= ENDER_I_STATE;
-            elsif (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
-              softmax_ctrl_fsm_int <= ENDER_J_STATE;
+        when INPUT_STATE =>
+          if (count_data < len_i*len_j*len_k and DATA_IN_K_ENABLE = '1' and (DATA_IN_I_ENABLE = '1' or pos_data_1 /= 0 or pos_data_2 /= 0) and (DATA_IN_J_ENABLE = '1' or pos_data_2 /= 0)) then
+            data_buf(count_data) <= DATA_IN;
+            count_data <= count_data + 1;
+            if (count_data + 1 < len_i*len_j*len_k) then
+              if (pos_data_1 + 1 = len_j and pos_data_2 + 1 = len_k) then
+                DATA_I_ENABLE <= '1';
+              end if;
+              if (pos_data_2 + 1 = len_k) then
+                DATA_J_ENABLE <= '1';
+              end if;
+              DATA_K_ENABLE <= '1';
+            end if;
+            if (pos_data_2 + 1 = len_k) then
+              pos_data_2 <= 0;
+              if (pos_data_1 + 1 = len_j) then
+                pos_data_1 <= 0;
+              else
+                pos_data_1 <= pos_data_1 + 1;
+              end if;
             else
-              softmax_ctrl_fsm_int <= ENDER_K_STATE;
+              pos_data_2 <= pos_data_2 + 1;
             end if;
           end if;
-
-          -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
-
-        when ENDER_I_STATE =>           -- STEP 4
-
-          if ((unsigned(index_i_loop) = unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop)));
-
-            -- Control Internal
-            index_i_loop <= ZERO_CONTROL;
-            index_j_loop <= ZERO_CONTROL;
-            index_k_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            softmax_ctrl_fsm_int <= CLEAN_I_STATE;
-          elsif ((unsigned(index_i_loop) < unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop)));
-
-            -- Control Outputs
-            DATA_I_ENABLE <= '1';
-            DATA_J_ENABLE <= '1';
-            DATA_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_i_loop <= std_logic_vector(unsigned(index_i_loop)+unsigned(ONE_CONTROL));
-            index_j_loop <= ZERO_CONTROL;
-            index_k_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            softmax_ctrl_fsm_int <= INPUT_I_STATE;
+          if (count_data = len_i*len_j*len_k) then
+            state <= ROW_INIT_STATE;
           end if;
 
-        when ENDER_J_STATE =>           -- STEP 5
+        when ROW_INIT_STATE =>
+          row_sum <= ZERO_DATA;
+          row_max <= data_buf(((idx_i*len_j + idx_j)*len_k + 0));
+          state <= ROW_MAX_STATE;
 
-          if ((unsigned(index_j_loop) < unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop)));
-
-            -- Control Outputs
-            DATA_J_ENABLE <= '1';
-            DATA_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_j_loop <= std_logic_vector(unsigned(index_j_loop)+unsigned(ONE_CONTROL));
-            index_k_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            softmax_ctrl_fsm_int <= INPUT_J_STATE;
+        when ROW_MAX_STATE =>
+          if (fp_less(row_max, data_buf(((idx_i*len_j + idx_j)*len_k + idx_k)))) then
+            row_max <= data_buf(((idx_i*len_j + idx_j)*len_k + idx_k));
           end if;
-
-        when ENDER_K_STATE =>           -- STEP 6
-
-          if (unsigned(index_k_loop) < unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
-            -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop)));
-
-            -- Control Outputs
-            DATA_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_k_loop <= std_logic_vector(unsigned(index_k_loop)+unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            softmax_ctrl_fsm_int <= INPUT_K_STATE;
-          end if;
-
-        when CLEAN_I_STATE =>           -- STEP 7
-
-          -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
-
-          DATA_OUT_I_ENABLE <= '0';
-          DATA_OUT_J_ENABLE <= '0';
-          DATA_OUT_K_ENABLE <= '0';
-
-          -- FSM Control
-          softmax_ctrl_fsm_int <= OPERATION_K_STATE;
-
-        when CLEAN_J_STATE =>           -- STEP 8
-
-          -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
-
-          DATA_OUT_I_ENABLE <= '0';
-          DATA_OUT_J_ENABLE <= '0';
-          DATA_OUT_K_ENABLE <= '0';
-
-          -- FSM Control
-          if (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
-            softmax_ctrl_fsm_int <= OPERATION_J_STATE;
+          if (idx_k + 1 = len_k) then
+            idx_k <= 0;
+            state <= ROW_EXP_STATE;
           else
-            softmax_ctrl_fsm_int <= OPERATION_K_STATE;
+            idx_k <= idx_k + 1;
           end if;
 
-        when CLEAN_K_STATE =>           -- STEP 9
-
-          -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
-
-          DATA_OUT_I_ENABLE <= '0';
-          DATA_OUT_J_ENABLE <= '0';
-          DATA_OUT_K_ENABLE <= '0';
-
-          -- FSM Control
-          if ((unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
-            softmax_ctrl_fsm_int <= OPERATION_I_STATE;
-          elsif (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
-            softmax_ctrl_fsm_int <= OPERATION_J_STATE;
+        when ROW_EXP_STATE =>
+          data_buf(((idx_i*len_j + idx_j)*len_k + idx_k)) <= exp_negative(fp_sub(row_max, data_buf(((idx_i*len_j + idx_j)*len_k + idx_k))));
+          if (idx_k + 1 = len_k) then
+            idx_k <= 0;
+            state <= ROW_SUM_STATE;
           else
-            softmax_ctrl_fsm_int <= OPERATION_K_STATE;
+            idx_k <= idx_k + 1;
           end if;
 
-        when OPERATION_I_STATE =>       -- STEP 10
+        when ROW_SUM_STATE =>
+          row_sum <= fp_add(row_sum, data_buf(((idx_i*len_j + idx_j)*len_k + idx_k)));
+          if (idx_k + 1 = len_k) then
+            idx_k <= 0;
+            state <= ROW_OUTPUT_STATE;
+          else
+            idx_k <= idx_k + 1;
+          end if;
 
-          if ((unsigned(index_i_loop) = unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_k_loop)), to_integer(unsigned(index_j_loop)));
-
-            -- Control Outputs
-            READY <= '1';
-
+        when ROW_OUTPUT_STATE =>
+          DATA_OUT <= fp_div(data_buf(((idx_i*len_j + idx_j)*len_k + idx_k)), row_sum);
+          if (idx_j = 0 and idx_k = 0) then
             DATA_OUT_I_ENABLE <= '1';
+          end if;
+          if (idx_k = 0) then
             DATA_OUT_J_ENABLE <= '1';
-            DATA_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_i_loop <= ZERO_CONTROL;
-            index_j_loop <= ZERO_CONTROL;
-            index_k_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            softmax_ctrl_fsm_int <= STARTER_STATE;
-          elsif ((unsigned(index_i_loop) < unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_k_loop)), to_integer(unsigned(index_j_loop)));
-
-            -- Control Outputs
-            DATA_OUT_I_ENABLE <= '1';
-            DATA_OUT_J_ENABLE <= '1';
-            DATA_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_i_loop <= std_logic_vector(unsigned(index_i_loop)+unsigned(ONE_CONTROL));
-            index_j_loop <= ZERO_CONTROL;
-            index_k_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            softmax_ctrl_fsm_int <= CLEAN_I_STATE;
+          end if;
+          DATA_OUT_K_ENABLE <= '1';
+          if (idx_k + 1 = len_k) then
+            idx_k <= 0;
+            state <= ROW_NEXT_STATE;
+          else
+            idx_k <= idx_k + 1;
           end if;
 
-        when OPERATION_J_STATE =>       -- STEP 11
-
-          if ((unsigned(index_j_loop) < unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
-            -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_k_loop)), to_integer(unsigned(index_j_loop)));
-
-            -- Control Outputs
-            DATA_OUT_J_ENABLE <= '1';
-            DATA_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_j_loop <= std_logic_vector(unsigned(index_j_loop)+unsigned(ONE_CONTROL));
-            index_k_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            softmax_ctrl_fsm_int <= CLEAN_J_STATE;
+        when ROW_NEXT_STATE =>
+          if (idx_j + 1 = len_j) then
+            idx_j <= 0;
+            if (idx_i + 1 = len_i) then
+              idx_i <= 0;
+              state <= STARTER_STATE;
+              READY <= '1';
+            else
+              idx_i <= idx_i + 1;
+              state <= ROW_INIT_STATE;
+            end if;
+          else
+            idx_j <= idx_j + 1;
+            state <= ROW_INIT_STATE;
           end if;
 
-        when OPERATION_K_STATE =>       -- STEP 12
-
-          if (unsigned(index_k_loop) < unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
-            -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_k_loop)), to_integer(unsigned(index_j_loop)));
-
-            -- Control Outputs
-            DATA_OUT_K_ENABLE <= '1';
-
-            -- Control Internal
-            index_k_loop <= std_logic_vector(unsigned(index_k_loop)+unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            softmax_ctrl_fsm_int <= CLEAN_K_STATE;
-          end if;
-
-        when others =>
-          -- FSM Control
-          softmax_ctrl_fsm_int <= STARTER_STATE;
+        when others => state <= STARTER_STATE;
       end case;
     end if;
   end process;

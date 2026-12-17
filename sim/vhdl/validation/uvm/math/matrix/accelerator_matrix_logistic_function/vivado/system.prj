@@ -42,6 +42,13 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-sv work ../../../../../../../../validation/uvm/application/math/matrix/accelerator_matrix_logistic_function/accelerator_design.sv
-
-sv work ../../../../../../../../validation/uvm/library/math/matrix/accelerator_matrix_logistic_function/accelerator_uvm_testbench.sv
+sv work ../../../../../../../../model/verilog/code/pkg/model_arithmetic_verilog_pkg.sv
+sv work ../../../../../../../../model/verilog/code/pkg/model_math_verilog_pkg.sv
+sv work ../../../../../../../../model/verilog/code/math/scalar/model_scalar_cosh_function.sv
+sv work ../../../../../../../../model/verilog/code/math/scalar/model_scalar_sinh_function.sv
+sv work ../../../../../../../../model/verilog/code/math/matrix/model_matrix_logistic_function.sv
+sv work ../../../../../../../../validation/tasks/verilog/library/ann_model_vectors.sv
+sv work ../../../../../../../../validation/tasks/verilog/application/math/ann_model_math_design.sv
+sv work ../../../../../../../../validation/uvm/library/ann_model_uvm_pkg.sv
+sv work ../../../../../../../../validation/uvm/application/math/ann_model_math_uvm_design.sv
+sv work ../../../../../../../../validation/uvm/library/math/ann_model_math_uvm_testbench.sv

@@ -42,6 +42,12 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../../verification/classes/application/arithmetic/vector/divider/accelerator_design.sv
-
-../../../../../../../../verification/classes/library/arithmetic/vector/divider/accelerator_testbench.sv
+../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_arithmetic_verilog_pkg.sv
+../../../../../../../../rtl/verilog/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.sv
+../../../../../../../../rtl/verilog/code/arithmetic/integer/scalar/accelerator_scalar_integer_multiplier.sv
+../../../../../../../../rtl/verilog/code/arithmetic/integer/vector/accelerator_vector_integer_divider.sv
+../../../../../../../../verification/tasks/verilog/library/ann_accelerator_vectors.sv
+../../../../../../../../verification/tasks/verilog/application/arithmetic/ann_accelerator_arithmetic_design.sv
+../../../../../../../../verification/classes/library/ann_accelerator_classes_pkg.sv
+../../../../../../../../verification/classes/application/arithmetic/ann_accelerator_arithmetic_classes_design.sv
+../../../../../../../../verification/classes/library/arithmetic/ann_accelerator_arithmetic_classes_testbench.sv

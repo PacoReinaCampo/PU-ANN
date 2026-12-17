@@ -112,8 +112,8 @@ architecture accelerator_scalar_fixed_divider_architecture of accelerator_scalar
   signal divider_ctrl_fsm_int : divider_ctrl_fsm;
 
   -- Data Internal
+  signal latched_a, latched_b : std_logic_vector(MANTISSA_SIZE downto 0);
   signal data_a_in_mantissa_int : std_logic_vector(MANTISSA_SIZE downto 0);
-  signal data_b_in_mantissa_int : std_logic_vector(MANTISSA_SIZE downto 0);
 
   signal data_a_in_exponent_int : std_logic_vector(EXPONENT_SIZE-1 downto 0);
   signal data_b_in_exponent_int : std_logic_vector(EXPONENT_SIZE-1 downto 0);
@@ -135,13 +135,16 @@ architecture accelerator_scalar_fixed_divider_architecture of accelerator_scalar
   signal data_sign_int : std_logic;
 
   -- Control Internal
-  signal index_loop : integer;
+  signal index_loop : integer range 0 to MANTISSA_SIZE+1;
+  signal operand_a, operand_b : std_logic_vector(DATA_SIZE-1 downto 0);
 
 begin
 
   -- Data Internal
+  latched_a <= '1' & operand_a(MANTISSA_SIZE-1 downto 0);
+  latched_b <= '1' & operand_b(MANTISSA_SIZE-1 downto 0);
+
   data_a_in_mantissa_int <= '1' & DATA_A_IN(MANTISSA_SIZE-1 downto 0);
-  data_b_in_mantissa_int <= '1' & DATA_B_IN(MANTISSA_SIZE-1 downto 0);
 
   data_a_in_exponent_int <= DATA_A_IN(DATA_SIZE-2 downto MANTISSA_SIZE);
   data_b_in_exponent_int <= DATA_B_IN(DATA_SIZE-2 downto MANTISSA_SIZE);
@@ -152,6 +155,8 @@ begin
   ctrl_fsm : process (CLK, RST)
   begin
     if (RST = '0') then
+      divider_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       OVERFLOW_OUT <= '0';
 
@@ -177,8 +182,13 @@ begin
         when STARTER_STATE =>
           -- Control Outputs
           READY <= '0';
+          OVERFLOW_OUT <= '0';
 
           if (START = '1') then
+            -- Hold both operands across the iterative operation.
+            operand_a <= DATA_A_IN;
+            operand_b <= DATA_B_IN;
+
             -- Data Internal
             data_mantissa_int <= '0' & data_a_in_mantissa_int;
             data_quotient_int <= ZERO_MANTISSA;
@@ -196,7 +206,7 @@ begin
 
         when OPERATION_STATE =>
 
-          if (unsigned(data_b_in_mantissa_int) = unsigned(LIMIT_MANTISSA) and unsigned(data_b_in_exponent_int) = unsigned(EXPONENT_EMPTY)) then
+          if (unsigned(latched_b) = unsigned(LIMIT_MANTISSA) and unsigned(operand_b(DATA_SIZE-2 downto MANTISSA_SIZE)) = unsigned(EXPONENT_EMPTY)) then
             -- Data Outputs
             OVERFLOW_OUT <= '1';
 
@@ -213,8 +223,8 @@ begin
           elsif (
             data_exponent_int(EXPONENT_SIZE+1) = '1' or
             unsigned(data_exponent_int(EXPONENT_SIZE-1 downto 0)) = unsigned(EXPONENT_EMPTY) or
-            (unsigned(data_a_in_exponent_int) = unsigned(EXPONENT_EMPTY) and unsigned(data_a_in_mantissa_int) = unsigned(MANTISSA_EMPTY)) or
-            (unsigned(data_b_in_exponent_int) = unsigned(EXPONENT_FULL) and unsigned(data_b_in_mantissa_int) = unsigned(MANTISSA_EMPTY))) then
+            (unsigned(operand_a(DATA_SIZE-2 downto MANTISSA_SIZE)) = unsigned(EXPONENT_EMPTY) and unsigned(latched_a) = unsigned(MANTISSA_EMPTY)) or
+            (unsigned(operand_b(DATA_SIZE-2 downto MANTISSA_SIZE)) = unsigned(EXPONENT_FULL) and unsigned(latched_b) = unsigned(MANTISSA_EMPTY))) then
 
             -- Control Outputs
             READY <= '1';
@@ -228,7 +238,7 @@ begin
             divider_ctrl_fsm_int <= STARTER_STATE;
           else
             -- Data Internal
-            data_mantissa_int <= std_logic_vector(unsigned(data_mantissa_int)-('1' & unsigned(data_b_in_mantissa_int)));
+            data_mantissa_int <= std_logic_vector(unsigned(data_mantissa_int)-('1' & unsigned(latched_b)));
 
             -- FSM Control
             divider_ctrl_fsm_int <= NORMALIZATION_STATE;
@@ -240,7 +250,7 @@ begin
           if (data_mantissa_int(MANTISSA_SIZE+1) = '1') then
             data_quotient_int(0) <= '1';
           else
-            data_mantissa_int    <= std_logic_vector(unsigned(data_mantissa_int)+('0' & unsigned(data_b_in_mantissa_int)));
+            data_mantissa_int    <= std_logic_vector(unsigned(data_mantissa_int)+('0' & unsigned(latched_b)));
             data_quotient_int(0) <= '0';
           end if;
 

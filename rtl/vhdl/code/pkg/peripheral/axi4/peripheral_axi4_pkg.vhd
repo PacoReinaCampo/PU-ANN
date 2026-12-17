@@ -42,33 +42,32 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-use ieee.math_real.all;
 
 package peripheral_axi4_pkg is
 
-  constant AXI_ID_WIDTH   : integer := 10;
-  constant AXI_ADDR_WIDTH : integer := 64;
-  constant AXI_DATA_WIDTH : integer := 64;
-  constant AXI_STRB_WIDTH : integer := 8;
+  constant AXI_ID_WIDTH   : integer := 4;
+  constant AXI_ADDR_WIDTH : integer := 32;
+  constant AXI_DATA_WIDTH : integer := 32;
+  constant AXI_STRB_WIDTH : integer := 4;
   constant AXI_USER_WIDTH : integer := 10;
 
   -- Burst length specifies the number of data transfers that occur within each burst
-  constant AXI_BURST_LENGTH_1  : std_logic_vector(3 downto 0) := X"0";
-  constant AXI_BURST_LENGTH_2  : std_logic_vector(3 downto 0) := X"1";
-  constant AXI_BURST_LENGTH_3  : std_logic_vector(3 downto 0) := X"2";
-  constant AXI_BURST_LENGTH_4  : std_logic_vector(3 downto 0) := X"3";
-  constant AXI_BURST_LENGTH_5  : std_logic_vector(3 downto 0) := X"4";
-  constant AXI_BURST_LENGTH_6  : std_logic_vector(3 downto 0) := X"5";
-  constant AXI_BURST_LENGTH_7  : std_logic_vector(3 downto 0) := X"6";
-  constant AXI_BURST_LENGTH_8  : std_logic_vector(3 downto 0) := X"7";
-  constant AXI_BURST_LENGTH_9  : std_logic_vector(3 downto 0) := X"8";
-  constant AXI_BURST_LENGTH_10 : std_logic_vector(3 downto 0) := X"9";
-  constant AXI_BURST_LENGTH_11 : std_logic_vector(3 downto 0) := X"A";
-  constant AXI_BURST_LENGTH_12 : std_logic_vector(3 downto 0) := X"B";
-  constant AXI_BURST_LENGTH_13 : std_logic_vector(3 downto 0) := X"C";
-  constant AXI_BURST_LENGTH_14 : std_logic_vector(3 downto 0) := X"D";
-  constant AXI_BURST_LENGTH_15 : std_logic_vector(3 downto 0) := X"e";
-  constant AXI_BURST_LENGTH_16 : std_logic_vector(3 downto 0) := X"F";
+  constant AXI_BURST_LENGTH_1  : std_logic_vector(7 downto 0) := X"00";
+  constant AXI_BURST_LENGTH_2  : std_logic_vector(7 downto 0) := X"01";
+  constant AXI_BURST_LENGTH_3  : std_logic_vector(7 downto 0) := X"02";
+  constant AXI_BURST_LENGTH_4  : std_logic_vector(7 downto 0) := X"03";
+  constant AXI_BURST_LENGTH_5  : std_logic_vector(7 downto 0) := X"04";
+  constant AXI_BURST_LENGTH_6  : std_logic_vector(7 downto 0) := X"05";
+  constant AXI_BURST_LENGTH_7  : std_logic_vector(7 downto 0) := X"06";
+  constant AXI_BURST_LENGTH_8  : std_logic_vector(7 downto 0) := X"07";
+  constant AXI_BURST_LENGTH_9  : std_logic_vector(7 downto 0) := X"08";
+  constant AXI_BURST_LENGTH_10 : std_logic_vector(7 downto 0) := X"09";
+  constant AXI_BURST_LENGTH_11 : std_logic_vector(7 downto 0) := X"0A";
+  constant AXI_BURST_LENGTH_12 : std_logic_vector(7 downto 0) := X"0B";
+  constant AXI_BURST_LENGTH_13 : std_logic_vector(7 downto 0) := X"0C";
+  constant AXI_BURST_LENGTH_14 : std_logic_vector(7 downto 0) := X"0D";
+  constant AXI_BURST_LENGTH_15 : std_logic_vector(7 downto 0) := X"0e";
+  constant AXI_BURST_LENGTH_16 : std_logic_vector(7 downto 0) := X"0F";
 
   -- Burst Size specifies the maximum number of data bytes to transfer in each beat, or data transfer, within a burst
   constant AXI_BURST_SIZE_BYTE      : std_logic_vector(2 downto 0) := "000";
@@ -87,10 +86,8 @@ package peripheral_axi4_pkg is
   constant AXI_BURST_TYPE_RSRV  : std_logic_vector(1 downto 0) := "11";
 
   -- Lock Type
-  constant AXI_LOCK_NORMAL    : std_logic_vector(1 downto 0) := "00";
-  constant AXI_LOCK_EXCLUSIVE : std_logic_vector(1 downto 0) := "01";
-  constant AXI_LOCK_LOCKED    : std_logic_vector(1 downto 0) := "10";
-  constant AXI_LOCK__RESERVED : std_logic_vector(1 downto 0) := "11";
+  constant AXI_LOCK_NORMAL    : std_logic := '0';
+  constant AXI_LOCK_EXCLUSIVE : std_logic := '1';
 
   -- Protection Type
   constant AXI_PROTECTION_NORMAL      : std_logic_vector(2 downto 0) := "000";
@@ -104,9 +101,9 @@ package peripheral_axi4_pkg is
   constant AXI_RESPONSE_OKAY         : std_logic_vector(1 downto 0) := "00";
   constant AXI_RESPONSE_EXOKAY       : std_logic_vector(1 downto 0) := "01";
   constant AXI_RESPONSE_SLAVE_ERROR  : std_logic_vector(1 downto 0) := "10";
-  constant AXI_RESPONSE_DECODE_ERROR : std_logic_vector(1 downto 0) := "10";
+  constant AXI_RESPONSE_DECODE_ERROR : std_logic_vector(1 downto 0) := "11";
 
   -- Address Test
-  constant AXI_ADDRESS_TEST : std_logic_vector(31 downto 0) := = X"000F";
+  constant AXI_ADDRESS_TEST : std_logic_vector(31 downto 0) := X"0000000F";
 
 end peripheral_axi4_pkg;

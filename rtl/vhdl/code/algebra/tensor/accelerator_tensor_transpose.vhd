@@ -104,7 +104,13 @@ architecture accelerator_tensor_transpose_architecture of accelerator_tensor_tra
     );
 
   -- Buffer
-  type tensor_buffer is array (CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0) of std_logic_vector(DATA_SIZE-1 downto 0);
+  type tensor_buffer is array (0 to CONTROL_SIZE**3-1) of std_logic_vector(DATA_SIZE-1 downto 0);
+
+  -- Store the innermost axis contiguously in a single memory.
+  function tensor_index(i, j, k : unsigned) return natural is
+  begin
+    return (to_integer(i)*CONTROL_SIZE + to_integer(j))*CONTROL_SIZE + to_integer(k);
+  end function;
 
   ------------------------------------------------------------------------------
   -- Constants
@@ -137,6 +143,8 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      transpose_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT <= ZERO_DATA;
 
@@ -191,7 +199,7 @@ begin
 
           if ((DATA_IN_I_ENABLE = '1') and (DATA_IN_J_ENABLE = '1') and (DATA_IN_K_ENABLE = '1')) then
             -- Data Inputs
-            tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_IN;
+            tensor_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= DATA_IN;
 
             -- FSM Control
             transpose_ctrl_fsm_int <= ENDER_K_STATE;
@@ -206,7 +214,7 @@ begin
 
           if ((DATA_IN_J_ENABLE = '1') and (DATA_IN_K_ENABLE = '1')) then
             -- Data Inputs
-            tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_IN;
+            tensor_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= DATA_IN;
 
             -- FSM Control
             if (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
@@ -225,7 +233,7 @@ begin
 
           if (DATA_IN_K_ENABLE = '1') then
             -- Data Inputs
-            tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_IN;
+            tensor_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= DATA_IN;
 
             -- FSM Control
             if ((unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
@@ -347,7 +355,7 @@ begin
 
           if ((unsigned(index_i_loop) = unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
             -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_k_loop)), to_integer(unsigned(index_j_loop)));
+            DATA_OUT <= tensor_int(tensor_index(unsigned(index_i_loop), unsigned(index_k_loop), unsigned(index_j_loop)));
 
             -- Control Outputs
             READY <= '1';
@@ -365,7 +373,7 @@ begin
             transpose_ctrl_fsm_int <= STARTER_STATE;
           elsif ((unsigned(index_i_loop) < unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
             -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_k_loop)), to_integer(unsigned(index_j_loop)));
+            DATA_OUT <= tensor_int(tensor_index(unsigned(index_i_loop), unsigned(index_k_loop), unsigned(index_j_loop)));
 
             -- Control Outputs
             DATA_OUT_I_ENABLE <= '1';
@@ -385,7 +393,7 @@ begin
 
           if ((unsigned(index_j_loop) < unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
             -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_k_loop)), to_integer(unsigned(index_j_loop)));
+            DATA_OUT <= tensor_int(tensor_index(unsigned(index_i_loop), unsigned(index_k_loop), unsigned(index_j_loop)));
 
             -- Control Outputs
             DATA_OUT_J_ENABLE <= '1';
@@ -403,7 +411,7 @@ begin
 
           if (unsigned(index_k_loop) < unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
             -- Data Outputs
-            DATA_OUT <= tensor_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_k_loop)), to_integer(unsigned(index_j_loop)));
+            DATA_OUT <= tensor_int(tensor_index(unsigned(index_i_loop), unsigned(index_k_loop), unsigned(index_j_loop)));
 
             -- Control Outputs
             DATA_OUT_K_ENABLE <= '1';

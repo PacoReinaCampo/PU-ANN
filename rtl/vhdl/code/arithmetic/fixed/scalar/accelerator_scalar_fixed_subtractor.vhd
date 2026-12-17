@@ -44,7 +44,7 @@ use ieee.numeric_std.all;
 
 use work.accelerator_arithmetic_vhdl_pkg.all;
 
-entity accelerator_scalar_fixed_adder is
+entity accelerator_scalar_fixed_subtractor is
   generic (
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
@@ -67,9 +67,9 @@ entity accelerator_scalar_fixed_adder is
     DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
     OVERFLOW_OUT : out std_logic
     );
-end accelerator_scalar_fixed_adder;
+end accelerator_scalar_fixed_subtractor;
 
-architecture accelerator_scalar_fixed_adder_architecture of accelerator_scalar_fixed_adder is
+architecture accelerator_scalar_fixed_subtractor_architecture of accelerator_scalar_fixed_subtractor is
 
   ------------------------------------------------------------------------------
   -- Types
@@ -123,6 +123,8 @@ begin
   ctrl_fsm : process (CLK, RST)
   begin
     if(RST = '0') then
+      adder_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       OVERFLOW_OUT <= '0';
 
@@ -151,6 +153,7 @@ begin
         when STARTER_STATE =>
           -- Control Outputs
           READY <= '0';
+          OVERFLOW_OUT <= '0';
 
           if (START = '1') then
             -- Data Internal
@@ -190,9 +193,8 @@ begin
               adder_ctrl_fsm_int <= STARTER_STATE;
             else
               -- Data Internal
-              data_b_in_mantissa_int(MANTISSA_SIZE+1-to_integer(signed(data_a_in_exponent_int)-signed(data_b_in_exponent_int)) downto 0) <= data_b_in_mantissa_int(MANTISSA_SIZE+1 downto to_integer(signed(data_a_in_exponent_int)-signed(data_b_in_exponent_int)));
-
-              data_b_in_mantissa_int(MANTISSA_SIZE+1 downto MANTISSA_SIZE+2-to_integer(signed(data_a_in_exponent_int)-signed(data_b_in_exponent_int))) <= (others => '0');
+              data_b_in_mantissa_int <= std_logic_vector(shift_right(unsigned(data_b_in_mantissa_int),
+                to_integer(unsigned(data_a_in_exponent_int)-unsigned(data_b_in_exponent_int))));
 
               data_out_exponent_int <= data_a_in_exponent_int;
 
@@ -215,9 +217,8 @@ begin
               adder_ctrl_fsm_int <= STARTER_STATE;
             else
               -- Data Internal
-              data_a_in_mantissa_int(MANTISSA_SIZE+1-to_integer(signed(data_b_in_exponent_int)-signed(data_a_in_exponent_int)) downto 0) <= data_a_in_mantissa_int(MANTISSA_SIZE+1 downto to_integer(signed(data_b_in_exponent_int)-signed(data_a_in_exponent_int)));
-
-              data_a_in_mantissa_int(MANTISSA_SIZE+1 downto MANTISSA_SIZE+2-to_integer(signed(data_b_in_exponent_int)-signed(data_a_in_exponent_int))) <= (others => '0');
+              data_a_in_mantissa_int <= std_logic_vector(shift_right(unsigned(data_a_in_mantissa_int),
+                to_integer(unsigned(data_b_in_exponent_int)-unsigned(data_a_in_exponent_int))));
 
               data_out_exponent_int <= data_b_in_exponent_int;
 
@@ -270,6 +271,7 @@ begin
             -- Data Internal
             data_out_mantissa_int <= '0' & data_out_mantissa_int(MANTISSA_SIZE+1 downto 1);
             data_out_exponent_int <= std_logic_vector(unsigned(data_out_exponent_int)+unsigned(ONE_EXPONENT));
+            if unsigned(data_out_exponent_int) = 2**EXPONENT_SIZE-2 then OVERFLOW_OUT <= '1'; end if;
 
             -- Control Outputs
             READY <= '1';
@@ -298,4 +300,4 @@ begin
   -- Data Outputs
   DATA_OUT <= data_out_sign_int & data_out_exponent_int(EXPONENT_SIZE-1 downto 0) & data_out_mantissa_int(MANTISSA_SIZE-1 downto 0);
 
-end accelerator_scalar_fixed_adder_architecture;
+end accelerator_scalar_fixed_subtractor_architecture;

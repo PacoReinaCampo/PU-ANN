@@ -154,6 +154,8 @@ begin
   in_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      controller_in_fsm_int <= STARTER_STATE;
+
       -- Control Outputs
       S_OUT_ENABLE <= '0';
       O_OUT_ENABLE <= '0';
@@ -258,6 +260,8 @@ begin
   h_out_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      controller_h_out_fsm_int <= STARTER_H_OUT_STATE;
+
       -- Data Outputs
       H_OUT <= ZERO_DATA;
 

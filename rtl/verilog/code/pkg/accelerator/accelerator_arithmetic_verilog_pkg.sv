@@ -40,30 +40,290 @@
 package accelerator_arithmetic_verilog_pkg;
 
   //////////////////////////////////////////////////////////////////////////////
-  // Types
-  //////////////////////////////////////////////////////////////////////////////
-
-  //////////////////////////////////////////////////////////////////////////////
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
   parameter DATA_SIZE = 64;
   parameter CONTROL_SIZE = 4;
 
-  parameter ZERO_CONTROL = 0;
-  parameter ONE_CONTROL = 1;
-  parameter TWO_CONTROL = 2;
-  parameter THREE_CONTROL = 3;
+  localparam logic [CONTROL_SIZE-1:0] ZERO_CONTROL = 0;
+  localparam logic [CONTROL_SIZE-1:0] ONE_CONTROL = 1;
+  localparam logic [CONTROL_SIZE-1:0] TWO_CONTROL = 2;
+  localparam logic [CONTROL_SIZE-1:0] THREE_CONTROL = 3;
+  localparam logic [CONTROL_SIZE-1:0] FOUR_CONTROL = 4;
+  localparam logic [CONTROL_SIZE-1:0] FIVE_CONTROL = 5;
 
-  parameter ZERO_DATA = 0.0;
-  parameter ONE_DATA = 1.0;
-  parameter TWO_DATA = 2.0;
-  parameter THREE_DATA = 3.0;
+  localparam logic [DATA_SIZE-1:0] ZERO_UDATA = 0;
+  localparam logic [DATA_SIZE-1:0] ONE_UDATA = 1;
+  localparam logic [DATA_SIZE-1:0] TWO_UDATA = 2;
+  localparam logic [DATA_SIZE-1:0] THREE_UDATA = 3;
+  localparam logic [DATA_SIZE-1:0] FOUR_UDATA = 4;
+  localparam logic [DATA_SIZE-1:0] FIVE_UDATA = 5;
 
-  parameter LENGTH_IN = 0.001;
+  localparam logic [DATA_SIZE-1:0] ZERO_SDATA = 0;
+  localparam logic [DATA_SIZE-1:0] ONE_SDATA = 1;
+  localparam logic [DATA_SIZE-1:0] TWO_SDATA = 2;
+  localparam logic [DATA_SIZE-1:0] THREE_SDATA = 3;
+  localparam logic [DATA_SIZE-1:0] FOUR_SDATA = 4;
+  localparam logic [DATA_SIZE-1:0] FIVE_SDATA = 5;
+
+  localparam real ZERO_REAL = 0.0;
+  localparam real ONE_REAL = 1.0;
+  localparam real TWO_REAL = 2.0;
+  localparam real THREE_REAL = 3.0;
+  localparam real FOUR_REAL = 4.0;
+  localparam real FIVE_REAL = 5.0;
+
+  localparam logic [DATA_SIZE-1:0] ZERO_DATA = 64'h0000000000000000;
+  localparam logic [DATA_SIZE-1:0] ONE_DATA = 64'h3ff0000000000000;
+  localparam logic [DATA_SIZE-1:0] TWO_DATA = 64'h4000000000000000;
+  localparam logic [DATA_SIZE-1:0] THREE_DATA = 64'h4008000000000000;
+  localparam logic [DATA_SIZE-1:0] FOUR_DATA = 64'h4010000000000000;
+  localparam logic [DATA_SIZE-1:0] FIVE_DATA = 64'h4014000000000000;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Types
+  //////////////////////////////////////////////////////////////////////////////
+
+  typedef logic [CONTROL_SIZE-1:0][DATA_SIZE-1:0] vector_buffer;
+  typedef logic [CONTROL_SIZE*CONTROL_SIZE-1:0][DATA_SIZE-1:0] matrix_buffer;
+  typedef logic [CONTROL_SIZE*CONTROL_SIZE*CONTROL_SIZE-1:0][DATA_SIZE-1:0] tensor_buffer;
 
   //////////////////////////////////////////////////////////////////////////////
   // Functions
   //////////////////////////////////////////////////////////////////////////////
+
+  // Packed buffers store the last index contiguously.
+  function automatic int matrix_index(input logic [CONTROL_SIZE-1:0] i, j);
+    return int'(i) * CONTROL_SIZE + int'(j);
+  endfunction
+
+  function automatic int tensor_index(input logic [CONTROL_SIZE-1:0] i, j, k);
+    return matrix_index(i, j) * CONTROL_SIZE + int'(k);
+  endfunction
+
+  // Binary64 datapath for finite, normal operands. Flush subnormals to zero
+  // and saturate overflow. Division by zero returns zero.
+  typedef logic [63:0] ann_word;
+
+  function automatic logic fp_less(input ann_word a, b);
+    if (a[63] != b[63]) return a[63];
+    return a[63] ? a > b : a < b;
+  endfunction
+
+  function automatic int exponent(input ann_word a);
+    return {21'b0, a[62:52]};
+  endfunction
+
+  // Normalize bit 55 and round to nearest, ties to even.
+  function automatic ann_word pack_word(input logic sign_bit, input int power, input ann_word value);
+    ann_word mantissa;
+    int e;
+    mantissa = value;
+    e = power;
+    if (value == 0) return ZERO_DATA;
+    if (mantissa[56]) begin
+      mantissa[1] |= mantissa[0];
+      mantissa >>= 1;
+      e++;
+    end
+    for (int i = 0; i < 55; i++) begin
+      if (!mantissa[55]) begin
+        mantissa <<= 1;
+        e--;
+      end
+    end
+    if (mantissa[2] && (mantissa[3] || |mantissa[1:0])) begin
+      mantissa += 8;
+      if (mantissa[56]) e++;
+    end
+    if (e < 1) return ZERO_DATA;
+    if (e > 2046) return {sign_bit, 63'h7fefffffffffffff};
+    return {sign_bit, e[10:0], mantissa[54:3]};
+  endfunction
+
+  function automatic logic [52:0] fraction(input ann_word a);
+    return {1'b1, a[51:0]};
+  endfunction
+
+  function automatic ann_word fp_add(input ann_word a, b);
+    ann_word hi, lo, x, y;
+    int distance;
+    hi = a[62:0] >= b[62:0] ? a : b;
+    lo = a[62:0] >= b[62:0] ? b : a;
+    if (exponent(hi) == 0) return ZERO_DATA;
+    distance = exponent(hi) - exponent(lo);
+    if (exponent(lo) == 0 || distance > 55) return hi;
+    x = {8'b0, fraction(hi), 3'b0};
+    y = {8'b0, fraction(lo), 3'b0};
+    if (((y >> distance) << distance) != y) y = (y >> distance) | 1;
+    else y >>= distance;
+    return pack_word(hi[63], exponent(hi), hi[63] == lo[63] ? x + y : x - y);
+  endfunction
+
+  function automatic ann_word fp_sub(input ann_word a, b);
+    return fp_add(a, {~b[63], b[62:0]});
+  endfunction
+
+  function automatic ann_word fp_mul(input ann_word a, b);
+    logic [105:0] product;
+    ann_word m;
+    if (exponent(a) == 0 || exponent(b) == 0) return ZERO_DATA;
+    product = fraction(a) * fraction(b);
+    m = {7'b0, product[105:49]};
+    if (|product[48:0]) m[0] = 1;
+    return pack_word(a[63] ^ b[63], exponent(a) + exponent(b) - 1023, m);
+  endfunction
+
+  // A zero norm contributes zero similarity.
+  function automatic ann_word fp_div(input ann_word a, b);
+    ann_word rem_q, divisor, quotient;
+    if (exponent(a) == 0 || exponent(b) == 0) return ZERO_DATA;
+    rem_q = {11'b0, fraction(a)};
+    divisor = {11'b0, fraction(b)};
+    quotient = 0;
+    for (int i = 55; i >= 0; i--) begin
+      if (rem_q >= divisor) begin
+        quotient[i] = 1;
+        rem_q -= divisor;
+      end
+      rem_q <<= 1;
+    end
+    if (rem_q != 0) quotient[0] = 1;
+    return pack_word(a[63] ^ b[63], exponent(a) - exponent(b) + 1023, quotient);
+  endfunction
+
+  function automatic ann_word fp_sqrt(input ann_word a);
+    logic [111:0] radicand;
+    ann_word rem_q, root, trial;
+    if (exponent(a) == 0 || a[63]) return ZERO_DATA;
+    radicand = {1'b0, fraction(a), 58'b0};
+    if (!a[52]) radicand <<= 1;
+    root = 0;
+    rem_q = 0;
+    for (int i = 55; i >= 0; i--) begin
+      rem_q = {rem_q[61:0], radicand[2*i+:2]};
+      trial = (root << 2) + 1;
+      root <<= 1;
+      if (rem_q >= trial) begin
+        rem_q -= trial;
+        root[0] = 1;
+      end
+    end
+    if (rem_q != 0) root[0] = 1;
+    return pack_word(0, (exponent(a)+1023)/2, root);
+  endfunction
+
+  // IEEE math_real.UNIFORM, with both seeds carried between samples.
+  function automatic logic [64:0] uniform_sample(input integer seed1, input integer seed2);
+    integer k, z;
+    k     = seed1 / 53668;
+    seed1 = 40014 * (seed1 - k * 53668) - k * 12211;
+    if (seed1 < 0) seed1 += 2147483563;
+    k     = seed2 / 52774;
+    seed2 = 40692 * (seed2 - k * 52774) - k * 3791;
+    if (seed2 < 0) seed2 += 2147483399;
+    z = seed1 - seed2;
+    if (z < 1) z += 2147483562;
+    return {seed1, seed2, z * 4.656613e-10 > 0.5};
+  endfunction
+
+  function automatic logic [DATA_SIZE-1:0] scalar_randomness_generation(input integer seed1_in, input integer seed2_in);
+    integer                 seed1;
+    integer                 seed2;
+    logic                   r;
+    logic   [DATA_SIZE-1:0] random_sample;
+
+    seed1 = seed1_in;
+    seed2 = seed2_in;
+
+    // randomness generation
+    for (int m = 0; m < DATA_SIZE; m++) begin
+      {seed1, seed2, r} = uniform_sample(seed1, seed2);
+
+      random_sample[m]  = r;
+    end
+
+    return random_sample;
+
+  endfunction
+
+  function automatic vector_buffer vector_randomness_generation(input integer DATA_L_IN, input integer seed1_in, input integer seed2_in);
+    integer                       seed1;
+    integer                       seed2;
+    logic                         r;
+    vector_buffer                 random_sample;
+    logic         [DATA_SIZE-1:0] word_sample;
+
+    seed1 = seed1_in;
+    seed2 = seed2_in;
+
+    // randomness generation
+    for (int l = 0; l < DATA_L_IN; l++) begin
+      for (int m = 0; m < DATA_SIZE; m++) begin
+        {seed1, seed2, r} = uniform_sample(seed1, seed2);
+
+        word_sample[m]    = r;
+      end
+      random_sample[l] = word_sample;
+    end
+
+    return random_sample;
+
+  endfunction
+
+  function automatic matrix_buffer matrix_randomness_generation(input integer DATA_I_IN, input integer DATA_J_IN, input integer seed1_in, input integer seed2_in);
+    integer                       seed1;
+    integer                       seed2;
+    logic                         r;
+    matrix_buffer                 random_sample;
+    logic         [DATA_SIZE-1:0] word_sample;
+
+    seed1 = seed1_in;
+    seed2 = seed2_in;
+
+    // randomness generation
+    for (int i = 0; i < DATA_I_IN; i++) begin
+      for (int j = 0; j < DATA_J_IN; j++) begin
+        for (int m = 0; m < DATA_SIZE; m++) begin
+          {seed1, seed2, r} = uniform_sample(seed1, seed2);
+
+          word_sample[m]    = r;
+        end
+        random_sample[matrix_index(CONTROL_SIZE'(i), CONTROL_SIZE'(j))] = word_sample;
+      end
+    end
+
+    return random_sample;
+
+  endfunction
+
+  function automatic tensor_buffer tensor_randomness_generation(input integer DATA_I_IN, input integer DATA_J_IN, input integer DATA_K_IN, input integer seed1_in, input integer seed2_in);
+    integer                       seed1;
+    integer                       seed2;
+    logic                         r;
+    tensor_buffer                 random_sample;
+    logic         [DATA_SIZE-1:0] word_sample;
+
+    seed1 = seed1_in;
+    seed2 = seed2_in;
+
+    // randomness generation
+    for (int i = 0; i < DATA_I_IN; i++) begin
+      for (int j = 0; j < DATA_J_IN; j++) begin
+        for (int k = 0; k < DATA_K_IN; k++) begin
+          for (int m = 0; m < DATA_SIZE; m++) begin
+            {seed1, seed2, r} = uniform_sample(seed1, seed2);
+
+            word_sample[m]    = r;
+          end
+          random_sample[tensor_index(CONTROL_SIZE'(i), CONTROL_SIZE'(j), CONTROL_SIZE'(k))] = word_sample;
+        end
+      end
+    end
+
+    return random_sample;
+
+  endfunction
 
 endpackage

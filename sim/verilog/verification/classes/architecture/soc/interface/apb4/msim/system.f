@@ -1,0 +1,17 @@
+../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_arithmetic_verilog_pkg.sv
+../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_math_verilog_pkg.sv
+../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_core_verilog_pkg.sv
+../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_ann_controller_verilog_pkg.sv
+../../../../../../../../../rtl/verilog/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.sv
+../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/top/accelerator_controller.sv
+../../../../../../../../../rtl/verilog/code/architecture/pu/common/accelerator_pu.sv
+../../../../../../../../../rtl/verilog/code/architecture/soc/common/accelerator_soc.sv
+../../../../../../../../../rtl/verilog/code/architecture/soc/interface/apb4/accelerator_soc_apb4.sv
+../../../../../../../../../verification/tasks/verilog/library/ann_accelerator_vectors.sv
+../../../../../../../../../verification/tasks/verilog/application/architecture/soc/common/ann_accelerator_soc_steps.sv
+../../../../../../../../../verification/tasks/verilog/application/architecture/soc/interface/apb4/ann_accelerator_soc_apb4_design.sv
+../../../../../../../../../verification/classes/library/ann_accelerator_classes_pkg.sv
+../../../../../../../../../verification/classes/application/architecture/soc/common/ann_accelerator_soc_classes_monitor.sv
+../../../../../../../../../verification/classes/application/architecture/soc/interface/apb4/ann_accelerator_soc_apb4_classes_design.sv
+../../../../../../../../../verification/classes/library/architecture/soc/common/ann_accelerator_soc_classes_clock.sv
+../../../../../../../../../verification/classes/library/architecture/soc/interface/apb4/ann_accelerator_soc_apb4_classes_testbench.sv

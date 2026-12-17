@@ -130,6 +130,8 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      adder_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT     <= ZERO_DATA;
       OVERFLOW_OUT <= '0';

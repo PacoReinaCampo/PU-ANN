@@ -1,0 +1,16 @@
+../../../../../../../../../model/verilog/code/pkg/model_arithmetic_verilog_pkg.sv
+../../../../../../../../../model/verilog/code/pkg/model_math_verilog_pkg.sv
+../../../../../../../../../model/verilog/code/pkg/model_ann_controller_verilog_pkg.sv
+../../../../../../../../../model/verilog/code/arithmetic/integer/scalar/model_scalar_integer_adder.sv
+../../../../../../../../../model/verilog/code/intelligence/modeling/ann/top/model_controller.sv
+../../../../../../../../../model/verilog/code/architecture/pu/common/model_pu.sv
+../../../../../../../../../model/verilog/code/architecture/mpsoc/common/model_mpsoc.sv
+../../../../../../../../../model/verilog/code/architecture/mpsoc/interface/wb/model_mpsoc_wb.sv
+../../../../../../../../../validation/tasks/verilog/library/ann_model_vectors.sv
+../../../../../../../../../validation/tasks/verilog/application/architecture/mpsoc/common/ann_model_mpsoc_steps.sv
+../../../../../../../../../validation/tasks/verilog/application/architecture/mpsoc/interface/wb/ann_model_mpsoc_wb_design.sv
+../../../../../../../../../validation/classes/library/ann_model_classes_pkg.sv
+../../../../../../../../../validation/classes/application/architecture/mpsoc/common/ann_model_mpsoc_classes_monitor.sv
+../../../../../../../../../validation/classes/application/architecture/mpsoc/interface/wb/ann_model_mpsoc_wb_classes_design.sv
+../../../../../../../../../validation/classes/library/architecture/mpsoc/common/ann_model_mpsoc_classes_clock.sv
+../../../../../../../../../validation/classes/library/architecture/mpsoc/interface/wb/ann_model_mpsoc_wb_classes_testbench.sv

@@ -1,0 +1,13 @@
+../../../../../../../../../model/verilog/code/pkg/model_arithmetic_verilog_pkg.sv
+../../../../../../../../../model/verilog/code/pkg/model_math_verilog_pkg.sv
+../../../../../../../../../model/verilog/code/pkg/model_ann_controller_verilog_pkg.sv
+../../../../../../../../../model/verilog/code/arithmetic/integer/scalar/model_scalar_integer_adder.sv
+../../../../../../../../../model/verilog/code/intelligence/modeling/ann/top/model_controller.sv
+../../../../../../../../../model/verilog/code/architecture/pu/common/model_pu.sv
+../../../../../../../../../model/verilog/code/architecture/mpsoc/common/model_mpsoc.sv
+../../../../../../../../../model/verilog/code/architecture/mpsoc/interface/axi4/model_mpsoc_axi4.sv
+../../../../../../../../../validation/tasks/verilog/library/ann_model_vectors.sv
+../../../../../../../../../validation/tasks/verilog/application/architecture/mpsoc/common/ann_model_mpsoc_steps.sv
+../../../../../../../../../validation/tasks/verilog/application/architecture/mpsoc/interface/axi4/ann_model_mpsoc_axi4_design.sv
+../../../../../../../../../validation/tasks/verilog/library/architecture/mpsoc/common/ann_model_mpsoc_tasks_clock.sv
+../../../../../../../../../validation/tasks/verilog/library/architecture/mpsoc/interface/axi4/ann_model_mpsoc_axi4_tasks_testbench.sv

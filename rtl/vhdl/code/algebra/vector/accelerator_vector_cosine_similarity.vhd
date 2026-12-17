@@ -77,51 +77,17 @@ architecture accelerator_vector_cosine_similarity_architecture of accelerator_ve
   -- Types
   ------------------------------------------------------------------------------
 
-  type cosine_similarity_ctrl_fsm is (
-    STARTER_STATE,                      -- STEP 0
-    INPUT_STATE,                        -- STEP 1
-    SCALAR_MULTIPLIER_STATE,            -- STEP 2
-    SCALAR_ADDER_STATE                  -- STEP 3
-    );
-
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
+  type controller_fsm is (STARTER_STATE, INPUT_STATE, ACCUMULATE_STATE, OUTPUT_STATE);
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
-  -- Finite State Machine
-  signal cosine_similarity_ctrl_fsm_int : cosine_similarity_ctrl_fsm;
-
-  -- Data Internal
-  signal index_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-  signal data_a_in_cosine_similarity_int : std_logic;
-  signal data_b_in_cosine_similarity_int : std_logic;
-
-  -- SCALAR ADDER
-  -- CONTROL
-  signal start_scalar_float_adder : std_logic;
-  signal ready_scalar_float_adder : std_logic;
-
-  signal operation_scalar_float_adder : std_logic;
-
-  -- DATA
-  signal data_a_in_scalar_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_scalar_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_out_scalar_float_adder  : std_logic_vector(DATA_SIZE-1 downto 0);
-
-  -- SCALAR MULTIPLIER
-  -- CONTROL
-  signal start_scalar_float_multiplier : std_logic;
-  signal ready_scalar_float_multiplier : std_logic;
-
-  -- DATA
-  signal data_a_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_out_scalar_float_multiplier  : std_logic_vector(DATA_SIZE-1 downto 0);
+  signal state : controller_fsm;
+  signal remaining : unsigned(CONTROL_SIZE-1 downto 0);
+  signal have_a, have_b : std_logic;
+  signal sample_a, sample_b, total : ann_word;
+  signal square_a, square_b : ann_word;
 
 begin
 
@@ -129,197 +95,68 @@ begin
   -- Body
   ------------------------------------------------------------------------------
 
-  -- DATA_OUT = DATA_A_IN · DATA_B_IN
-
-  -- CONTROL
+  -- Cosine similarity. A zero norm returns zero.
+  -- Hold each input independently until the pair is complete.
   ctrl_fsm : process(CLK, RST)
   begin
-    if (RST = '0') then
-      -- Data Outputs
-      DATA_OUT <= ZERO_DATA;
-
-      -- Control Outputs
+    if RST = '0' then
+      state <= STARTER_STATE;
       READY <= '0';
-
+      DATA_OUT <= ZERO_DATA;
       DATA_OUT_ENABLE <= '0';
-
-      -- Data Internal
-      data_a_in_scalar_float_adder <= ZERO_DATA;
-      data_b_in_scalar_float_adder <= ZERO_DATA;
-
-      data_a_in_scalar_float_multiplier <= ZERO_DATA;
-      data_b_in_scalar_float_multiplier <= ZERO_DATA;
-
-      -- Control Internal
-      start_scalar_float_adder      <= '0';
-      start_scalar_float_multiplier <= '0';
-
-      operation_scalar_float_adder <= '0';
-
-      data_a_in_cosine_similarity_int <= '0';
-      data_b_in_cosine_similarity_int <= '0';
-
-      index_loop <= ZERO_CONTROL;
-
-      -- Data Internal
-      data_a_in_scalar_float_multiplier <= ZERO_DATA;
-      data_b_in_scalar_float_multiplier <= ZERO_DATA;
-
-    elsif (rising_edge(CLK)) then
-
-      case cosine_similarity_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
-          -- Control Outputs
-          READY <= '0';
-
-          DATA_OUT_ENABLE <= '0';
-
-          if (START = '1') then
-            -- Control Internal
-            index_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            cosine_similarity_ctrl_fsm_int <= INPUT_STATE;
-          end if;
-
-        when INPUT_STATE =>             -- STEP 1
-
-          if (DATA_A_IN_ENABLE = '1') then
-            -- Data Inputs
-            data_a_in_scalar_float_multiplier <= DATA_A_IN;
-
-            -- Control Internal
-            data_a_in_cosine_similarity_int <= '1';
-          end if;
-
-          if (DATA_B_IN_ENABLE = '1') then
-            -- Data Inputs
-            data_b_in_scalar_float_multiplier <= DATA_B_IN;
-
-            -- Control Internal
-            data_b_in_cosine_similarity_int <= '1';
-          end if;
-
-          if (data_a_in_cosine_similarity_int = '1' and data_b_in_cosine_similarity_int = '1') then
-            -- Control Internal
-            start_scalar_float_multiplier <= '1';
-
-            data_a_in_cosine_similarity_int <= '0';
-            data_b_in_cosine_similarity_int <= '0';
-
-            -- FSM Control
-            cosine_similarity_ctrl_fsm_int <= SCALAR_MULTIPLIER_STATE;
-          end if;
-
-          -- Control Outputs
-          DATA_OUT_ENABLE <= '0';
-
-        when SCALAR_MULTIPLIER_STATE =>  -- STEP 3
-
-          if (ready_scalar_float_multiplier = '1') then
-            -- Control Internal
-            start_scalar_float_adder <= '1';
-
-            operation_scalar_float_adder <= '0';
-
-            -- Data Internal
-            data_a_in_scalar_float_adder <= data_out_scalar_float_multiplier;
-
-            if (unsigned(index_loop) = unsigned(ZERO_CONTROL)) then
-              data_b_in_scalar_float_adder <= ZERO_DATA;
-            else
-              data_b_in_scalar_float_adder <= data_out_scalar_float_adder;
-            end if;
-
-            -- FSM Control
-            cosine_similarity_ctrl_fsm_int <= SCALAR_ADDER_STATE;
-          else
-            -- Control Internal
-            start_scalar_float_multiplier <= '0';
-
-            data_a_in_cosine_similarity_int <= '0';
-            data_b_in_cosine_similarity_int <= '0';
-          end if;
-
-        when SCALAR_ADDER_STATE =>      -- STEP 2
-
-          if (ready_scalar_float_adder = '1') then
-            if (unsigned(index_loop) = unsigned(LENGTH_IN)-unsigned(ONE_CONTROL)) then
-              -- Data Outputs
-              DATA_OUT <= data_out_scalar_float_adder;
-
-              -- Control Outputs
+      have_a <= '0';
+      have_b <= '0';
+    elsif rising_edge(CLK) then
+      READY <= '0';
+      DATA_OUT_ENABLE <= '0';
+      case state is
+        when STARTER_STATE =>
+          if START = '1' then
+            remaining <= unsigned(LENGTH_IN);
+            total <= ZERO_DATA;
+            square_a <= ZERO_DATA;
+            square_b <= ZERO_DATA;
+            if unsigned(LENGTH_IN) = 0 then
+              DATA_OUT <= ZERO_DATA;
               READY <= '1';
-
-              -- Control Internal
-              index_loop <= ZERO_CONTROL;
-
-              -- FSM Control
-              cosine_similarity_ctrl_fsm_int <= STARTER_STATE;
             else
-              -- Control Internal
-              index_loop <= std_logic_vector(unsigned(index_loop)+unsigned(ONE_CONTROL));
-
-              -- FSM Control
-              cosine_similarity_ctrl_fsm_int <= INPUT_STATE;
+              state <= INPUT_STATE;
             end if;
-
-            -- Control Outputs
-            DATA_OUT_ENABLE <= '1';
-          else
-            -- Control Internal
-            start_scalar_float_adder <= '0';
           end if;
 
-        when others =>
-          -- FSM Control
-          cosine_similarity_ctrl_fsm_int <= STARTER_STATE;
+        when INPUT_STATE =>
+          if have_a = '0' and DATA_A_IN_ENABLE = '1' then
+            sample_a <= DATA_A_IN;
+            have_a <= '1';
+          end if;
+          if have_b = '0' and DATA_B_IN_ENABLE = '1' then
+            sample_b <= DATA_B_IN;
+            have_b <= '1';
+          end if;
+          if (have_a or DATA_A_IN_ENABLE) = '1' and (have_b or DATA_B_IN_ENABLE) = '1' then
+            state <= ACCUMULATE_STATE;
+          end if;
+
+        when ACCUMULATE_STATE =>
+          have_a <= '0';
+          have_b <= '0';
+          total <= fp_add(total, fp_mul(sample_a, sample_b));
+          square_a <= fp_add(square_a, fp_mul(sample_a, sample_a));
+          square_b <= fp_add(square_b, fp_mul(sample_b, sample_b));
+          state <= OUTPUT_STATE;
+
+        when OUTPUT_STATE =>
+          DATA_OUT_ENABLE <= '1';
+          if remaining = 1 then
+            DATA_OUT <= fp_div(fp_div(total, fp_sqrt(square_a)), fp_sqrt(square_b));
+            READY <= '1';
+            state <= STARTER_STATE;
+          else
+            remaining <= remaining - 1;
+            state <= INPUT_STATE;
+          end if;
       end case;
     end if;
   end process;
-
-  -- SCALAR ADDER
-  scalar_float_adder : accelerator_scalar_float_adder
-    generic map (
-      DATA_SIZE    => DATA_SIZE,
-      CONTROL_SIZE => CONTROL_SIZE
-      )
-    port map (
-      -- GLOBAL
-      CLK => CLK,
-      RST => RST,
-
-      -- CONTROL
-      START => start_scalar_float_adder,
-      READY => ready_scalar_float_adder,
-
-      OPERATION => operation_scalar_float_adder,
-
-      -- DATA
-      DATA_A_IN => data_a_in_scalar_float_adder,
-      DATA_B_IN => data_b_in_scalar_float_adder,
-      DATA_OUT  => data_out_scalar_float_adder
-      );
-
-  -- SCALAR MULTIPLIER
-  scalar_float_multiplier : accelerator_scalar_float_multiplier
-    generic map (
-      DATA_SIZE    => DATA_SIZE,
-      CONTROL_SIZE => CONTROL_SIZE
-      )
-    port map (
-      -- GLOBAL
-      CLK => CLK,
-      RST => RST,
-
-      -- CONTROL
-      START => start_scalar_float_multiplier,
-      READY => ready_scalar_float_multiplier,
-
-      -- DATA
-      DATA_A_IN => data_a_in_scalar_float_multiplier,
-      DATA_B_IN => data_b_in_scalar_float_multiplier,
-      DATA_OUT  => data_out_scalar_float_multiplier
-      );
 
 end architecture;

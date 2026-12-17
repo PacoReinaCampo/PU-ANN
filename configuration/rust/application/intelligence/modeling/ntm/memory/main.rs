@@ -9,8 +9,8 @@
 //                  |_|                                                          //
 //                                                                               //
 //                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
+//              PU-ANN                                                           //
+//              Numerical accelerator model                                      //
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
@@ -42,6 +42,57 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
+#[path = "../../../../../library/intelligence/modeling/ntm/memory/accelerator_addressing.rs"]
+pub mod unit_ann_modeling_ntm_memory_addressing;
+#[path = "../../../../../library/intelligence/modeling/ntm/memory/accelerator_matrix_content_based_addressing.rs"]
+pub mod unit_ann_modeling_ntm_memory_matrix_content_based_addressing;
+#[path = "../../../../../library/intelligence/modeling/ntm/memory/accelerator_vector_content_based_addressing.rs"]
+pub mod unit_ann_modeling_ntm_memory_vector_content_based_addressing;
+
+#[cfg(test)]
+#[test]
+fn verify_vectors() {
+  main();
+}
+
 fn main() {
-  println!("Hello QueenField!");
+  {
+    let actual = unit_ann_modeling_ntm_memory_vector_content_based_addressing::accelerator_vector_content_based_addressing(2, 2, &[0.375, 0.75], 0.5, &[0.625, 0.125, 0.5, 0.875]);
+    let expected = &[0.4520825428991534, 0.5479174571008466];
+    assert_eq!(actual.len(), expected.len());
+    for (x, y) in actual.iter().zip(expected) {
+      assert!((x - y).abs() < 1e-10, "vector_content_based_addressing");
+    }
+  }
+  {
+    let actual = unit_ann_modeling_ntm_memory_matrix_content_based_addressing::accelerator_matrix_content_based_addressing(2, 2, 2, &[0.5, 0.875, 0.375, 0.75], &[0.625, 0.125], &[0.75, 0.25, 0.625, 0.125]);
+    let expected = &[
+      0.5138184442206989,
+      0.4861815557793012,
+      0.5029114098607035,
+      0.4970885901392965,
+    ];
+    assert_eq!(actual.len(), expected.len());
+    for (x, y) in actual.iter().zip(expected) {
+      assert!((x - y).abs() < 1e-10, "matrix_content_based_addressing");
+    }
+  }
+  {
+    let actual = unit_ann_modeling_ntm_memory_addressing::accelerator_addressing(
+      2,
+      2,
+      &[0.375, 0.75],
+      0.5,
+      0.5,
+      &[0.75, 0.25],
+      1.25,
+      &[0.125, 0.5, 0.875, 0.375],
+      &[0.25, 0.625],
+    );
+    let expected = &[0.44643241733089095, 0.5535675826691091];
+    assert_eq!(actual.len(), expected.len());
+    for (x, y) in actual.iter().zip(expected) {
+      assert!((x - y).abs() < 1e-10, "addressing");
+    }
+  }
 }

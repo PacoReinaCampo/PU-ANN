@@ -143,6 +143,8 @@ begin
   x_in_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      controller_x_in_fsm_int <= STARTER_X_IN_STATE;
+
       -- Control Outputs
       X_OUT_T_ENABLE <= '0';
       X_OUT_L_ENABLE <= '0';
@@ -183,7 +185,11 @@ begin
             matrix_x_in_int(to_integer(unsigned(index_t_x_in_loop)), to_integer(unsigned(index_l_x_in_loop))) <= X_IN;
 
             -- FSM Control
-            controller_x_in_fsm_int <= CLEAN_X_IN_L_STATE;
+            if (unsigned(index_l_x_in_loop) = unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) then
+              controller_x_in_fsm_int <= CLEAN_X_IN_T_STATE;
+            else
+              controller_x_in_fsm_int <= CLEAN_X_IN_L_STATE;
+            end if;
           end if;
 
           -- Control Outputs
@@ -258,6 +264,8 @@ begin
   y_out_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      controller_y_out_fsm_int <= STARTER_Y_OUT_STATE;
+
       -- Data Outputs
       Y_OUT <= ZERO_DATA;
 
@@ -312,11 +320,11 @@ begin
               index_l_y_out_loop <= ZERO_CONTROL;
 
               -- FSM Control
-              controller_y_out_fsm_int <= OUTPUT_Y_OUT_L_STATE;
+              controller_y_out_fsm_int <= CLEAN_Y_OUT_L_STATE;
             end if;
           else
             -- FSM Control
-            controller_y_out_fsm_int <= OUTPUT_Y_OUT_L_STATE;
+            controller_y_out_fsm_int <= CLEAN_Y_OUT_L_STATE;
           end if;
 
           -- Control Outputs

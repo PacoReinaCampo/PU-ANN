@@ -44,7 +44,7 @@ use ieee.numeric_std.all;
 
 use work.accelerator_arithmetic_vhdl_pkg.all;
 
-entity accelerator_vector_float_adder is
+entity accelerator_vector_float_subtractor is
   generic (
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
@@ -75,7 +75,7 @@ entity accelerator_vector_float_adder is
     );
 end entity;
 
-architecture accelerator_vector_float_adder_architecture of accelerator_vector_float_adder is
+architecture accelerator_vector_float_subtractor_architecture of accelerator_vector_float_subtractor is
 
   ------------------------------------------------------------------------------
   -- Types
@@ -130,6 +130,8 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      adder_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT     <= ZERO_DATA;
       OVERFLOW_OUT <= '0';
@@ -229,7 +231,8 @@ begin
             end if;
 
             -- Data Outputs
-            DATA_OUT <= data_out_scalar_float_adder;
+            DATA_OUT     <= data_out_scalar_float_adder;
+            OVERFLOW_OUT <= overflow_out_scalar_float_adder;
 
             -- Control Outputs
             DATA_OUT_ENABLE <= '1';

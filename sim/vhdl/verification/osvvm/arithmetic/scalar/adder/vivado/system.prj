@@ -42,10 +42,11 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-vhdl2008 work ../../../../../../../../verification/osvvm/application/arithmetic/scalar/adder/accelerator_design.vhd
-vhdl2008 work ../../../../../../../../verification/osvvm/application/arithmetic/scalar/adder/accelerator_design_pkg.vhd
-
-vhdl2008 work ../../../../../../../../verification/osvvm/library/arithmetic/scalar/adder/accelerator_model.vhd
-vhdl2008 work ../../../../../../../../verification/osvvm/library/arithmetic/scalar/adder/accelerator_model_pkg.vhd
-
-vhdl2008 work ../../../../../../../../verification/osvvm/library/arithmetic/scalar/adder/accelerator_testbench.vhd
+vhdl2008 work ../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_arithmetic_vhdl_pkg.vhd
+vhdl2008 work ../../../../../../../../rtl/vhdl/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.vhd
+vhdl2008 work ../../../../../../../../rtl/vhdl/code/arithmetic/integer/scalar/accelerator_scalar_integer_multiplier.vhd
+vhdl2008 work ../../../../../../../../verification/procedures/vhdl/library/ann_accelerator_vectors.vhd
+vhdl2008 work ../../../../../../../../verification/procedures/vhdl/application/arithmetic/ann_accelerator_arithmetic_design.vhd
+vhdl2008 work ../../../../../../../../verification/osvvm/library/ann_accelerator_coverage_pkg.vhd
+vhdl2008 work ../../../../../../../../verification/osvvm/application/arithmetic/ann_accelerator_arithmetic_osvvm_design.vhd
+vhdl2008 work ../../../../../../../../verification/osvvm/library/arithmetic/ann_accelerator_arithmetic_osvvm_testbench.vhd

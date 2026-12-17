@@ -42,357 +42,286 @@ module accelerator_matrix_inverse #(
   parameter CONTROL_SIZE = 4
 ) (
   // GLOBAL
-  input CLK,
-  input RST,
+  input  wire  CLK,
+  input  wire  RST,
 
   // CONTROL
-  input      START,
-  output reg READY,
-
-  input      DATA_A_IN_MATRIX_ENABLE,
-  input      DATA_A_IN_VECTOR_ENABLE,
-  input      DATA_A_IN_SCALAR_ENABLE,
-  input      DATA_B_IN_MATRIX_ENABLE,
-  input      DATA_B_IN_VECTOR_ENABLE,
-  input      DATA_B_IN_SCALAR_ENABLE,
-  output reg DATA_OUT_MATRIX_ENABLE,
-  output reg DATA_OUT_VECTOR_ENABLE,
-  output reg DATA_OUT_SCALAR_ENABLE,
+  input  wire  START,
+  output logic READY,
+  input  wire  DATA_IN_I_ENABLE,
+  input  wire  DATA_IN_J_ENABLE,
+  output logic DATA_I_ENABLE,
+  output logic DATA_J_ENABLE,
+  output logic DATA_OUT_I_ENABLE,
+  output logic DATA_OUT_J_ENABLE,
 
   // DATA
-  input      [DATA_SIZE-1:0] SIZE_I_IN,
-  input      [DATA_SIZE-1:0] SIZE_J_IN,
-  input      [DATA_SIZE-1:0] LENGTH_IN,
-  input      [DATA_SIZE-1:0] DATA_A_IN,
-  input      [DATA_SIZE-1:0] DATA_B_IN,
-  output reg [DATA_SIZE-1:0] DATA_OUT
+  input  wire  [CONTROL_SIZE-1:0] SIZE_I_IN,
+  input  wire  [CONTROL_SIZE-1:0] SIZE_J_IN,
+  input  wire  [DATA_SIZE-1:0] DATA_IN,
+  output logic [DATA_SIZE-1:0] DATA_OUT
 );
+
+  import accelerator_arithmetic_verilog_pkg::*;
+  import accelerator_core_verilog_pkg::*;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Functionality
+  //////////////////////////////////////////////////////////////////////////////
+
+  // Gauss-Jordan elimination with partial pivoting on the last two axes.
+  // Return zeros for a singular slice. Empty or non-square inputs finish without data.
+  // Dimensions and scalar inputs are latched on START. Each request accepts one sample.
 
   //////////////////////////////////////////////////////////////////////////////
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
-  parameter [2:0] STARTER_STATE = 0;
-  parameter [2:0] INPUT_MATRIX_STATE = 1;
-  parameter [2:0] INPUT_VECTOR_STATE = 2;
-  parameter [2:0] INPUT_SCALAR_STATE = 3;
-  parameter [2:0] ENDER_STATE = 4;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
-  parameter ZERO_CONTROL = 0;
-  parameter ONE_CONTROL = 1;
-  parameter TWO_CONTROL = 2;
-  parameter THREE_CONTROL = 3;
-
-  parameter ZERO_DATA = 0;
-  parameter ONE_DATA = 1;
-  parameter TWO_DATA = 2;
-  parameter THREE_DATA = 3;
-
-  parameter FULL = 1;
-  parameter EMPTY = 0;
-
-  parameter EULER = 0;
+  localparam integer MAX_DIM = 2**CONTROL_SIZE-1;
+  typedef enum logic [3:0] {
+    STARTER_STATE,
+    INPUT_STATE,
+    IDENTITY_STATE,
+    START_PIVOT_STATE,
+    FIND_PIVOT_STATE,
+    EXCHANGE_STATE,
+    PIVOT_STATE,
+    NORMALIZE_STATE,
+    ELIMINATE_LOAD_STATE,
+    ELIMINATE_SUBTRACT_STATE,
+    ELIMINATE_NEXT_STATE,
+    NEXT_COLUMN_STATE,
+    OUTPUT_STATE
+  } controller_fsm;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  // Finite State Machine
-  reg  [             2:0] inverse_ctrl_fsm_int;
+  controller_fsm state;
+  logic [$clog2(MAX_DIM+1)-1:0] len_i;
+  logic [$clog2(MAX_DIM+1)-1:0] len_j;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_h;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_j;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_k;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_p;
+  logic [$clog2(MAX_DIM*MAX_DIM+1)-1:0] count_data;
+  logic [$clog2(MAX_DIM+1)-1:0] pos_data_1;
 
-  // Data Internal
-  reg  [CONTROL_SIZE-1:0] index_matrix_loop;
-  reg  [CONTROL_SIZE-1:0] index_vector_loop;
-  reg  [CONTROL_SIZE-1:0] index_scalar_loop;
-
-  reg                     data_a_in_matrix_inverse_int;
-  reg                     data_a_in_vector_inverse_int;
-  reg                     data_a_in_scalar_inverse_int;
-  reg                     data_b_in_matrix_inverse_int;
-  reg                     data_b_in_vector_inverse_int;
-  reg                     data_b_in_scalar_inverse_int;
-
-  // VECTOR COSINE SIMILARITY
-  // CONTROL
-  reg                     start_vector_inverse;
-
-  wire                    ready_vector_inverse;
-  reg                     data_a_in_vector_enable_vector_inverse;
-  reg                     data_a_in_scalar_enable_vector_inverse;
-  reg                     data_b_in_vector_enable_vector_inverse;
-  reg                     data_b_in_scalar_enable_vector_inverse;
-  wire                    data_out_vector_enable_vector_inverse;
-  wire                    data_out_scalar_enable_vector_inverse;
-
-  // DATA
-  reg  [   DATA_SIZE-1:0] size_in_vector_inverse;
-  reg  [   DATA_SIZE-1:0] length_in_vector_inverse;
-  reg  [   DATA_SIZE-1:0] data_a_in_vector_inverse;
-  reg  [   DATA_SIZE-1:0] data_b_in_vector_inverse;
-  wire [   DATA_SIZE-1:0] data_out_vector_inverse;
+  ann_word pivot_value;
+  ann_word factor;
+  logic singular;
+  ann_word data_buf [0:MAX_DIM*MAX_DIM-1];
+  ann_word inv_buf [0:MAX_DIM*MAX_DIM-1];
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  always @(posedge CLK or posedge RST) begin
+  always @(posedge CLK or negedge RST) begin : ctrl_fsm
     if (RST == 1'b0) begin
-      // Data Outputs
-      DATA_OUT                     <= ZERO_DATA;
-
-      // Control Outputs
-      READY                        <= 1'b0;
-
-      // Assignations
-      index_matrix_loop            <= ZERO_DATA;
-      index_vector_loop            <= ZERO_DATA;
-      index_scalar_loop            <= ZERO_DATA;
-
-      data_a_in_matrix_inverse_int <= 1'b0;
-      data_a_in_vector_inverse_int <= 1'b0;
-      data_a_in_scalar_inverse_int <= 1'b0;
-      data_b_in_matrix_inverse_int <= 1'b0;
-      data_b_in_vector_inverse_int <= 1'b0;
-      data_b_in_scalar_inverse_int <= 1'b0;
+      state <= STARTER_STATE;
+      READY <= 1'b0;
+      DATA_I_ENABLE <= 1'b0;
+      DATA_J_ENABLE <= 1'b0;
+      DATA_OUT_I_ENABLE <= 1'b0;
+      DATA_OUT_J_ENABLE <= 1'b0;
+      DATA_OUT <= ZERO_DATA;
+      idx_h <= 0;
+      idx_j <= 0;
+      idx_k <= 0;
+      idx_p <= 0;
+      singular <= 1'b0;
+      len_i <= 0;
+      len_j <= 0;
+      count_data <= 0;
+      pos_data_1 <= 0;
     end else begin
-      case (inverse_ctrl_fsm_int)
-        STARTER_STATE: begin  // STEP 0
-          // Control Outputs
-          READY <= 1'b0;
+      READY <= 1'b0;
+      DATA_I_ENABLE <= 1'b0;
+      DATA_J_ENABLE <= 1'b0;
+      DATA_OUT_I_ENABLE <= 1'b0;
+      DATA_OUT_J_ENABLE <= 1'b0;
+      case (state)
 
+        STARTER_STATE: begin
           if (START == 1'b1) begin
-            // Assignations
-            index_matrix_loop    <= ZERO_DATA;
-            index_vector_loop    <= ZERO_DATA;
-            index_scalar_loop    <= ZERO_DATA;
-
-            // FSM Control
-            inverse_ctrl_fsm_int <= INPUT_MATRIX_STATE;
-          end
-        end
-        INPUT_MATRIX_STATE: begin  // STEP 1
-          if (DATA_A_IN_MATRIX_ENABLE == 1'b1) begin
-            // Data Inputs
-            data_a_in_vector_inverse               <= DATA_A_IN;
-
-            // Control Internal
-            data_a_in_vector_enable_vector_inverse <= 1'b1;
-            data_a_in_matrix_inverse_int           <= 1'b1;
-          end else begin
-            // Control Internal
-            data_a_in_vector_enable_vector_inverse <= 1'b0;
-          end
-
-          if (DATA_B_IN_MATRIX_ENABLE == 1'b1) begin
-            // Data Inputs
-            data_b_in_vector_inverse               <= DATA_B_IN;
-            // Control Internal
-            data_b_in_vector_enable_vector_inverse <= 1'b1;
-            data_b_in_matrix_inverse_int           <= 1'b1;
-          end else begin
-            // Control Internal
-            data_b_in_vector_enable_vector_inverse <= 1'b0;
-          end
-
-          if ((data_a_in_matrix_inverse_int == 1'b1 && data_b_in_matrix_inverse_int == 1'b1)) begin
-            if ((index_matrix_loop == ZERO_DATA)) begin
-              // Control Internal
-              start_vector_inverse <= 1'b1;
+            len_i <= SIZE_I_IN;
+            len_j <= SIZE_J_IN;
+            idx_h <= 0;
+            idx_j <= 0;
+            idx_k <= 0;
+            idx_p <= 0;
+            if (SIZE_I_IN == 0 || SIZE_J_IN == 0 || SIZE_I_IN != SIZE_J_IN) begin
+              READY <= 1'b1;
+            end else begin
+              count_data <= 0;
+              pos_data_1 <= 0;
+              DATA_I_ENABLE <= 1'b1;
+              DATA_J_ENABLE <= 1'b1;
+              state <= INPUT_STATE;
             end
-
-            // Data Inputs
-
-            // FSM Control
-            inverse_ctrl_fsm_int <= ENDER_STATE;
           end
-
-          // Control Outputs
-          DATA_OUT_MATRIX_ENABLE <= 1'b0;
-          DATA_OUT_VECTOR_ENABLE <= 1'b0;
-          DATA_OUT_SCALAR_ENABLE <= 1'b0;
         end
-        INPUT_VECTOR_STATE: begin  // STEP 2
-          if (DATA_A_IN_VECTOR_ENABLE == 1'b1) begin
-            // Data Inputs
-            data_a_in_vector_inverse               <= DATA_A_IN;
 
-            // Control Internal
-            data_a_in_vector_enable_vector_inverse <= 1'b1;
-            data_a_in_vector_inverse_int           <= 1'b1;
-          end else begin
-            // Control Internal
-            data_a_in_vector_enable_vector_inverse <= 1'b0;
-          end
-
-          if (DATA_B_IN_VECTOR_ENABLE == 1'b1) begin
-            // Data Inputs
-            data_b_in_vector_inverse               <= DATA_B_IN;
-
-            // Control Internal
-            data_b_in_vector_enable_vector_inverse <= 1'b1;
-            data_b_in_vector_inverse_int           <= 1'b1;
-          end else begin
-            // Control Internal
-            data_b_in_vector_enable_vector_inverse <= 1'b0;
-          end
-          if ((data_a_in_vector_inverse_int == 1'b1 && data_b_in_vector_inverse_int == 1'b1)) begin
-            if (index_vector_loop == ZERO_DATA) begin
-              // Control Internal
-              start_vector_inverse <= 1'b1;
+        INPUT_STATE: begin
+          if (count_data < len_i*len_j && DATA_IN_J_ENABLE == 1'b1 && (DATA_IN_I_ENABLE == 1'b1 || pos_data_1 != 0)) begin
+            data_buf[count_data] <= DATA_IN;
+            count_data <= count_data + 1;
+            if (count_data + 1 < len_i*len_j) begin
+              if (pos_data_1 + 1 == len_j) begin
+                DATA_I_ENABLE <= 1'b1;
+              end
+              DATA_J_ENABLE <= 1'b1;
             end
-
-            // Data Inputs
-            size_in_vector_inverse <= SIZE_J_IN;
-
-            // FSM Control
-            inverse_ctrl_fsm_int   <= ENDER_STATE;
-          end
-
-          // Control Outputs
-          DATA_OUT_VECTOR_ENABLE <= 1'b0;
-          DATA_OUT_SCALAR_ENABLE <= 1'b0;
-        end
-        INPUT_SCALAR_STATE: begin  // STEP 2
-          if (DATA_A_IN_SCALAR_ENABLE == 1'b1) begin
-            // Data Inputs
-            data_a_in_vector_inverse               <= DATA_A_IN;
-
-            // Control Internal
-            data_a_in_vector_enable_vector_inverse <= 1'b1;
-            data_a_in_scalar_inverse_int           <= 1'b1;
-          end else begin
-            // Control Internal
-            data_a_in_vector_enable_vector_inverse <= 1'b0;
-          end
-
-          if (DATA_B_IN_SCALAR_ENABLE == 1'b1) begin
-            // Data Inputs
-            data_b_in_vector_inverse               <= DATA_B_IN;
-
-            // Control Internal
-            data_b_in_vector_enable_vector_inverse <= 1'b1;
-            data_b_in_scalar_inverse_int           <= 1'b1;
-          end else begin
-            // Control Internal
-            data_b_in_vector_enable_vector_inverse <= 1'b0;
-          end
-
-          if ((data_a_in_scalar_inverse_int == 1'b1 && data_b_in_scalar_inverse_int == 1'b1)) begin
-            if (index_vector_loop == ZERO_DATA) begin
-              // Control Internal
-              start_vector_inverse <= 1'b1;
+            if (pos_data_1 + 1 == len_j) begin
+              pos_data_1 <= 0;
+            end else begin
+              pos_data_1 <= pos_data_1 + 1;
             end
-
-            // Data Inputs
-            length_in_vector_inverse <= LENGTH_IN;
-
-            // FSM Control
-            inverse_ctrl_fsm_int     <= ENDER_STATE;
           end
-
-          // Control Outputs
-          DATA_OUT_SCALAR_ENABLE <= 1'b0;
+          if (count_data == len_i*len_j) begin
+            state <= IDENTITY_STATE;
+          end
         end
-        ENDER_STATE: begin  // STEP 4
-          if (ready_vector_inverse == 1'b1) begin
-            if ((index_matrix_loop == (SIZE_I_IN - ONE_CONTROL) && index_vector_loop == (SIZE_J_IN - ONE_CONTROL) && index_scalar_loop == (LENGTH_IN - ONE_CONTROL))) begin
-              // Control Outputs
-              READY                  <= 1'b1;
-              DATA_OUT_VECTOR_ENABLE <= 1'b1;
 
-              // FSM Control
-              inverse_ctrl_fsm_int   <= STARTER_STATE;
-            end else if ((index_matrix_loop < (SIZE_I_IN - ONE_CONTROL) && index_vector_loop == (SIZE_J_IN - ONE_CONTROL) && index_scalar_loop == (LENGTH_IN - ONE_CONTROL))) begin
-              // Control Internal
-              index_matrix_loop      <= (index_matrix_loop + ONE_CONTROL);
-              index_vector_loop      <= ZERO_DATA;
-
-              // Control Outputs
-              DATA_OUT_MATRIX_ENABLE <= 1'b1;
-              DATA_OUT_VECTOR_ENABLE <= 1'b1;
-              DATA_OUT_SCALAR_ENABLE <= 1'b1;
-
-              // FSM Control
-              inverse_ctrl_fsm_int   <= INPUT_MATRIX_STATE;
-            end else if ((index_matrix_loop < (SIZE_I_IN - ONE_CONTROL) && index_vector_loop < (SIZE_J_IN - ONE_CONTROL) && index_scalar_loop == (LENGTH_IN - ONE_CONTROL))) begin
-              // Control Internal
-              index_vector_loop      <= (index_vector_loop + ONE_CONTROL);
-              index_vector_loop      <= ZERO_DATA;
-
-              // Control Outputs
-              DATA_OUT_VECTOR_ENABLE <= 1'b1;
-              DATA_OUT_SCALAR_ENABLE <= 1'b1;
-
-              // FSM Control
-              inverse_ctrl_fsm_int   <= INPUT_VECTOR_STATE;
-            end else if ((index_matrix_loop < (SIZE_I_IN - ONE_CONTROL) && index_vector_loop < (SIZE_J_IN - ONE_CONTROL) && index_scalar_loop < (LENGTH_IN - ONE_CONTROL))) begin
-              // Control Internal
-              index_scalar_loop      <= (index_scalar_loop + ONE_CONTROL);
-
-              // Control Outputs
-              DATA_OUT_SCALAR_ENABLE <= 1'b1;
-
-              // FSM Control
-              inverse_ctrl_fsm_int   <= INPUT_SCALAR_STATE;
-            end
-
-            // Data Outputs
-            DATA_OUT <= data_out_vector_inverse;
+        IDENTITY_STATE: begin
+          if (idx_j == idx_k) begin
+            inv_buf[(int'(idx_j)*int'(len_j) + int'(idx_k))] <= ONE_DATA;
           end else begin
-            // Control Internal
-            start_vector_inverse                   <= 1'b0;
-
-            data_a_in_matrix_inverse_int           <= 1'b0;
-            data_a_in_vector_inverse_int           <= 1'b0;
-            data_a_in_scalar_inverse_int           <= 1'b0;
-            data_b_in_matrix_inverse_int           <= 1'b0;
-            data_b_in_vector_inverse_int           <= 1'b0;
-            data_b_in_scalar_inverse_int           <= 1'b0;
-
-            data_a_in_vector_enable_vector_inverse <= 1'b0;
-            data_a_in_scalar_enable_vector_inverse <= 1'b0;
-            data_b_in_vector_enable_vector_inverse <= 1'b0;
-            data_b_in_scalar_enable_vector_inverse <= 1'b0;
+            inv_buf[(int'(idx_j)*int'(len_j) + int'(idx_k))] <= ZERO_DATA;
+          end
+          singular <= 1'b0;
+          if (idx_k + 1 == len_j) begin
+            idx_k <= 0;
+            if (idx_j + 1 == len_j) begin
+              idx_j <= 0;
+              state <= START_PIVOT_STATE;
+            end else begin
+              idx_j <= idx_j + 1;
+            end
+          end else begin
+            idx_k <= idx_k + 1;
           end
         end
-        default: begin
-          // FSM Control
-          inverse_ctrl_fsm_int <= STARTER_STATE;
+
+        START_PIVOT_STATE: begin
+          idx_p <= idx_h;
+          state <= FIND_PIVOT_STATE;
         end
+
+        FIND_PIVOT_STATE: begin
+          // Select the largest absolute pivot in the remaining rows.
+          if (data_buf[(int'(idx_j)*int'(len_j) + int'(idx_h))][62:0] > data_buf[(int'(idx_p)*int'(len_j) + int'(idx_h))][62:0] && idx_j >= idx_h) begin
+            idx_p <= idx_j;
+          end
+          if (idx_j + 1 == len_j) begin
+            idx_j <= 0;
+            state <= EXCHANGE_STATE;
+          end else begin
+            idx_j <= idx_j + 1;
+          end
+        end
+
+        EXCHANGE_STATE: begin
+          if (idx_p != idx_h) begin
+            data_buf[(int'(idx_p)*int'(len_j) + int'(idx_k))] <= data_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))];
+            data_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))] <= data_buf[(int'(idx_p)*int'(len_j) + int'(idx_k))];
+            inv_buf[(int'(idx_p)*int'(len_j) + int'(idx_k))] <= inv_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))];
+            inv_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))] <= inv_buf[(int'(idx_p)*int'(len_j) + int'(idx_k))];
+          end
+          if (idx_k + 1 == len_j) begin
+            idx_k <= 0;
+            state <= PIVOT_STATE;
+          end else begin
+            idx_k <= idx_k + 1;
+          end
+        end
+
+        PIVOT_STATE: begin
+          pivot_value <= data_buf[(int'(idx_h)*int'(len_j) + int'(idx_h))];
+          if (data_buf[(int'(idx_h)*int'(len_j) + int'(idx_h))] == ZERO_DATA) begin
+            singular <= 1'b1;
+          end
+          state <= NORMALIZE_STATE;
+        end
+
+        NORMALIZE_STATE: begin
+          data_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))] <= fp_div(data_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))], pivot_value);
+          inv_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))] <= fp_div(inv_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))], pivot_value);
+          if (idx_k + 1 == len_j) begin
+            idx_k <= 0;
+            state <= ELIMINATE_LOAD_STATE;
+          end else begin
+            idx_k <= idx_k + 1;
+          end
+        end
+
+        ELIMINATE_LOAD_STATE: begin
+          factor <= data_buf[(int'(idx_j)*int'(len_j) + int'(idx_h))];
+          state <= ELIMINATE_SUBTRACT_STATE;
+        end
+
+        ELIMINATE_SUBTRACT_STATE: begin
+          if (idx_j != idx_h) begin
+            data_buf[(int'(idx_j)*int'(len_j) + int'(idx_k))] <= fp_sub(data_buf[(int'(idx_j)*int'(len_j) + int'(idx_k))], fp_mul(factor, data_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))]));
+            inv_buf[(int'(idx_j)*int'(len_j) + int'(idx_k))] <= fp_sub(inv_buf[(int'(idx_j)*int'(len_j) + int'(idx_k))], fp_mul(factor, inv_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))]));
+          end
+          if (idx_k + 1 == len_j) begin
+            idx_k <= 0;
+            state <= ELIMINATE_NEXT_STATE;
+          end else begin
+            idx_k <= idx_k + 1;
+          end
+        end
+
+        ELIMINATE_NEXT_STATE: begin
+          if (idx_j + 1 == len_j) begin
+            idx_j <= 0;
+            state <= NEXT_COLUMN_STATE;
+          end else begin
+            idx_j <= idx_j + 1;
+            state <= ELIMINATE_LOAD_STATE;
+          end
+        end
+
+        NEXT_COLUMN_STATE: begin
+          if (idx_h + 1 == len_j) begin
+            idx_h <= 0;
+            state <= OUTPUT_STATE;
+          end else begin
+            idx_h <= idx_h + 1;
+            state <= START_PIVOT_STATE;
+          end
+        end
+
+        OUTPUT_STATE: begin
+          if (singular == 1'b1) begin
+            DATA_OUT <= ZERO_DATA;
+          end else begin
+            DATA_OUT <= inv_buf[(int'(idx_j)*int'(len_j) + int'(idx_k))];
+          end
+          if (idx_k == 0) begin
+            DATA_OUT_I_ENABLE <= 1'b1;
+          end
+          DATA_OUT_J_ENABLE <= 1'b1;
+          if (idx_k + 1 == len_j) begin
+            idx_k <= 0;
+            if (idx_j + 1 == len_j) begin
+              idx_j <= 0;
+              state <= STARTER_STATE;
+              READY <= 1'b1;
+            end else begin
+              idx_j <= idx_j + 1;
+            end
+          end else begin
+            idx_k <= idx_k + 1;
+          end
+        end
+
+        default: state <= STARTER_STATE;
       endcase
     end
   end
-
-  // VECTOR COSINE SIMILARITY
-  accelerator_vector_inverse #(
-    .DATA_SIZE   (DATA_SIZE),
-    .CONTROL_SIZE(CONTROL_SIZE)
-  ) vector_inverse (
-    // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
-
-    // CONTROL
-    .START(start_vector_inverse),
-    .READY(ready_vector_inverse),
-
-    .DATA_A_IN_VECTOR_ENABLE(data_a_in_vector_enable_vector_inverse),
-    .DATA_A_IN_SCALAR_ENABLE(data_a_in_scalar_enable_vector_inverse),
-    .DATA_B_IN_VECTOR_ENABLE(data_b_in_vector_enable_vector_inverse),
-    .DATA_B_IN_SCALAR_ENABLE(data_b_in_scalar_enable_vector_inverse),
-    .DATA_OUT_VECTOR_ENABLE (data_out_vector_enable_vector_inverse),
-    .DATA_OUT_SCALAR_ENABLE (data_out_scalar_enable_vector_inverse),
-
-    // DATA
-    .SIZE_IN  (size_in_vector_inverse),
-    .LENGTH_IN(length_in_vector_inverse),
-    .DATA_A_IN(data_a_in_vector_inverse),
-    .DATA_B_IN(data_b_in_vector_inverse),
-    .DATA_OUT (data_out_vector_inverse)
-  );
 
 endmodule

@@ -538,4 +538,135 @@ package accelerator_core_vhdl_pkg is
       );
   end component;
 
-end accelerator_core_vhdl_pkg;
+  function exp_negative(a : ann_word) return ann_word;
+  function logistic(a : ann_word) return ann_word;
+  function fp_tanh(a : ann_word) return ann_word;
+  function oneplus(a : ann_word) return ann_word;
+end package;
+
+package body accelerator_core_vhdl_pkg is
+
+  constant unit_q : magnitude := x"0040000000000000";
+
+  -- -ln(1 - 2**(-i)) in Q10.54. Each rotation uses one shift and subtraction.
+  type log_table is array (1 to 54) of magnitude;
+  constant step_q : log_table := (
+     1 => x"002C5C85FDF473DE",
+     2 => x"001269621134DB92",
+     3 => x"00088BC74113F23E",
+     4 => x"000421662D678E82",
+     5 => x"0002082BB13CE888",
+     6 => x"0001020565893584",
+     7 => x"00008080ABAC46F4",
+     8 => x"000040201565622D",
+     9 => x"0000200802ABAB11",
+    10 => x"0000100200556559",
+    11 => x"00000800800AABAB",
+    12 => x"0000040020015565",
+    13 => x"0000020008002AAC",
+    14 => x"0000010002000555",
+    15 => x"00000080008000AB",
+    16 => x"0000004000200015",
+    17 => x"0000002000080003",
+    18 => x"0000001000020000",
+    19 => x"0000000800008000",
+    20 => x"0000000400002000",
+    21 => x"0000000200000800",
+    22 => x"0000000100000200",
+    23 => x"0000000080000080",
+    24 => x"0000000040000020",
+    25 => x"0000000020000008",
+    26 => x"0000000010000002",
+    27 => x"0000000008000000",
+    28 => x"0000000004000000",
+    29 => x"0000000002000000",
+    30 => x"0000000001000000",
+    31 => x"0000000000800000",
+    32 => x"0000000000400000",
+    33 => x"0000000000200000",
+    34 => x"0000000000100000",
+    35 => x"0000000000080000",
+    36 => x"0000000000040000",
+    37 => x"0000000000020000",
+    38 => x"0000000000010000",
+    39 => x"0000000000008000",
+    40 => x"0000000000004000",
+    41 => x"0000000000002000",
+    42 => x"0000000000001000",
+    43 => x"0000000000000800",
+    44 => x"0000000000000400",
+    45 => x"0000000000000200",
+    46 => x"0000000000000100",
+    47 => x"0000000000000080",
+    48 => x"0000000000000040",
+    49 => x"0000000000000020",
+    50 => x"0000000000000010",
+    51 => x"0000000000000008",
+    52 => x"0000000000000004",
+    53 => x"0000000000000002",
+    54 => x"0000000000000001"
+    );
+
+  function decay_q(a : ann_word) return magnitude is
+    variable residual, result : magnitude;
+  begin
+    if exponent(a) >= 1029 then
+      residual := (others => '0');
+      result := (others => '0');
+    else
+      residual := shift_right(shift_left(resize(fraction(a), 64), 7), 1028 - exponent(a));
+      result := unit_q;
+    end if;
+    for i in 6 downto 0 loop
+      if residual >= shift_left(step_q(1), i) then
+        residual := residual - shift_left(step_q(1), i);
+        result := shift_right(result, 2**i);
+      end if;
+    end loop;
+    for i in 2 to 54 loop
+      for j in 1 to 2 loop
+        if residual >= step_q(i) then
+          residual := residual - step_q(i);
+          result := result - shift_right(result, i);
+        end if;
+      end loop;
+    end loop;
+    return result;
+  end function;
+
+  function exp_negative(a : ann_word) return ann_word is
+  begin
+    return pack_word('0', 1024, decay_q(a));
+  end function;
+
+  function logistic(a : ann_word) return ann_word is
+    variable decay : ann_word := exp_negative(a);
+  begin
+    if a(63) = '1' then return fp_div(decay, fp_add(ONE_DATA, decay)); end if;
+    return fp_div(ONE_DATA, fp_add(ONE_DATA, decay));
+  end function;
+
+  function fp_tanh(a : ann_word) return ann_word is
+  begin
+    return fp_sub(fp_mul(TWO_DATA, logistic(fp_add(a, a))), ONE_DATA);
+  end function;
+
+  function oneplus(a : ann_word) return ann_word is
+    variable residual, trial, result : magnitude;
+    variable base : ann_word := ONE_DATA;
+  begin
+    if a(63) = '0' then base := fp_add(base, a); end if;
+    residual := unit_q + decay_q(a);
+    result := (others => '0');
+    for i in 1 to 54 loop
+      for j in 1 to 2 loop
+        trial := residual - shift_right(residual, i);
+        if trial >= unit_q then
+          residual := trial;
+          result := result + step_q(i);
+        end if;
+      end loop;
+    end loop;
+    return fp_add(base, pack_word('0', 1024, result));
+  end function;
+end package body;

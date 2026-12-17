@@ -42,10 +42,12 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../../verification/osvvm/application/arithmetic/matrix/adder/accelerator_design.vhd
-../../../../../../../../verification/osvvm/application/arithmetic/matrix/adder/accelerator_design_pkg.vhd
-
-../../../../../../../../verification/osvvm/library/arithmetic/matrix/adder/accelerator_model.vhd
-../../../../../../../../verification/osvvm/library/arithmetic/matrix/adder/accelerator_model_pkg.vhd
-
-../../../../../../../../verification/osvvm/library/arithmetic/matrix/adder/accelerator_testbench.vhd
+../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_arithmetic_vhdl_pkg.vhd
+../../../../../../../../rtl/vhdl/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.vhd
+../../../../../../../../rtl/vhdl/code/arithmetic/integer/scalar/accelerator_scalar_integer_multiplier.vhd
+../../../../../../../../rtl/vhdl/code/arithmetic/integer/matrix/accelerator_matrix_integer_adder.vhd
+../../../../../../../../verification/procedures/vhdl/library/ann_accelerator_vectors.vhd
+../../../../../../../../verification/procedures/vhdl/application/arithmetic/ann_accelerator_arithmetic_design.vhd
+../../../../../../../../verification/osvvm/library/ann_accelerator_coverage_pkg.vhd
+../../../../../../../../verification/osvvm/application/arithmetic/ann_accelerator_arithmetic_osvvm_design.vhd
+../../../../../../../../verification/osvvm/library/arithmetic/ann_accelerator_arithmetic_osvvm_testbench.vhd

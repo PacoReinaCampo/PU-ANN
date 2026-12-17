@@ -42,8 +42,15 @@
 ##                                                                               ##
 ###################################################################################
 
++define+UVM_NO_DPI
 +incdir+../../../../../../../../validation/uvm/src
-
-../../../../../../../../validation/uvm/application/arithmetic/vector/divider/accelerator_design.sv
-
-../../../../../../../../validation/uvm/library/arithmetic/vector/divider/accelerator_uvm_testbench.sv
+../../../../../../../../validation/uvm/src/uvm_pkg.sv
+../../../../../../../../model/verilog/code/pkg/model_arithmetic_verilog_pkg.sv
+../../../../../../../../model/verilog/code/arithmetic/integer/scalar/model_scalar_integer_adder.sv
+../../../../../../../../model/verilog/code/arithmetic/integer/scalar/model_scalar_integer_multiplier.sv
+../../../../../../../../model/verilog/code/arithmetic/integer/vector/model_vector_integer_divider.sv
+../../../../../../../../validation/tasks/verilog/library/ann_model_vectors.sv
+../../../../../../../../validation/tasks/verilog/application/arithmetic/ann_model_arithmetic_design.sv
+../../../../../../../../validation/uvm/library/ann_model_uvm_pkg.sv
+../../../../../../../../validation/uvm/application/arithmetic/ann_model_arithmetic_uvm_design.sv
+../../../../../../../../validation/uvm/library/arithmetic/ann_model_arithmetic_uvm_testbench.sv

@@ -9,8 +9,8 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              Peripheral-ANN for MPSoC                                      //
+//              Artificial Neural Network for MPSoC                           //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2020-2021 by the author(s)
@@ -42,356 +42,541 @@ module accelerator_output_gate_vector #(
   parameter CONTROL_SIZE = 4
 ) (
   // GLOBAL
-  input CLK,
-  input RST,
+  input  wire  CLK,
+  input  wire  RST,
 
   // CONTROL
-  input      START,
-  output reg READY,
-
-  input W_IN_L_ENABLE,  // for l in 0 to L-1
-  input W_IN_X_ENABLE,  // for x in 0 to X-1
-
-  output reg W_OUT_L_ENABLE,  // for l in 0 to L-1
-  output reg W_OUT_X_ENABLE,  // for x in 0 to X-1
-
-  input X_IN_ENABLE,  // for x in 0 to X-1
-
-  output reg X_OUT_ENABLE,  // for x in 0 to X-1
-
-  input K_IN_I_ENABLE,  // for i in 0 to R-1 (read heads flow)
-  input K_IN_L_ENABLE,  // for l in 0 to L-1
-  input K_IN_K_ENABLE,  // for k in 0 to W-1
-
-  output reg K_OUT_I_ENABLE,  // for i in 0 to R-1 (read heads flow)
-  output reg K_OUT_L_ENABLE,  // for l in 0 to L-1
-  output reg K_OUT_K_ENABLE,  // for k in 0 to W-1
-
-  input R_IN_I_ENABLE,  // for i in 0 to R-1 (read heads flow)
-  input R_IN_K_ENABLE,  // for k in 0 to W-1
-
-  output reg R_OUT_I_ENABLE,  // for i in 0 to R-1 (read heads flow)
-  output reg R_OUT_K_ENABLE,  // for k in 0 to W-1
-
-  input U_IN_L_ENABLE,  // for l in 0 to L-1
-  input U_IN_P_ENABLE,  // for p in 0 to L-1
-
-  output reg U_OUT_L_ENABLE,  // for l in 0 to L-1
-  output reg U_OUT_P_ENABLE,  // for p in 0 to L-1
-
-  input H_IN_ENABLE,  // for l in 0 to L-1
-
-  output reg H_OUT_ENABLE,  // for l in 0 to L-1
-
-  input B_IN_ENABLE,  // for l in 0 to L-1
-
-  output reg B_OUT_ENABLE,  // for l in 0 to L-1
-
-  output reg O_OUT_ENABLE,  // for l in 0 to L-1
+  input  wire  START,
+  output logic READY,
+  input  wire  W_IN_L_ENABLE,
+  input  wire  W_IN_X_ENABLE,
+  output logic W_OUT_L_ENABLE,
+  output logic W_OUT_X_ENABLE,
+  input  wire  K_IN_I_ENABLE,
+  input  wire  K_IN_L_ENABLE,
+  input  wire  K_IN_K_ENABLE,
+  output logic K_OUT_I_ENABLE,
+  output logic K_OUT_L_ENABLE,
+  output logic K_OUT_K_ENABLE,
+  input  wire  D_IN_I_ENABLE,
+  input  wire  D_IN_L_ENABLE,
+  input  wire  D_IN_M_ENABLE,
+  output logic D_OUT_I_ENABLE,
+  output logic D_OUT_L_ENABLE,
+  output logic D_OUT_M_ENABLE,
+  input  wire  U_IN_L_ENABLE,
+  input  wire  U_IN_P_ENABLE,
+  output logic U_OUT_L_ENABLE,
+  output logic U_OUT_P_ENABLE,
+  input  wire  V_IN_L_ENABLE,
+  input  wire  V_IN_S_ENABLE,
+  output logic V_OUT_L_ENABLE,
+  output logic V_OUT_S_ENABLE,
+  input  wire  B_IN_ENABLE,
+  output logic B_OUT_ENABLE,
+  input  wire  X_IN_ENABLE,
+  output logic X_OUT_ENABLE,
+  input  wire  R_IN_I_ENABLE,
+  input  wire  R_IN_K_ENABLE,
+  output logic R_OUT_I_ENABLE,
+  output logic R_OUT_K_ENABLE,
+  input  wire  RHO_IN_I_ENABLE,
+  input  wire  RHO_IN_M_ENABLE,
+  output logic RHO_OUT_I_ENABLE,
+  output logic RHO_OUT_M_ENABLE,
+  input  wire  XI_IN_ENABLE,
+  output logic XI_OUT_ENABLE,
+  input  wire  H_IN_ENABLE,
+  output logic H_OUT_ENABLE,
+  output logic O_OUT_ENABLE,
 
   // DATA
-  input [DATA_SIZE-1:0] SIZE_X_IN,
-  input [DATA_SIZE-1:0] SIZE_W_IN,
-  input [DATA_SIZE-1:0] SIZE_L_IN,
-  input [DATA_SIZE-1:0] SIZE_R_IN,
-
-  input [DATA_SIZE-1:0] W_IN,
-  input [DATA_SIZE-1:0] X_IN,
-  input [DATA_SIZE-1:0] K_IN,
-  input [DATA_SIZE-1:0] R_IN,
-  input [DATA_SIZE-1:0] U_IN,
-  input [DATA_SIZE-1:0] H_IN,
-  input [DATA_SIZE-1:0] B_IN,
-
-  output reg [DATA_SIZE-1:0] O_OUT
+  input  wire  [CONTROL_SIZE-1:0] SIZE_X_IN,
+  input  wire  [CONTROL_SIZE-1:0] SIZE_W_IN,
+  input  wire  [CONTROL_SIZE-1:0] SIZE_L_IN,
+  input  wire  [CONTROL_SIZE-1:0] SIZE_R_IN,
+  input  wire  [CONTROL_SIZE-1:0] SIZE_S_IN,
+  input  wire  [CONTROL_SIZE-1:0] SIZE_M_IN,
+  input  wire  [DATA_SIZE-1:0] W_IN,
+  input  wire  [DATA_SIZE-1:0] D_IN,
+  input  wire  [DATA_SIZE-1:0] K_IN,
+  input  wire  [DATA_SIZE-1:0] U_IN,
+  input  wire  [DATA_SIZE-1:0] V_IN,
+  input  wire  [DATA_SIZE-1:0] B_IN,
+  input  wire  [DATA_SIZE-1:0] X_IN,
+  input  wire  [DATA_SIZE-1:0] R_IN,
+  input  wire  [DATA_SIZE-1:0] RHO_IN,
+  input  wire  [DATA_SIZE-1:0] XI_IN,
+  input  wire  [DATA_SIZE-1:0] H_IN,
+  output logic [DATA_SIZE-1:0] O_OUT
 );
+
+  import accelerator_arithmetic_verilog_pkg::*;
+  import accelerator_core_verilog_pkg::*;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Functionality
+  //////////////////////////////////////////////////////////////////////////////
+
+  // Accumulate input, read, interface and recurrent contributions for each neuron.
+  // Dimensions and scalar inputs are latched on START. Each request accepts one sample.
 
   //////////////////////////////////////////////////////////////////////////////
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
-  parameter [3:0] STARTER_STATE = 0;
-  parameter [3:0] MATRIX_FIRST_PRODUCT_STATE = 1;
-  parameter [3:0] VECTOR_FIRST_ADDER_STATE = 2;
-  parameter [3:0] MATRIX_SECOND_PRODUCT_STATE = 3;
-  parameter [3:0] VECTOR_SECOND_ADDER_STATE = 4;
-  parameter [3:0] MATRIX_THIRD_PRODUCT_STATE = 5;
-  parameter [3:0] VECTOR_THIRD_ADDER_STATE = 6;
-  parameter [3:0] MATRIX_FOURTH_PRODUCT_STATE = 7;
-  parameter [3:0] VECTOR_FOURTH_ADDER_STATE = 8;
-  parameter [3:0] VECTOR_LOGISTIC_STATE = 9;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
-  parameter ZERO_CONTROL = 0;
-  parameter ONE_CONTROL = 1;
-  parameter TWO_CONTROL = 2;
-  parameter THREE_CONTROL = 3;
-
-  parameter ZERO_DATA = 0;
-  parameter ONE_DATA = 1;
-  parameter TWO_DATA = 2;
-  parameter THREE_DATA = 3;
-
-  parameter FULL = 1;
-  parameter EMPTY = 0;
-
-  parameter EULER = 0;
+  localparam integer MAX_DIM = 2**CONTROL_SIZE-1;
+  typedef enum logic [3:0] {
+    STARTER_STATE,
+    INPUT_STATE,
+    NEURON_BIAS_STATE,
+    NEURON_INPUT_STATE,
+    NEURON_READ_STATE,
+    NEURON_RHO_STATE,
+    NEURON_XI_STATE,
+    NEURON_RECURRENT_STATE,
+    NEURON_RESULT_STATE
+  } controller_fsm;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  // Finite State Machine
-  reg  [          3:0] controller_ctrl_fsm_int;
+  controller_fsm state;
+  logic [$clog2(MAX_DIM+1)-1:0] len_x;
+  logic [$clog2(MAX_DIM+1)-1:0] len_w;
+  logic [$clog2(MAX_DIM+1)-1:0] len_l;
+  logic [$clog2(MAX_DIM+1)-1:0] len_r;
+  logic [$clog2(MAX_DIM+1)-1:0] len_s;
+  logic [$clog2(MAX_DIM+1)-1:0] len_m;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_i;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_l;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_m;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_p;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_s;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_w;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_x;
+  logic [$clog2(MAX_DIM*MAX_DIM+1)-1:0] count_w;
+  logic [$clog2(MAX_DIM+1)-1:0] pos_w_1;
+  logic [$clog2(MAX_DIM*MAX_DIM*MAX_DIM+1)-1:0] count_k;
+  logic [$clog2(MAX_DIM+1)-1:0] pos_k_1;
+  logic [$clog2(MAX_DIM+1)-1:0] pos_k_2;
+  logic [$clog2(MAX_DIM*MAX_DIM*MAX_DIM+1)-1:0] count_d;
+  logic [$clog2(MAX_DIM+1)-1:0] pos_d_1;
+  logic [$clog2(MAX_DIM+1)-1:0] pos_d_2;
+  logic [$clog2(MAX_DIM*MAX_DIM+1)-1:0] count_u;
+  logic [$clog2(MAX_DIM+1)-1:0] pos_u_1;
+  logic [$clog2(MAX_DIM*MAX_DIM+1)-1:0] count_v;
+  logic [$clog2(MAX_DIM+1)-1:0] pos_v_1;
+  logic [$clog2(MAX_DIM+1)-1:0] count_b;
+  logic [$clog2(MAX_DIM+1)-1:0] count_x;
+  logic [$clog2(MAX_DIM*MAX_DIM+1)-1:0] count_r;
+  logic [$clog2(MAX_DIM+1)-1:0] pos_r_1;
+  logic [$clog2(MAX_DIM*MAX_DIM+1)-1:0] count_rho;
+  logic [$clog2(MAX_DIM+1)-1:0] pos_rho_1;
+  logic [$clog2(MAX_DIM+1)-1:0] count_xi;
+  logic [$clog2(MAX_DIM+1)-1:0] count_h;
 
-  // VECTOR ADDER
-  // CONTROL
-  wire                 start_vector_float_adder;
-  wire                 ready_vector_float_adder;
-
-  wire                 operation_vector_float_adder;
-
-  wire                 data_a_in_enable_vector_float_adder;
-  wire                 data_b_in_enable_vector_float_adder;
-  wire                 data_out_enable_vector_float_adder;
-
-  // DATA
-  reg  [DATA_SIZE-1:0] size_in_vector_float_adder;
-  reg  [DATA_SIZE-1:0] data_a_in_vector_float_adder;
-  reg  [DATA_SIZE-1:0] data_b_in_vector_float_adder;
-  wire [DATA_SIZE-1:0] data_out_vector_float_adder;
-
-  // MATRIX PRODUCT
-  // CONTROL
-  wire                 start_matrix_product;
-  wire                 ready_matrix_product;
-  wire                 data_a_in_i_enable_matrix_product;
-  wire                 data_a_in_j_enable_matrix_product;
-  wire                 data_b_in_i_enable_matrix_product;
-  wire                 data_b_in_j_enable_matrix_product;
-  wire                 data_out_i_enable_matrix_product;
-  wire                 data_out_j_enable_matrix_product;
-
-  // DATA
-  reg  [DATA_SIZE-1:0] size_a_i_in_matrix_product;
-  reg  [DATA_SIZE-1:0] size_a_j_in_matrix_product;
-  reg  [DATA_SIZE-1:0] size_b_i_in_matrix_product;
-  reg  [DATA_SIZE-1:0] size_b_j_in_matrix_product;
-  reg  [DATA_SIZE-1:0] data_a_in_matrix_product;
-  reg  [DATA_SIZE-1:0] data_b_in_matrix_product;
-  wire [DATA_SIZE-1:0] data_out_matrix_product;
-
-  // VECTOR LOGISTIC
-  // CONTROL
-  wire                 start_vector_logistic;
-  wire                 ready_vector_logistic;
-  wire                 data_in_enable_vector_logistic;
-  wire                 data_out_enable_vector_logistic;
-
-  // DATA
-  reg  [DATA_SIZE-1:0] size_in_vector_logistic;
-  reg  [DATA_SIZE-1:0] data_in_vector_logistic;
-  wire [DATA_SIZE-1:0] data_out_vector_logistic;
+  ann_word activation;
+  ann_word w_buf [0:MAX_DIM*MAX_DIM-1];
+  ann_word k_buf [0:MAX_DIM*MAX_DIM*MAX_DIM-1];
+  ann_word d_buf [0:MAX_DIM*MAX_DIM*MAX_DIM-1];
+  ann_word u_buf [0:MAX_DIM*MAX_DIM-1];
+  ann_word v_buf [0:MAX_DIM*MAX_DIM-1];
+  ann_word b_buf [0:MAX_DIM-1];
+  ann_word x_buf [0:MAX_DIM-1];
+  ann_word r_buf [0:MAX_DIM*MAX_DIM-1];
+  ann_word rho_buf [0:MAX_DIM*MAX_DIM-1];
+  ann_word xi_buf [0:MAX_DIM-1];
+  ann_word h_buf [0:MAX_DIM-1];
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  // o(t;l) = sigmoid(W(l;x)·x(t;x) + K(i;l;k)·r(t;i;k) + D(i;l;m)·rho(t;i;m) + V(l;s)·xi(t;s) + U(l;l)·h(t-1;l) + b(l))
-
-  // CONTROL
-  always @(posedge CLK or posedge RST) begin
+  always @(posedge CLK or negedge RST) begin : ctrl_fsm
     if (RST == 1'b0) begin
-      // Data Outputs
-      O_OUT <= ZERO_DATA;
-
-      // Control Outputs
+      state <= STARTER_STATE;
       READY <= 1'b0;
+      W_OUT_L_ENABLE <= 1'b0;
+      W_OUT_X_ENABLE <= 1'b0;
+      K_OUT_I_ENABLE <= 1'b0;
+      K_OUT_L_ENABLE <= 1'b0;
+      K_OUT_K_ENABLE <= 1'b0;
+      D_OUT_I_ENABLE <= 1'b0;
+      D_OUT_L_ENABLE <= 1'b0;
+      D_OUT_M_ENABLE <= 1'b0;
+      U_OUT_L_ENABLE <= 1'b0;
+      U_OUT_P_ENABLE <= 1'b0;
+      V_OUT_L_ENABLE <= 1'b0;
+      V_OUT_S_ENABLE <= 1'b0;
+      B_OUT_ENABLE <= 1'b0;
+      X_OUT_ENABLE <= 1'b0;
+      R_OUT_I_ENABLE <= 1'b0;
+      R_OUT_K_ENABLE <= 1'b0;
+      RHO_OUT_I_ENABLE <= 1'b0;
+      RHO_OUT_M_ENABLE <= 1'b0;
+      XI_OUT_ENABLE <= 1'b0;
+      H_OUT_ENABLE <= 1'b0;
+      O_OUT_ENABLE <= 1'b0;
+      O_OUT <= ZERO_DATA;
+      idx_i <= 0;
+      idx_l <= 0;
+      idx_m <= 0;
+      idx_p <= 0;
+      idx_s <= 0;
+      idx_w <= 0;
+      idx_x <= 0;
+      len_x <= 0;
+      len_w <= 0;
+      len_l <= 0;
+      len_r <= 0;
+      len_s <= 0;
+      len_m <= 0;
+      count_w <= 0;
+      pos_w_1 <= 0;
+      count_k <= 0;
+      pos_k_1 <= 0;
+      pos_k_2 <= 0;
+      count_d <= 0;
+      pos_d_1 <= 0;
+      pos_d_2 <= 0;
+      count_u <= 0;
+      pos_u_1 <= 0;
+      count_v <= 0;
+      pos_v_1 <= 0;
+      count_b <= 0;
+      count_x <= 0;
+      count_r <= 0;
+      pos_r_1 <= 0;
+      count_rho <= 0;
+      pos_rho_1 <= 0;
+      count_xi <= 0;
+      count_h <= 0;
     end else begin
-      case (controller_ctrl_fsm_int)
-        STARTER_STATE: begin  // STEP 0
-          // Control Outputs
-          READY <= 1'b0;
+      READY <= 1'b0;
+      W_OUT_L_ENABLE <= 1'b0;
+      W_OUT_X_ENABLE <= 1'b0;
+      K_OUT_I_ENABLE <= 1'b0;
+      K_OUT_L_ENABLE <= 1'b0;
+      K_OUT_K_ENABLE <= 1'b0;
+      D_OUT_I_ENABLE <= 1'b0;
+      D_OUT_L_ENABLE <= 1'b0;
+      D_OUT_M_ENABLE <= 1'b0;
+      U_OUT_L_ENABLE <= 1'b0;
+      U_OUT_P_ENABLE <= 1'b0;
+      V_OUT_L_ENABLE <= 1'b0;
+      V_OUT_S_ENABLE <= 1'b0;
+      B_OUT_ENABLE <= 1'b0;
+      X_OUT_ENABLE <= 1'b0;
+      R_OUT_I_ENABLE <= 1'b0;
+      R_OUT_K_ENABLE <= 1'b0;
+      RHO_OUT_I_ENABLE <= 1'b0;
+      RHO_OUT_M_ENABLE <= 1'b0;
+      XI_OUT_ENABLE <= 1'b0;
+      H_OUT_ENABLE <= 1'b0;
+      O_OUT_ENABLE <= 1'b0;
+      case (state)
 
+        STARTER_STATE: begin
           if (START == 1'b1) begin
-            // FSM Control
-            controller_ctrl_fsm_int <= MATRIX_FIRST_PRODUCT_STATE;
+            len_x <= SIZE_X_IN;
+            len_w <= SIZE_W_IN;
+            len_l <= SIZE_L_IN;
+            len_r <= SIZE_R_IN;
+            len_s <= SIZE_S_IN;
+            len_m <= SIZE_M_IN;
+            idx_i <= 0;
+            idx_l <= 0;
+            idx_m <= 0;
+            idx_p <= 0;
+            idx_s <= 0;
+            idx_w <= 0;
+            idx_x <= 0;
+            if (SIZE_X_IN == 0 || SIZE_W_IN == 0 || SIZE_L_IN == 0 || SIZE_R_IN == 0 || SIZE_S_IN == 0 || SIZE_M_IN == 0) begin
+              READY <= 1'b1;
+            end else begin
+              count_w <= 0;
+              pos_w_1 <= 0;
+              W_OUT_L_ENABLE <= 1'b1;
+              W_OUT_X_ENABLE <= 1'b1;
+              count_k <= 0;
+              pos_k_1 <= 0;
+              pos_k_2 <= 0;
+              K_OUT_I_ENABLE <= 1'b1;
+              K_OUT_L_ENABLE <= 1'b1;
+              K_OUT_K_ENABLE <= 1'b1;
+              count_d <= 0;
+              pos_d_1 <= 0;
+              pos_d_2 <= 0;
+              D_OUT_I_ENABLE <= 1'b1;
+              D_OUT_L_ENABLE <= 1'b1;
+              D_OUT_M_ENABLE <= 1'b1;
+              count_u <= 0;
+              pos_u_1 <= 0;
+              U_OUT_L_ENABLE <= 1'b1;
+              U_OUT_P_ENABLE <= 1'b1;
+              count_v <= 0;
+              pos_v_1 <= 0;
+              V_OUT_L_ENABLE <= 1'b1;
+              V_OUT_S_ENABLE <= 1'b1;
+              count_b <= 0;
+              B_OUT_ENABLE <= 1'b1;
+              count_x <= 0;
+              X_OUT_ENABLE <= 1'b1;
+              count_r <= 0;
+              pos_r_1 <= 0;
+              R_OUT_I_ENABLE <= 1'b1;
+              R_OUT_K_ENABLE <= 1'b1;
+              count_rho <= 0;
+              pos_rho_1 <= 0;
+              RHO_OUT_I_ENABLE <= 1'b1;
+              RHO_OUT_M_ENABLE <= 1'b1;
+              count_xi <= 0;
+              XI_OUT_ENABLE <= 1'b1;
+              count_h <= 0;
+              H_OUT_ENABLE <= 1'b1;
+              state <= INPUT_STATE;
+            end
           end
         end
 
-        MATRIX_FIRST_PRODUCT_STATE: begin  // STEP 1
-
-          // Data Inputs
-          size_a_i_in_matrix_product <= FULL;
-          size_a_j_in_matrix_product <= FULL;
-          size_b_i_in_matrix_product <= FULL;
-          size_b_j_in_matrix_product <= FULL;
-          data_a_in_matrix_product   <= W_IN;
-          data_b_in_matrix_product   <= X_IN;
+        INPUT_STATE: begin
+          if (count_w < len_l*len_x && W_IN_X_ENABLE == 1'b1 && (W_IN_L_ENABLE == 1'b1 || pos_w_1 != 0)) begin
+            w_buf[count_w] <= W_IN;
+            count_w <= count_w + 1;
+            if (count_w + 1 < len_l*len_x) begin
+              if (pos_w_1 + 1 == len_x) begin
+                W_OUT_L_ENABLE <= 1'b1;
+              end
+              W_OUT_X_ENABLE <= 1'b1;
+            end
+            if (pos_w_1 + 1 == len_x) begin
+              pos_w_1 <= 0;
+            end else begin
+              pos_w_1 <= pos_w_1 + 1;
+            end
+          end
+          if (count_k < len_r*len_l*len_w && K_IN_K_ENABLE == 1'b1 && (K_IN_I_ENABLE == 1'b1 || pos_k_1 != 0 || pos_k_2 != 0) && (K_IN_L_ENABLE == 1'b1 || pos_k_2 != 0)) begin
+            k_buf[count_k] <= K_IN;
+            count_k <= count_k + 1;
+            if (count_k + 1 < len_r*len_l*len_w) begin
+              if (pos_k_1 + 1 == len_l && pos_k_2 + 1 == len_w) begin
+                K_OUT_I_ENABLE <= 1'b1;
+              end
+              if (pos_k_2 + 1 == len_w) begin
+                K_OUT_L_ENABLE <= 1'b1;
+              end
+              K_OUT_K_ENABLE <= 1'b1;
+            end
+            if (pos_k_2 + 1 == len_w) begin
+              pos_k_2 <= 0;
+              if (pos_k_1 + 1 == len_l) begin
+                pos_k_1 <= 0;
+              end else begin
+                pos_k_1 <= pos_k_1 + 1;
+              end
+            end else begin
+              pos_k_2 <= pos_k_2 + 1;
+            end
+          end
+          if (count_d < len_r*len_l*len_m && D_IN_M_ENABLE == 1'b1 && (D_IN_I_ENABLE == 1'b1 || pos_d_1 != 0 || pos_d_2 != 0) && (D_IN_L_ENABLE == 1'b1 || pos_d_2 != 0)) begin
+            d_buf[count_d] <= D_IN;
+            count_d <= count_d + 1;
+            if (count_d + 1 < len_r*len_l*len_m) begin
+              if (pos_d_1 + 1 == len_l && pos_d_2 + 1 == len_m) begin
+                D_OUT_I_ENABLE <= 1'b1;
+              end
+              if (pos_d_2 + 1 == len_m) begin
+                D_OUT_L_ENABLE <= 1'b1;
+              end
+              D_OUT_M_ENABLE <= 1'b1;
+            end
+            if (pos_d_2 + 1 == len_m) begin
+              pos_d_2 <= 0;
+              if (pos_d_1 + 1 == len_l) begin
+                pos_d_1 <= 0;
+              end else begin
+                pos_d_1 <= pos_d_1 + 1;
+              end
+            end else begin
+              pos_d_2 <= pos_d_2 + 1;
+            end
+          end
+          if (count_u < len_l*len_l && U_IN_P_ENABLE == 1'b1 && (U_IN_L_ENABLE == 1'b1 || pos_u_1 != 0)) begin
+            u_buf[count_u] <= U_IN;
+            count_u <= count_u + 1;
+            if (count_u + 1 < len_l*len_l) begin
+              if (pos_u_1 + 1 == len_l) begin
+                U_OUT_L_ENABLE <= 1'b1;
+              end
+              U_OUT_P_ENABLE <= 1'b1;
+            end
+            if (pos_u_1 + 1 == len_l) begin
+              pos_u_1 <= 0;
+            end else begin
+              pos_u_1 <= pos_u_1 + 1;
+            end
+          end
+          if (count_v < len_l*len_s && V_IN_S_ENABLE == 1'b1 && (V_IN_L_ENABLE == 1'b1 || pos_v_1 != 0)) begin
+            v_buf[count_v] <= V_IN;
+            count_v <= count_v + 1;
+            if (count_v + 1 < len_l*len_s) begin
+              if (pos_v_1 + 1 == len_s) begin
+                V_OUT_L_ENABLE <= 1'b1;
+              end
+              V_OUT_S_ENABLE <= 1'b1;
+            end
+            if (pos_v_1 + 1 == len_s) begin
+              pos_v_1 <= 0;
+            end else begin
+              pos_v_1 <= pos_v_1 + 1;
+            end
+          end
+          if (count_b < len_l && B_IN_ENABLE == 1'b1) begin
+            b_buf[count_b] <= B_IN;
+            count_b <= count_b + 1;
+            if (count_b + 1 < len_l) begin
+              B_OUT_ENABLE <= 1'b1;
+            end
+          end
+          if (count_x < len_x && X_IN_ENABLE == 1'b1) begin
+            x_buf[count_x] <= X_IN;
+            count_x <= count_x + 1;
+            if (count_x + 1 < len_x) begin
+              X_OUT_ENABLE <= 1'b1;
+            end
+          end
+          if (count_r < len_r*len_w && R_IN_K_ENABLE == 1'b1 && (R_IN_I_ENABLE == 1'b1 || pos_r_1 != 0)) begin
+            r_buf[count_r] <= R_IN;
+            count_r <= count_r + 1;
+            if (count_r + 1 < len_r*len_w) begin
+              if (pos_r_1 + 1 == len_w) begin
+                R_OUT_I_ENABLE <= 1'b1;
+              end
+              R_OUT_K_ENABLE <= 1'b1;
+            end
+            if (pos_r_1 + 1 == len_w) begin
+              pos_r_1 <= 0;
+            end else begin
+              pos_r_1 <= pos_r_1 + 1;
+            end
+          end
+          if (count_rho < len_r*len_m && RHO_IN_M_ENABLE == 1'b1 && (RHO_IN_I_ENABLE == 1'b1 || pos_rho_1 != 0)) begin
+            rho_buf[count_rho] <= RHO_IN;
+            count_rho <= count_rho + 1;
+            if (count_rho + 1 < len_r*len_m) begin
+              if (pos_rho_1 + 1 == len_m) begin
+                RHO_OUT_I_ENABLE <= 1'b1;
+              end
+              RHO_OUT_M_ENABLE <= 1'b1;
+            end
+            if (pos_rho_1 + 1 == len_m) begin
+              pos_rho_1 <= 0;
+            end else begin
+              pos_rho_1 <= pos_rho_1 + 1;
+            end
+          end
+          if (count_xi < len_s && XI_IN_ENABLE == 1'b1) begin
+            xi_buf[count_xi] <= XI_IN;
+            count_xi <= count_xi + 1;
+            if (count_xi + 1 < len_s) begin
+              XI_OUT_ENABLE <= 1'b1;
+            end
+          end
+          if (count_h < len_l && H_IN_ENABLE == 1'b1) begin
+            h_buf[count_h] <= H_IN;
+            count_h <= count_h + 1;
+            if (count_h + 1 < len_l) begin
+              H_OUT_ENABLE <= 1'b1;
+            end
+          end
+          if (count_w == len_l*len_x && count_k == len_r*len_l*len_w && count_d == len_r*len_l*len_m && count_u == len_l*len_l && count_v == len_l*len_s && count_b == len_l && count_x == len_x && count_r == len_r*len_w && count_rho == len_r*len_m && count_xi == len_s && count_h == len_l) begin
+            state <= NEURON_BIAS_STATE;
+          end
         end
 
-        VECTOR_FIRST_ADDER_STATE: begin  // STEP 2
-
-          // Data Inputs
-          size_in_vector_float_adder   <= FULL;
-          data_a_in_vector_float_adder <= data_out_matrix_product;
-          data_b_in_vector_float_adder <= B_IN;
+        NEURON_BIAS_STATE: begin
+          activation <= b_buf[idx_l];
+          state <= NEURON_INPUT_STATE;
         end
 
-        MATRIX_SECOND_PRODUCT_STATE: begin  // STEP 3
-
-          // Data Inputs
-          size_a_i_in_matrix_product <= FULL;
-          size_a_j_in_matrix_product <= FULL;
-          size_b_i_in_matrix_product <= FULL;
-          size_b_j_in_matrix_product <= FULL;
-          data_a_in_matrix_product   <= K_IN;
-          data_b_in_matrix_product   <= R_IN;
+        NEURON_INPUT_STATE: begin
+          activation <= fp_add(activation, fp_mul(w_buf[int'(idx_l)*int'(len_x) + int'(idx_x)], x_buf[idx_x]));
+          if (idx_x + 1 == len_x) begin
+            idx_x <= 0;
+            state <= NEURON_READ_STATE;
+          end else begin
+            idx_x <= idx_x + 1;
+          end
         end
 
-        VECTOR_SECOND_ADDER_STATE: begin  // STEP 4
-
-          // Data Inputs
-          size_in_vector_float_adder   <= FULL;
-          data_a_in_vector_float_adder <= data_out_matrix_product;
-          data_b_in_vector_float_adder <= data_out_vector_float_adder;
+        NEURON_READ_STATE: begin
+          activation <= fp_add(activation, fp_mul(k_buf[(int'(idx_i)*int'(len_l) + int'(idx_l))*int'(len_w) + int'(idx_w)], r_buf[int'(idx_i)*int'(len_w) + int'(idx_w)]));
+          if (idx_w + 1 == len_w) begin
+            idx_w <= 0;
+            if (idx_i + 1 == len_r) begin
+              idx_i <= 0;
+              state <= NEURON_RHO_STATE;
+            end else begin
+              idx_i <= idx_i + 1;
+            end
+          end else begin
+            idx_w <= idx_w + 1;
+          end
         end
 
-        MATRIX_THIRD_PRODUCT_STATE: begin  // STEP 5
-
-          // Data Inputs
-          size_a_i_in_matrix_product <= FULL;
-          size_a_j_in_matrix_product <= FULL;
-          size_b_i_in_matrix_product <= FULL;
-          size_b_j_in_matrix_product <= FULL;
-          data_a_in_matrix_product   <= U_IN;
-          data_b_in_matrix_product   <= H_IN;
+        NEURON_RHO_STATE: begin
+          activation <= fp_add(activation, fp_mul(d_buf[(int'(idx_i)*int'(len_l) + int'(idx_l))*int'(len_m) + int'(idx_m)], rho_buf[int'(idx_i)*int'(len_m) + int'(idx_m)]));
+          if (idx_m + 1 == len_m) begin
+            idx_m <= 0;
+            if (idx_i + 1 == len_r) begin
+              idx_i <= 0;
+              state <= NEURON_XI_STATE;
+            end else begin
+              idx_i <= idx_i + 1;
+            end
+          end else begin
+            idx_m <= idx_m + 1;
+          end
         end
 
-        VECTOR_THIRD_ADDER_STATE: begin  // STEP 6
-
-          // Data Inputs
-          size_in_vector_float_adder   <= FULL;
-          data_a_in_vector_float_adder <= data_out_matrix_product;
-          data_b_in_vector_float_adder <= data_out_vector_float_adder;
+        NEURON_XI_STATE: begin
+          activation <= fp_add(activation, fp_mul(v_buf[int'(idx_l)*int'(len_s) + int'(idx_s)], xi_buf[idx_s]));
+          if (idx_s + 1 == len_s) begin
+            idx_s <= 0;
+            state <= NEURON_RECURRENT_STATE;
+          end else begin
+            idx_s <= idx_s + 1;
+          end
         end
 
-        MATRIX_FOURTH_PRODUCT_STATE: begin  // STEP 7
-
-          // Data Inputs
-          size_a_i_in_matrix_product <= FULL;
-          size_a_j_in_matrix_product <= FULL;
-          size_b_i_in_matrix_product <= FULL;
-          size_b_j_in_matrix_product <= FULL;
-          data_a_in_matrix_product   <= U_IN;
-          data_b_in_matrix_product   <= H_IN;
+        NEURON_RECURRENT_STATE: begin
+          activation <= fp_add(activation, fp_mul(u_buf[int'(idx_l)*int'(len_l) + int'(idx_p)], h_buf[idx_p]));
+          if (idx_p + 1 == len_l) begin
+            idx_p <= 0;
+            state <= NEURON_RESULT_STATE;
+          end else begin
+            idx_p <= idx_p + 1;
+          end
         end
 
-        VECTOR_FOURTH_ADDER_STATE: begin  // STEP 8
-
-          // Data Inputs
-          size_in_vector_float_adder   <= FULL;
-          data_a_in_vector_float_adder <= data_out_matrix_product;
-          data_b_in_vector_float_adder <= data_out_vector_float_adder;
+        NEURON_RESULT_STATE: begin
+          O_OUT <= logistic(activation);
+          O_OUT_ENABLE <= 1'b1;
+          if (idx_l + 1 == len_l) begin
+            idx_l <= 0;
+            state <= STARTER_STATE;
+            READY <= 1'b1;
+          end else begin
+            idx_l <= idx_l + 1;
+            state <= NEURON_BIAS_STATE;
+          end
         end
 
-        VECTOR_LOGISTIC_STATE: begin  // STEP 9
-
-          // Data Inputs
-          size_in_vector_logistic <= FULL;
-          data_in_vector_logistic <= FULL;
-
-          // Data Outputs
-          O_OUT                   <= data_out_vector_logistic;
-        end
-
-        default: begin
-          // FSM Control
-          controller_ctrl_fsm_int <= STARTER_STATE;
-        end
+        default: state <= STARTER_STATE;
       endcase
     end
   end
-
-  // VECTOR ADDER
-  accelerator_vector_float_adder #(
-    .DATA_SIZE   (DATA_SIZE),
-    .CONTROL_SIZE(CONTROL_SIZE)
-  ) vector_float_adder (
-    // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
-
-    // CONTROL
-    .START(start_vector_float_adder),
-    .READY(ready_vector_float_adder),
-
-    .OPERATION(operation_vector_float_adder),
-
-    .DATA_A_IN_ENABLE(data_a_in_enable_vector_float_adder),
-    .DATA_B_IN_ENABLE(data_b_in_enable_vector_float_adder),
-    .DATA_OUT_ENABLE (data_out_enable_vector_float_adder),
-
-    // DATA
-    .SIZE_IN  (size_in_vector_float_adder),
-    .DATA_A_IN(data_a_in_vector_float_adder),
-    .DATA_B_IN(data_b_in_vector_float_adder),
-    .DATA_OUT (data_out_vector_float_adder)
-  );
-
-  // MATRIX PRODUCT
-  accelerator_matrix_product #(
-    .DATA_SIZE   (DATA_SIZE),
-    .CONTROL_SIZE(CONTROL_SIZE)
-  ) matrix_product (
-    // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
-
-    // CONTROL
-    .START(start_matrix_product),
-    .READY(ready_matrix_product),
-
-    .DATA_A_IN_I_ENABLE(data_a_in_i_enable_matrix_product),
-    .DATA_A_IN_J_ENABLE(data_a_in_j_enable_matrix_product),
-    .DATA_B_IN_I_ENABLE(data_b_in_i_enable_matrix_product),
-    .DATA_B_IN_J_ENABLE(data_b_in_j_enable_matrix_product),
-    .DATA_OUT_I_ENABLE (data_out_i_enable_matrix_product),
-    .DATA_OUT_J_ENABLE (data_out_j_enable_matrix_product),
-
-    // DATA
-    .SIZE_A_I_IN(size_a_i_in_matrix_product),
-    .SIZE_A_J_IN(size_a_j_in_matrix_product),
-    .SIZE_B_I_IN(size_b_i_in_matrix_product),
-    .SIZE_B_J_IN(size_b_j_in_matrix_product),
-    .DATA_A_IN  (data_a_in_matrix_product),
-    .DATA_B_IN  (data_b_in_matrix_product),
-    .DATA_OUT   (data_out_matrix_product)
-  );
-
-  // VECTOR LOGISTIC
-  accelerator_vector_logistic_function #(
-    .DATA_SIZE   (DATA_SIZE),
-    .CONTROL_SIZE(CONTROL_SIZE)
-  ) vector_logistic_function (
-    // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
-
-    // CONTROL
-    .START(start_vector_logistic),
-    .READY(ready_vector_logistic),
-
-    .DATA_IN_ENABLE (data_in_enable_vector_logistic),
-    .DATA_OUT_ENABLE(data_out_enable_vector_logistic),
-
-    // DATA
-    .SIZE_IN (size_in_vector_logistic),
-    .DATA_IN (data_in_vector_logistic),
-    .DATA_OUT(data_out_vector_logistic)
-  );
 
 endmodule

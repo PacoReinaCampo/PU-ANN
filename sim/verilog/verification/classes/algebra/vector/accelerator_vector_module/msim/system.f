@@ -42,6 +42,16 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../../verification/classes/application/algebra/vector/accelerator_vector_module/accelerator_design.sv
-
-../../../../../../../../verification/classes/library/algebra/vector/accelerator_vector_module/accelerator_testbench.sv
+../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_arithmetic_verilog_pkg.sv
+../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_math_verilog_pkg.sv
+../../../../../../../../rtl/verilog/code/arithmetic/float/scalar/accelerator_scalar_float_adder.sv
+../../../../../../../../rtl/verilog/code/arithmetic/float/scalar/accelerator_scalar_float_multiplier.sv
+../../../../../../../../rtl/verilog/code/algebra/vector/accelerator_dot_product.sv
+../../../../../../../../rtl/verilog/code/algebra/matrix/accelerator_matrix_transpose.sv
+../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_core_verilog_pkg.sv
+../../../../../../../../rtl/verilog/code/algebra/vector/accelerator_vector_module.sv
+../../../../../../../../verification/tasks/verilog/library/ann_accelerator_vectors.sv
+../../../../../../../../verification/tasks/verilog/application/algebra/ann_accelerator_algebra_design.sv
+../../../../../../../../verification/classes/library/ann_accelerator_classes_pkg.sv
+../../../../../../../../verification/classes/application/algebra/ann_accelerator_algebra_classes_design.sv
+../../../../../../../../verification/classes/library/algebra/ann_accelerator_algebra_classes_testbench.sv

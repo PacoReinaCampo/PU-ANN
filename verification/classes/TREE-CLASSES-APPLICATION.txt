@@ -1,5 +1,6 @@
 application
 ├── algebra
+│   ├── ann_accelerator_algebra_classes_design.sv
 │   ├── matrix
 │   │   ├── accelerator_matrix_convolution
 │   │   │   ├── accelerator_design.sv
@@ -106,7 +107,57 @@ application
 │       └── accelerator_vector_summation
 │           ├── accelerator_design.sv
 │           └── accelerator_testbench.sv
+├── architecture
+│   ├── mpsoc
+│   │   ├── common
+│   │   │   └── ann_accelerator_mpsoc_classes_monitor.sv
+│   │   └── interface
+│   │       ├── ahb4
+│   │       │   └── ann_accelerator_mpsoc_ahb4_classes_design.sv
+│   │       ├── apb4
+│   │       │   └── ann_accelerator_mpsoc_apb4_classes_design.sv
+│   │       ├── axi4
+│   │       │   └── ann_accelerator_mpsoc_axi4_classes_design.sv
+│   │       ├── bb
+│   │       │   └── ann_accelerator_mpsoc_bb_classes_design.sv
+│   │       ├── tl
+│   │       │   └── ann_accelerator_mpsoc_tl_classes_design.sv
+│   │       └── wb
+│   │           └── ann_accelerator_mpsoc_wb_classes_design.sv
+│   ├── pu
+│   │   ├── common
+│   │   │   └── ann_accelerator_pu_classes_monitor.sv
+│   │   └── interface
+│   │       ├── ahb4
+│   │       │   └── ann_accelerator_pu_ahb4_classes_design.sv
+│   │       ├── apb4
+│   │       │   └── ann_accelerator_pu_apb4_classes_design.sv
+│   │       ├── axi4
+│   │       │   └── ann_accelerator_pu_axi4_classes_design.sv
+│   │       ├── bb
+│   │       │   └── ann_accelerator_pu_bb_classes_design.sv
+│   │       ├── tl
+│   │       │   └── ann_accelerator_pu_tl_classes_design.sv
+│   │       └── wb
+│   │           └── ann_accelerator_pu_wb_classes_design.sv
+│   └── soc
+│       ├── common
+│       │   └── ann_accelerator_soc_classes_monitor.sv
+│       └── interface
+│           ├── ahb4
+│           │   └── ann_accelerator_soc_ahb4_classes_design.sv
+│           ├── apb4
+│           │   └── ann_accelerator_soc_apb4_classes_design.sv
+│           ├── axi4
+│           │   └── ann_accelerator_soc_axi4_classes_design.sv
+│           ├── bb
+│           │   └── ann_accelerator_soc_bb_classes_design.sv
+│           ├── tl
+│           │   └── ann_accelerator_soc_tl_classes_design.sv
+│           └── wb
+│               └── ann_accelerator_soc_wb_classes_design.sv
 ├── arithmetic
+│   ├── ann_accelerator_arithmetic_classes_design.sv
 │   ├── matrix
 │   │   ├── adder
 │   │   │   ├── accelerator_design.sv
@@ -160,6 +211,7 @@ application
 │           ├── accelerator_design.sv
 │           └── accelerator_testbench.sv
 ├── intelligence
+│   ├── ann_accelerator_intelligence_classes_design.sv
 │   ├── modeling
 │   │   ├── ann
 │   │   │   ├── components
@@ -388,6 +440,7 @@ application
 │                   ├── accelerator_design.sv
 │                   └── accelerator_testbench.sv
 └── math
+    ├── ann_accelerator_math_classes_design.sv
     ├── matrix
     │   ├── accelerator_matrix_deviation_function
     │   │   ├── accelerator_design.sv
@@ -428,4 +481,4 @@ application
             ├── accelerator_design.sv
             └── accelerator_testbench.sv
 
-168 directories, 260 files
+196 directories, 285 files

@@ -1,0 +1,8 @@
+// Bind the shared tasks/verilog/application/architecture/pu/interface/ahb4 fixture to the uvm virtual interface.
+module ann_model_pu_ahb4_uvm_design (ann_model_if vif);
+  ann_model_pu_uvm_monitor monitor_i (vif.clk, vif.rst_n, vif.start, vif.ready);
+  ann_model_pu_ahb4_design fixture (
+    .clk(vif.clk), .rst_n(vif.rst_n), .start(vif.start), .op(vif.op),
+    .a(vif.a), .b(vif.b), .ready(vif.ready), .result(vif.result), .flag(vif.flag)
+  );
+endmodule

@@ -9,8 +9,8 @@
 //                  |_|                                                          //
 //                                                                               //
 //                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
+//              PU-ANN                                                           //
+//              Numerical accelerator model                                      //
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
@@ -42,51 +42,36 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-#include <math.h>
+#include "../accelerator_algebra.hpp"
+#include <cmath>
+#include <stdexcept>
 
-#include <iostream>
-#include <vector>
-
-using namespace std;
-
-vector<vector<vector<double>>> accelerator_tensor_softmax(vector<vector<vector<double>>> data_in) {
-  double temporal0 = 0.0;
-
-  vector<vector<double>> data_matrix_int;
-
-  vector<vector<vector<double>>> data_tensor_int;
-
-  vector<vector<vector<double>>> data_out;
-
-  for (int i = 0; i < data_in[0].size(); i++) {
-    vector<vector<double>> matrix0;
-
-    for (int j = 0; j < data_in[0].size(); j++) {
-      vector<double> vector0;
-
-      for (int k = 0; k < data_in[0][0].size(); k++) {
-        temporal0 += exp(data_in[i][j][k]);
-
-        double temporal1 = exp(data_in[i][j][k]);
-
-        vector0.push_back(temporal1);
+// Stable softmax along the last axis.
+// data[b,m,n] -> result[b,m,n].
+std::vector<double> accelerator_tensor_softmax(std::size_t b, std::size_t m, std::size_t n,
+                                               const std::vector<double>& data) {
+  if (b == 0 || m == 0 || n == 0 || data.size() != b * m * n)
+    throw std::invalid_argument("Invalid tensor_softmax dimensions");
+  std::vector<double> result(b * m * n);
+  double peak;
+  double total;
+  for (size_t i = 0; i < b; ++i) {
+    for (size_t j = 0; j < m; ++j) {
+      peak = data[(i * m + j) * n + 0];
+      for (size_t k = 0; k < n; ++k) {
+        if (data[(i * m + j) * n + k] > peak) {
+          peak = data[(i * m + j) * n + k];
+        }
       }
-      data_matrix_int.push_back(vector0);
-    }
-    data_tensor_int.push_back(data_matrix_int);
-
-    vector<vector<double>> matrix1;
-
-    for (int j = 0; j < data_in[0].size(); j++) {
-      vector<double> vector1;
-
-      for (int k = 0; k < data_in[0][0].size(); k++) {
-        vector1.push_back(data_tensor_int[i][j][k] / temporal0);
+      total = 0.0;
+      for (size_t k = 0; k < n; ++k) {
+        result[(i * m + j) * n + k] = std::exp((data[(i * m + j) * n + k] - peak));
+        total = total + result[(i * m + j) * n + k];
       }
-      matrix1.push_back(vector1);
+      for (size_t k = 0; k < n; ++k) {
+        result[(i * m + j) * n + k] = result[(i * m + j) * n + k] / total;
+      }
     }
-    data_out.push_back(matrix1);
   }
-
-  return data_out;
+  return result;
 }

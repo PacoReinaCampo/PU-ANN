@@ -9,8 +9,8 @@
 ##                  |_|                                                          ##
 ##                                                                               ##
 ##                                                                               ##
-##              Peripheral-NTM for MPSoC                                         ##
-##              Neural Turing Machine for MPSoC                                  ##
+##              PU-ANN                                                           ##
+##              Numerical accelerator model                                      ##
 ##                                                                               ##
 ###################################################################################
 
@@ -42,4 +42,47 @@
 ##                                                                               ##
 ###################################################################################
 
-print('Hello, world!')
+import importlib.util
+from pathlib import Path
+
+import numpy as np
+
+
+LIBRARY = Path(__file__).resolve().parents[4] / "library"
+
+
+def _load(path):
+  spec = importlib.util.spec_from_file_location(path.stem, path)
+  module = importlib.util.module_from_spec(spec)
+  spec.loader.exec_module(module)
+  return module
+
+
+def test_ann_modeling_ntm_memory_vector_content_based_addressing():
+  model = _load(LIBRARY / "intelligence/modeling/ntm/memory/accelerator_vector_content_based_addressing.py")
+  actual = model.accelerator_vector_content_based_addressing([0.375, 0.75], 0.5, [[0.625, 0.125], [0.5, 0.875]])
+  expected = [0.4520825428991534, 0.5479174571008466]
+  assert np.shape(actual) == np.shape(expected)
+  np.testing.assert_allclose(actual, expected, rtol=1e-10, atol=1e-12)
+
+
+def test_ann_modeling_ntm_memory_matrix_content_based_addressing():
+  model = _load(LIBRARY / "intelligence/modeling/ntm/memory/accelerator_matrix_content_based_addressing.py")
+  actual = model.accelerator_matrix_content_based_addressing([[0.5, 0.875], [0.375, 0.75]], [0.625, 0.125], [[0.75, 0.25], [0.625, 0.125]])
+  expected = [[0.5138184442206989, 0.4861815557793012], [0.5029114098607035, 0.4970885901392965]]
+  assert np.shape(actual) == np.shape(expected)
+  np.testing.assert_allclose(actual, expected, rtol=1e-10, atol=1e-12)
+
+
+def test_ann_modeling_ntm_memory_addressing():
+  model = _load(LIBRARY / "intelligence/modeling/ntm/memory/accelerator_addressing.py")
+  actual = model.accelerator_addressing([0.375, 0.75], 0.5, 0.5, [0.75, 0.25], 1.25, [[0.125, 0.5], [0.875, 0.375]], [0.25, 0.625])
+  expected = [0.44643241733089095, 0.5535675826691091]
+  assert np.shape(actual) == np.shape(expected)
+  np.testing.assert_allclose(actual, expected, rtol=1e-10, atol=1e-12)
+
+
+if __name__ == "__main__":
+  test_ann_modeling_ntm_memory_vector_content_based_addressing()
+  test_ann_modeling_ntm_memory_matrix_content_based_addressing()
+  test_ann_modeling_ntm_memory_addressing()

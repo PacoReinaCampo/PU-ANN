@@ -1,0 +1,4 @@
+../../../../../../../../../../model/verilog/code/pkg/model_arithmetic_verilog_pkg.sv
+../../../../../../../../../../model/verilog/code/pkg/model_math_verilog_pkg.sv
+../../../../../../../../../../model/verilog/code/pkg/model_lstm_controller_verilog_pkg.sv
+../../../../../../../../../../model/verilog/code/intelligence/modeling/lstm/standard/model_controller.sv

@@ -81,16 +81,33 @@ package accelerator_arithmetic_vhdl_pkg is
   constant FOUR_REAL  : real := 4.0;
   constant FIVE_REAL  : real := 5.0;
 
-  constant ZERO_DATA  : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_float(ZERO_REAL, float64'high, -float64'low));
-  constant ONE_DATA   : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_float(ONE_REAL, float64'high, -float64'low));
-  constant TWO_DATA   : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_float(TWO_REAL, float64'high, -float64'low));
-  constant THREE_DATA : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_float(THREE_REAL, float64'high, -float64'low));
-  constant FOUR_DATA  : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_float(FOUR_REAL, float64'high, -float64'low));
-  constant FIVE_DATA  : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_float(FIVE_REAL, float64'high, -float64'low));
+  constant ZERO_DATA  : std_logic_vector(DATA_SIZE-1 downto 0) := to_slv(to_float(ZERO_REAL, float64'high, -float64'low));
+  constant ONE_DATA   : std_logic_vector(DATA_SIZE-1 downto 0) := to_slv(to_float(ONE_REAL, float64'high, -float64'low));
+  constant TWO_DATA   : std_logic_vector(DATA_SIZE-1 downto 0) := to_slv(to_float(TWO_REAL, float64'high, -float64'low));
+  constant THREE_DATA : std_logic_vector(DATA_SIZE-1 downto 0) := to_slv(to_float(THREE_REAL, float64'high, -float64'low));
+  constant FOUR_DATA  : std_logic_vector(DATA_SIZE-1 downto 0) := to_slv(to_float(FOUR_REAL, float64'high, -float64'low));
+  constant FIVE_DATA  : std_logic_vector(DATA_SIZE-1 downto 0) := to_slv(to_float(FIVE_REAL, float64'high, -float64'low));
 
   ------------------------------------------------------------------------------
   -- Types
   ------------------------------------------------------------------------------
+
+  -- Finite binary64 arithmetic. Flush subnormals to zero and saturate overflow.
+  -- Division by zero returns zero, including empty attention masks.
+  subtype ann_word is std_logic_vector(63 downto 0);
+  type ann_buffer is array (natural range <>) of ann_word;
+
+  function fp_less(a, b : ann_word) return boolean;
+  function fp_add(a, b : ann_word) return ann_word;
+  function fp_sub(a, b : ann_word) return ann_word;
+  function fp_mul(a, b : ann_word) return ann_word;
+  function fp_div(a, b : ann_word) return ann_word;
+  function fp_sqrt(a : ann_word) return ann_word;
+
+  subtype magnitude is unsigned(63 downto 0);
+  function exponent(a : ann_word) return natural;
+  function fraction(a : ann_word) return unsigned;
+  function pack_word(sign_bit : std_logic; power : integer; value : magnitude) return ann_word;
 
   -- Buffer
   type vector_buffer is array (CONTROL_SIZE-1 downto 0) of std_logic_vector(DATA_SIZE-1 downto 0);
@@ -1291,6 +1308,130 @@ package accelerator_arithmetic_vhdl_pkg is
 end accelerator_arithmetic_vhdl_pkg;
 
 package body accelerator_arithmetic_vhdl_pkg is
+
+  function fp_less(a, b : ann_word) return boolean is
+  begin
+    if a(63) /= b(63) then
+      return a(63) = '1';
+    elsif a(63) = '1' then
+      return unsigned(a) > unsigned(b);
+    end if;
+    return unsigned(a) < unsigned(b);
+  end function;
+
+  function exponent(a : ann_word) return natural is
+  begin
+    return to_integer(unsigned(a(62 downto 52)));
+  end function;
+
+  -- Normalize bit 55 and round to nearest, ties to even.
+  function pack_word(sign_bit : std_logic; power : integer; value : magnitude) return ann_word is
+    variable mantissa : magnitude := value;
+    variable e : integer := power;
+  begin
+    if value = 0 then return ZERO_DATA; end if;
+    if mantissa(56) = '1' then
+      mantissa(1) := mantissa(1) or mantissa(0);
+      mantissa := shift_right(mantissa, 1);
+      e := e + 1;
+    end if;
+    for i in 0 to 54 loop
+      if mantissa(55) = '0' then
+        mantissa := shift_left(mantissa, 1);
+        e := e - 1;
+      end if;
+    end loop;
+    if mantissa(2) = '1' and (mantissa(3) or mantissa(1) or mantissa(0)) = '1' then
+      mantissa := mantissa + 8;
+      if mantissa(56) = '1' then e := e + 1; end if;
+    end if;
+    if e < 1 then return ZERO_DATA; end if;
+    if e > 2046 then return sign_bit & "111" & x"FEFFFFFFFFFFFFF"; end if;
+    return sign_bit & std_logic_vector(to_unsigned(e, 11)) & std_logic_vector(mantissa(54 downto 3));
+  end function;
+
+  function fraction(a : ann_word) return unsigned is
+  begin
+    return unsigned('1' & a(51 downto 0));
+  end function;
+
+  function fp_add(a, b : ann_word) return ann_word is
+    variable large, small : ann_word;
+    variable x, y : magnitude;
+    variable distance : natural;
+  begin
+    if unsigned(a(62 downto 0)) >= unsigned(b(62 downto 0)) then
+      large := a; small := b;
+    else
+      large := b; small := a;
+    end if;
+    if exponent(large) = 0 then return ZERO_DATA; end if;
+    distance := exponent(large) - exponent(small);
+    if exponent(small) = 0 or distance > 55 then return large; end if;
+    x := shift_left(resize(fraction(large), 64), 3);
+    y := shift_left(resize(fraction(small), 64), 3);
+    if shift_left(shift_right(y, distance), distance) /= y then
+      y := shift_right(y, distance); y(0) := '1';
+    else
+      y := shift_right(y, distance);
+    end if;
+    if large(63) = small(63) then x := x + y; else x := x - y; end if;
+    return pack_word(large(63), exponent(large), x);
+  end function;
+
+  function fp_sub(a, b : ann_word) return ann_word is
+  begin
+    return fp_add(a, (not b(63)) & b(62 downto 0));
+  end function;
+
+  function fp_mul(a, b : ann_word) return ann_word is
+    variable product : unsigned(105 downto 0);
+    variable m : magnitude;
+  begin
+    if exponent(a) = 0 or exponent(b) = 0 then return ZERO_DATA; end if;
+    product := fraction(a) * fraction(b);
+    m := resize(product(105 downto 49), 64);
+    if product(48 downto 0) /= 0 then m(0) := '1'; end if;
+    return pack_word(a(63) xor b(63), exponent(a) + exponent(b) - 1023, m);
+  end function;
+
+  -- A zero norm contributes zero similarity.
+  function fp_div(a, b : ann_word) return ann_word is
+    variable rem_q, divisor, quotient : magnitude;
+  begin
+    if exponent(a) = 0 or exponent(b) = 0 then return ZERO_DATA; end if;
+    rem_q := resize(fraction(a), 64);
+    divisor := resize(fraction(b), 64);
+    quotient := (others => '0');
+    for i in 55 downto 0 loop
+      if rem_q >= divisor then
+        quotient(i) := '1';
+        rem_q := rem_q - divisor;
+      end if;
+      rem_q := shift_left(rem_q, 1);
+    end loop;
+    if rem_q /= 0 then quotient(0) := '1'; end if;
+    return pack_word(a(63) xor b(63), exponent(a) - exponent(b) + 1023, quotient);
+  end function;
+
+  function fp_sqrt(a : ann_word) return ann_word is
+    variable radicand : unsigned(111 downto 0);
+    variable rem_q, root, trial : magnitude := (others => '0');
+  begin
+    if exponent(a) = 0 or a(63) = '1' then return ZERO_DATA; end if;
+    radicand := shift_left(resize(fraction(a), 112), 58);
+    if a(52) = '0' then radicand := shift_left(radicand, 1); end if;
+    for i in 55 downto 0 loop
+      rem_q := shift_left(rem_q, 2);
+      rem_q(1 downto 0) := radicand(2*i+1 downto 2*i);
+      trial := shift_left(root, 2) + 1;
+      root := shift_left(root, 1);
+      if rem_q >= trial then rem_q := rem_q - trial; root(0) := '1'; end if;
+    end loop;
+    if rem_q /= 0 then root(0) := '1'; end if;
+    return pack_word('0', (exponent(a)+1023)/2, root);
+  end function;
+
 
   ------------------------------------------------------------------------------
   -- Functions

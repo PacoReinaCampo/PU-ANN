@@ -42,8 +42,19 @@
 ##                                                                               ##
 ###################################################################################
 
++define+UVM_NO_DPI
 +incdir+../../../../../../../../verification/uvm/src
-
-../../../../../../../../verification/uvm/application/math/matrix/accelerator_matrix_oneplus_function/accelerator_design.sv
-
-../../../../../../../../verification/uvm/library/math/matrix/accelerator_matrix_oneplus_function/accelerator_uvm_testbench.sv
+../../../../../../../../verification/uvm/src/uvm_pkg.sv
+../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_arithmetic_verilog_pkg.sv
+../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_math_verilog_pkg.sv
+../../../../../../../../rtl/verilog/code/arithmetic/float/scalar/accelerator_scalar_float_adder.sv
+../../../../../../../../rtl/verilog/code/arithmetic/float/scalar/accelerator_scalar_float_divider.sv
+../../../../../../../../rtl/verilog/code/arithmetic/float/scalar/accelerator_scalar_float_multiplier.sv
+../../../../../../../../rtl/verilog/code/math/scalar/accelerator_scalar_cosh_function.sv
+../../../../../../../../rtl/verilog/code/math/scalar/accelerator_scalar_sinh_function.sv
+../../../../../../../../rtl/verilog/code/math/matrix/accelerator_matrix_oneplus_function.sv
+../../../../../../../../verification/tasks/verilog/library/ann_accelerator_vectors.sv
+../../../../../../../../verification/tasks/verilog/application/math/ann_accelerator_math_design.sv
+../../../../../../../../verification/uvm/library/ann_accelerator_uvm_pkg.sv
+../../../../../../../../verification/uvm/application/math/ann_accelerator_math_uvm_design.sv
+../../../../../../../../verification/uvm/library/math/ann_accelerator_math_uvm_testbench.sv

@@ -185,6 +185,8 @@ begin
   x_in_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      controller_x_in_fsm_int <= STARTER_X_IN_STATE;
+
       -- Control Outputs
       X_OUT_T_ENABLE <= '0';
       X_OUT_X_ENABLE <= '0';
@@ -225,7 +227,11 @@ begin
             matrix_x_in_int(to_integer(unsigned(index_t_x_in_loop)), to_integer(unsigned(index_x_x_in_loop))) <= X_IN;
 
             -- FSM Control
-            controller_x_in_fsm_int <= CLEAN_X_IN_X_STATE;
+            if (unsigned(index_x_x_in_loop) = unsigned(SIZE_X_IN)-unsigned(ONE_CONTROL)) then
+              controller_x_in_fsm_int <= CLEAN_X_IN_T_STATE;
+            else
+              controller_x_in_fsm_int <= CLEAN_X_IN_X_STATE;
+            end if;
           end if;
 
           -- Control Outputs
@@ -300,6 +306,8 @@ begin
   h_in_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      controller_h_in_fsm_int <= STARTER_H_IN_STATE;
+
       -- Control Outputs
       H_OUT_T_ENABLE <= '0';
       H_OUT_L_ENABLE <= '0';
@@ -340,7 +348,11 @@ begin
             matrix_h_in_int(to_integer(unsigned(index_t_h_in_loop)), to_integer(unsigned(index_l_h_in_loop))) <= H_IN;
 
             -- FSM Control
-            controller_h_in_fsm_int <= CLEAN_H_IN_L_STATE;
+            if (unsigned(index_l_h_in_loop) = unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) then
+              controller_h_in_fsm_int <= CLEAN_H_IN_T_STATE;
+            else
+              controller_h_in_fsm_int <= CLEAN_H_IN_L_STATE;
+            end if;
           end if;
 
           -- Control Outputs
@@ -416,6 +428,8 @@ begin
   w_out_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      controller_w_out_fsm_int <= STARTER_W_OUT_STATE;
+
       -- Data Outputs
       W_OUT <= ZERO_DATA;
 
@@ -434,6 +448,7 @@ begin
       case controller_w_out_fsm_int is
         when STARTER_W_OUT_STATE =>     -- STEP 0
           if (START = '1') then
+            data_w_out_enable_int <= '0';
             -- Control Internal
             index_l_w_out_loop <= ZERO_CONTROL;
             index_x_w_out_loop <= ZERO_CONTROL;
@@ -466,11 +481,11 @@ begin
               index_x_w_out_loop <= ZERO_CONTROL;
 
               -- FSM Control
-              controller_w_out_fsm_int <= OUTPUT_W_OUT_X_STATE;
+              controller_w_out_fsm_int <= CLEAN_W_OUT_X_STATE;
             end if;
           else
             -- FSM Control
-            controller_w_out_fsm_int <= OUTPUT_W_OUT_X_STATE;
+            controller_w_out_fsm_int <= CLEAN_W_OUT_X_STATE;
           end if;
 
           -- Control Outputs
@@ -547,6 +562,8 @@ begin
   b_out_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      controller_b_out_fsm_int <= STARTER_B_OUT_STATE;
+
       -- Data Outputs
       B_OUT <= ZERO_DATA;
 
@@ -563,6 +580,7 @@ begin
       case controller_b_out_fsm_int is
         when STARTER_B_OUT_STATE =>     -- STEP 0
           if (START = '1') then
+            data_b_out_enable_int <= '0';
             -- Control Internal
             index_l_b_out_loop <= ZERO_CONTROL;
 
@@ -634,6 +652,8 @@ begin
   out_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      controller_out_fsm_int <= STARTER_OUT_STATE;
+
       -- Control Outputs
       READY <= '0';
     elsif (rising_edge(CLK)) then

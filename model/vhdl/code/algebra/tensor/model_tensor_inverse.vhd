@@ -139,6 +139,8 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      inverse_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT <= ZERO_DATA;
 
@@ -202,7 +204,13 @@ begin
             end if;
 
             -- FSM Control
-            inverse_ctrl_fsm_int <= ENDER_K_STATE;
+            if ((unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
+              inverse_ctrl_fsm_int <= ENDER_I_STATE;
+            elsif (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
+              inverse_ctrl_fsm_int <= ENDER_J_STATE;
+            else
+              inverse_ctrl_fsm_int <= ENDER_K_STATE;
+            end if;
           end if;
 
           -- Control Outputs
@@ -223,7 +231,9 @@ begin
             end if;
 
             -- FSM Control
-            if (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
+            if ((unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
+              inverse_ctrl_fsm_int <= ENDER_I_STATE;
+            elsif (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
               inverse_ctrl_fsm_int <= ENDER_J_STATE;
             else
               inverse_ctrl_fsm_int <= ENDER_K_STATE;
@@ -336,7 +346,13 @@ begin
           DATA_OUT_K_ENABLE <= '0';
 
           -- FSM Control
-          inverse_ctrl_fsm_int <= OPERATION_K_STATE;
+          if ((unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
+            inverse_ctrl_fsm_int <= OPERATION_I_STATE;
+          elsif (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
+            inverse_ctrl_fsm_int <= OPERATION_J_STATE;
+          else
+            inverse_ctrl_fsm_int <= OPERATION_K_STATE;
+          end if;
 
         when CLEAN_J_STATE =>           -- STEP 8
 
@@ -350,7 +366,9 @@ begin
           DATA_OUT_K_ENABLE <= '0';
 
           -- FSM Control
-          if (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
+          if ((unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL))) then
+            inverse_ctrl_fsm_int <= OPERATION_I_STATE;
+          elsif (unsigned(index_k_loop) = unsigned(SIZE_K_IN)-unsigned(ONE_CONTROL)) then
             inverse_ctrl_fsm_int <= OPERATION_J_STATE;
           else
             inverse_ctrl_fsm_int <= OPERATION_K_STATE;

@@ -1,0 +1,15 @@
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_arithmetic_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_math_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_core_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_ann_controller_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.vhd
+../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/top/accelerator_controller.vhd
+../../../../../../../../../rtl/vhdl/code/architecture/pu/common/accelerator_pu.vhd
+../../../../../../../../../rtl/vhdl/code/architecture/pu/interface/bb/accelerator_pu_bb.vhd
+../../../../../../../../../verification/procedures/vhdl/library/ann_accelerator_vectors.vhd
+../../../../../../../../../verification/procedures/vhdl/application/architecture/pu/common/ann_accelerator_pu_steps.vhd
+../../../../../../../../../verification/procedures/vhdl/application/architecture/pu/interface/bb/ann_accelerator_pu_bb_design.vhd
+../../../../../../../../../verification/types/application/architecture/pu/common/ann_accelerator_pu_types_monitor.vhd
+../../../../../../../../../verification/types/application/architecture/pu/interface/bb/ann_accelerator_pu_bb_types_design.vhd
+../../../../../../../../../verification/types/library/architecture/pu/common/ann_accelerator_pu_types_clock.vhd
+../../../../../../../../../verification/types/library/architecture/pu/interface/bb/ann_accelerator_pu_bb_types_testbench.vhd

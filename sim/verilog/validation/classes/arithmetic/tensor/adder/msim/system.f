@@ -42,6 +42,12 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../../validation/classes/application/arithmetic/tensor/adder/accelerator_design.sv
-
-../../../../../../../../validation/classes/library/arithmetic/tensor/adder/accelerator_testbench.sv
+../../../../../../../../model/verilog/code/pkg/model_arithmetic_verilog_pkg.sv
+../../../../../../../../model/verilog/code/arithmetic/integer/scalar/model_scalar_integer_adder.sv
+../../../../../../../../model/verilog/code/arithmetic/integer/scalar/model_scalar_integer_multiplier.sv
+../../../../../../../../model/verilog/code/arithmetic/integer/tensor/model_tensor_integer_adder.sv
+../../../../../../../../validation/tasks/verilog/library/ann_model_vectors.sv
+../../../../../../../../validation/tasks/verilog/application/arithmetic/ann_model_arithmetic_design.sv
+../../../../../../../../validation/classes/library/ann_model_classes_pkg.sv
+../../../../../../../../validation/classes/application/arithmetic/ann_model_arithmetic_classes_design.sv
+../../../../../../../../validation/classes/library/arithmetic/ann_model_arithmetic_classes_testbench.sv

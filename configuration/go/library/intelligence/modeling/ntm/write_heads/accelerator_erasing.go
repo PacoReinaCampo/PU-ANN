@@ -9,8 +9,8 @@
 //                  |_|                                                          //
 //                                                                               //
 //                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
+//              PU-ANN                                                           //
+//              Numerical accelerator model                                      //
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
@@ -42,9 +42,22 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-package main
+package write_heads
 
-import "fmt"
-func main() {
-  fmt.Println("Hello QueenField!")
+// Apply independent erase masks from all heads.
+// memory[m,n], weights[h,m], erase[h,n] -> result[m,n].
+func AcceleratorErasing(m int, n int, h int, memory []float64, weights []float64, erase []float64) []float64 {
+	if m <= 0 || n <= 0 || h <= 0 || len(memory) != m*n || len(weights) != h*m || len(erase) != h*n {
+		panic("Invalid erasing dimensions")
+	}
+	result := make([]float64, m*n)
+	for i := 0; i < m; i++ {
+		for j := 0; j < n; j++ {
+			result[i*n+j] = memory[i*n+j]
+			for k := 0; k < h; k++ {
+				result[i*n+j] = result[i*n+j] * (1.0 - (weights[k*m+i] * erase[k*n+j]))
+			}
+		}
+	}
+	return result
 }

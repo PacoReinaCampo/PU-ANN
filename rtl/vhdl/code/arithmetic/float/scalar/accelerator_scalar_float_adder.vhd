@@ -42,9 +42,6 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
-use ieee.math_real.all;
-use ieee.float_pkg.all;
-
 use work.accelerator_arithmetic_vhdl_pkg.all;
 
 entity accelerator_scalar_float_adder is
@@ -95,14 +92,17 @@ architecture accelerator_scalar_float_adder_architecture of accelerator_scalar_f
   signal adder_ctrl_fsm_int : adder_ctrl_fsm;
 
   -- Data Internal
-  signal data_a_int : real;
-  signal data_b_int : real;
+  signal operation_int : std_logic;
+  signal data_a_int : ann_word;
+  signal data_b_int : ann_word;
 
 begin
 
   ctrl_fsm : process (CLK, RST)
   begin
     if(RST = '0') then
+      adder_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT <= ZERO_DATA;
 
@@ -112,8 +112,8 @@ begin
       READY <= '0';
 
       -- Data Internal
-      data_a_int <= ZERO_REAL;
-      data_b_int <= ZERO_REAL;
+      data_a_int <= ZERO_DATA;
+      data_b_int <= ZERO_DATA;
 
     elsif rising_edge(CLK) then
 
@@ -124,8 +124,9 @@ begin
 
           if (START = '1') then
             -- Data Internal
-            data_a_int <= to_real(to_float(DATA_A_IN, float64'high, -float64'low));
-            data_b_int <= to_real(to_float(DATA_B_IN, float64'high, -float64'low));
+            operation_int <= OPERATION;
+            data_a_int <= DATA_A_IN;
+            data_b_int <= DATA_B_IN;
 
             -- FSM Control
             adder_ctrl_fsm_int <= ENDER_STATE;
@@ -134,10 +135,10 @@ begin
         when ENDER_STATE =>
 
           -- Data Outputs
-          if (OPERATION = '1') then
-            DATA_OUT <= std_logic_vector(to_float(data_a_int-data_b_int, float64'high, -float64'low));
+          if (operation_int = '1') then
+            DATA_OUT <= fp_sub(data_a_int, data_b_int);
           else
-            DATA_OUT <= std_logic_vector(to_float(data_a_int+data_b_int, float64'high, -float64'low));
+            DATA_OUT <= fp_add(data_a_int, data_b_int);
           end if;
 
           OVERFLOW_OUT <= '0';

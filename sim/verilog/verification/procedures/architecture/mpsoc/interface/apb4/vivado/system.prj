@@ -1,0 +1,14 @@
+sv work ../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_arithmetic_verilog_pkg.sv
+sv work ../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_math_verilog_pkg.sv
+sv work ../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_core_verilog_pkg.sv
+sv work ../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_ann_controller_verilog_pkg.sv
+sv work ../../../../../../../../../rtl/verilog/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.sv
+sv work ../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/top/accelerator_controller.sv
+sv work ../../../../../../../../../rtl/verilog/code/architecture/pu/common/accelerator_pu.sv
+sv work ../../../../../../../../../rtl/verilog/code/architecture/mpsoc/common/accelerator_mpsoc.sv
+sv work ../../../../../../../../../rtl/verilog/code/architecture/mpsoc/interface/apb4/accelerator_mpsoc_apb4.sv
+sv work ../../../../../../../../../verification/procedures/verilog/library/ann_accelerator_vectors.sv
+sv work ../../../../../../../../../verification/procedures/verilog/application/architecture/mpsoc/common/ann_accelerator_mpsoc_steps.sv
+sv work ../../../../../../../../../verification/procedures/verilog/application/architecture/mpsoc/interface/apb4/ann_accelerator_mpsoc_apb4_design.sv
+sv work ../../../../../../../../../verification/procedures/verilog/library/architecture/mpsoc/common/ann_accelerator_mpsoc_procedures_clock.sv
+sv work ../../../../../../../../../verification/procedures/verilog/library/architecture/mpsoc/interface/apb4/ann_accelerator_mpsoc_apb4_procedures_testbench.sv

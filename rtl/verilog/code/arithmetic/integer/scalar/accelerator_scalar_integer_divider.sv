@@ -54,147 +54,78 @@ module accelerator_scalar_integer_divider #(
   input [DATA_SIZE-1:0] DATA_B_IN,
 
   output reg [DATA_SIZE-1:0] DATA_OUT,
-  output reg [DATA_SIZE-1:0] REST_OUT
+  output reg [DATA_SIZE-1:0] REMAINDER_OUT
 );
 
   //////////////////////////////////////////////////////////////////////////////
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
-  parameter [2:0] STARTER_STATE = 0;
-  parameter [2:0] SET_DATA_B_STATE = 1;
-  parameter [2:0] REDUCE_DATA_B_STATE = 2;
-  parameter [2:0] SET_PRODUCT_OUT_STATE = 3;
-  parameter [2:0] ENDER_STATE = 4;
+  typedef enum logic [0:0] {
+    STARTER_STATE,
+    ENDER_STATE
+  } divider_ctrl_fsm;
 
   //////////////////////////////////////////////////////////////////////////////
   // Constants
   //////////////////////////////////////////////////////////////////////////////
-
-  parameter ZERO_CONTROL = 0;
-  parameter ONE_CONTROL = 1;
-  parameter TWO_CONTROL = 2;
-  parameter THREE_CONTROL = 3;
-
-  parameter ZERO_DATA = 0;
-  parameter ONE_DATA = 1;
-  parameter TWO_DATA = 2;
-  parameter THREE_DATA = 3;
-
-  parameter FULL = 1;
-  parameter EMPTY = 0;
-
-  parameter EULER = 0;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
   // Finite State Machine
-  reg [        2:0] divider_ctrl_fsm_int;
+  divider_ctrl_fsm                 divider_ctrl_fsm_int;
 
   // Data Internal
-  reg [DATA_SIZE:0] u_int;
-  reg [DATA_SIZE:0] v_int;
-
-  reg [DATA_SIZE:0] divider_int;
+  reg [DATA_SIZE-1:0] quotient, divisor, residual;
+  reg negative_q, negative_r;
+  reg [$clog2(DATA_SIZE+1)-1:0] remaining;
+  wire [DATA_SIZE-1:0] trial = (residual << 1) | DATA_SIZE'(quotient[DATA_SIZE-1]);
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  // DATA_OUT = DATA_A_IN / DATA_B_IN
-
-  // CONTROL
-  always @(posedge CLK or posedge RST) begin
-    if (RST == 1'b0) begin
-      // Data Outputs
-      DATA_OUT    <= ZERO_DATA;
-
-      // Control Outputs
-      READY       <= 1'b0;
-
-      // Assignation
-      u_int       <= ZERO_DATA;
-      v_int       <= ZERO_DATA;
-
-      divider_int <= ZERO_DATA;
+  // Restoring division, one quotient bit per clock. The remainder follows A.
+  // Division by zero returns quotient 1 and remainder 0.
+  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+    if (!RST) begin
+      divider_ctrl_fsm_int <= STARTER_STATE;
+      DATA_OUT      <= '0;
+      REMAINDER_OUT <= '0;
+      READY         <= 1'b0;
     end else begin
+      READY <= 1'b0;
       case (divider_ctrl_fsm_int)
-        STARTER_STATE: begin  // STEP 0
-          // Control Outputs
-          READY <= 1'b0;
-
-          if (START == 1'b1) begin
-            // Assignation
-            u_int <= {1'b0, DATA_A_IN};
-            v_int <= {1'b0, DATA_B_IN};
-
-            if (DATA_A_IN[0] == 1'b1) begin
-              divider_int <= {1'b0, DATA_B_IN};
-            end else begin
-              divider_int <= ZERO_DATA;
-            end
-
-            // FSM Control
-            divider_ctrl_fsm_int <= SET_DATA_B_STATE;
+        STARTER_STATE: begin
+          if (START) begin
+            quotient   <= DATA_A_IN[DATA_SIZE-1] ? -DATA_A_IN : DATA_A_IN;
+            divisor    <= DATA_B_IN[DATA_SIZE-1] ? -DATA_B_IN : DATA_B_IN;
+            residual   <= '0;
+            negative_q <= DATA_A_IN[DATA_SIZE-1] ^ DATA_B_IN[DATA_SIZE-1];
+            negative_r <= DATA_A_IN[DATA_SIZE-1];
+            remaining  <= $clog2(DATA_SIZE+1)'(DATA_SIZE);
+            divider_ctrl_fsm_int <= ENDER_STATE;
           end
         end
-        SET_DATA_B_STATE: begin  // STEP 1
-          // Assignation
-          u_int <= u_int;
-          v_int <= v_int;
 
-          // FSM Control
-          if (v_int < {1'b0, REST_OUT}) begin
-            divider_ctrl_fsm_int <= SET_PRODUCT_OUT_STATE;
-          end else begin
-            divider_ctrl_fsm_int <= REDUCE_DATA_B_STATE;
-          end
-        end
-        REDUCE_DATA_B_STATE: begin  // STEP 2
-          if (v_int < {1'b0, REST_OUT}) begin
-            // FSM Control
-            divider_ctrl_fsm_int <= SET_PRODUCT_OUT_STATE;
-          end else begin
-            // Assignation
-            v_int <= (v_int - {1'b0, REST_OUT});
-          end
-        end
-        SET_PRODUCT_OUT_STATE: begin  // STEP 3
-          // Assignation
-          if (u_int[0] == 1'b1) begin
-            if ((divider_int + v_int) < {1'b0, REST_OUT}) begin
-              divider_int <= (divider_int + v_int);
-            end else begin
-              divider_int <= (divider_int + v_int - {1'b0, REST_OUT});
-            end
-          end else begin
-            if (divider_int >= {1'b0, REST_OUT}) begin
-              divider_int <= (divider_int - REST_OUT);
-            end
-          end
-          // FSM Control
-          divider_ctrl_fsm_int <= ENDER_STATE;
-        end
-        ENDER_STATE: begin  // STEP 4
-          if (u_int == {1'b0, ONE_CONTROL}) begin
-            // Data Outputs
-            DATA_OUT             <= divider_int[DATA_SIZE-1:0];
-
-            // Control Outputs
-            READY                <= 1'b1;
-
-            // FSM Control
+        ENDER_STATE: begin
+          if (divisor == 0) begin
+            DATA_OUT      <= 1;
+            REMAINDER_OUT <= '0;
+            READY         <= 1'b1;
+            divider_ctrl_fsm_int <= STARTER_STATE;
+          end else if (remaining == 0) begin
+            DATA_OUT      <= negative_q ? -quotient : quotient;
+            REMAINDER_OUT <= negative_r ? -residual : residual;
+            READY         <= 1'b1;
             divider_ctrl_fsm_int <= STARTER_STATE;
           end else begin
-            // FSM Control
-            divider_ctrl_fsm_int <= SET_DATA_B_STATE;
+            quotient <= (quotient << 1) | DATA_SIZE'(trial >= divisor);
+            residual <= trial >= divisor ? trial - divisor : trial;
+            remaining <= remaining - 1'b1;
           end
-        end
-        default: begin
-          // FSM Control
-          divider_ctrl_fsm_int <= STARTER_STATE;
         end
       endcase
     end

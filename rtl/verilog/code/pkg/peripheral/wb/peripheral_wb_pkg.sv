@@ -47,8 +47,11 @@ package peripheral_wb_pkg;
   localparam CLASSIC_CYCLE = 1'b0;
   localparam BURST_CYCLE = 1'b1;
 
-  localparam READ = 1'b0;
-  localparam WRITE = 1'b1;
+  localparam READING = 1'b0;
+  localparam WRITING = 1'b1;
+
+  localparam READ = READING;
+  localparam WRITE = WRITING;
 
   localparam [2:0] CTI_CLASSIC = 3'b000;
   localparam [2:0] CTI_CONST_BURST = 3'b001;
@@ -64,14 +67,14 @@ package peripheral_wb_pkg;
   // Functions
   //////////////////////////////////////////////////////////////////////////////
 
-  function get_cycle_type;
+  function automatic get_cycle_type;
     input [2:0] cti;
     begin
       get_cycle_type = (cti === CTI_CLASSIC) ? CLASSIC_CYCLE : BURST_CYCLE;
     end
   endfunction
 
-  function wb_is_last;
+  function automatic wb_is_last;
     input [2:0] cti;
     begin
       case (cti)
@@ -79,15 +82,15 @@ package peripheral_wb_pkg;
         CTI_CONST_BURST:  wb_is_last = 1'b0;
         CTI_INC_BURST:    wb_is_last = 1'b0;
         CTI_END_OF_BURST: wb_is_last = 1'b1;
-        default:          $display("%d : Illegal Wishbone B3 cycle type (%b)", $time, cti);
+        default:          wb_is_last = 1'b0;
       endcase
     end
   endfunction
 
-  function [31:0] wb_next_adr;
+  function automatic [31:0] wb_next_adr;
     input [31:0] adr_i;
     input [2:0] cti_i;
-    input [2:0] bte_i;
+    input [1:0] bte_i;
 
     input integer dw;
 

@@ -113,11 +113,9 @@ architecture accelerator_scalar_fixed_multiplier_architecture of accelerator_sca
   signal multiplier_ctrl_fsm_int : multiplier_ctrl_fsm;
 
   -- Data Internal
+  signal latched_b : std_logic_vector(MANTISSA_SIZE downto 0);
   signal data_a_in_mantissa_int : std_logic_vector(MANTISSA_SIZE downto 0);
-  signal data_b_in_mantissa_int : std_logic_vector(MANTISSA_SIZE downto 0);
 
-  signal data_a_in_exponent_int : std_logic_vector(EXPONENT_SIZE-1 downto 0);
-  signal data_b_in_exponent_int : std_logic_vector(EXPONENT_SIZE-1 downto 0);
 
   signal data_a_in_sign_int : std_logic;
   signal data_b_in_sign_int : std_logic;
@@ -136,16 +134,16 @@ architecture accelerator_scalar_fixed_multiplier_architecture of accelerator_sca
   signal data_sign_int : std_logic;
 
   -- Control Internal
-  signal index_loop : integer;
+  signal index_loop : integer range 0 to MANTISSA_SIZE+1;
+  signal operand_a, operand_b : std_logic_vector(DATA_SIZE-1 downto 0);
 
 begin
 
   -- Data Internal
-  data_a_in_mantissa_int <= '1' & DATA_A_IN(MANTISSA_SIZE-1 downto 0);
-  data_b_in_mantissa_int <= '1' & DATA_B_IN(MANTISSA_SIZE-1 downto 0);
+  latched_b <= '1' & operand_b(MANTISSA_SIZE-1 downto 0);
 
-  data_a_in_exponent_int <= DATA_A_IN(DATA_SIZE-2 downto MANTISSA_SIZE);
-  data_b_in_exponent_int <= DATA_B_IN(DATA_SIZE-2 downto MANTISSA_SIZE);
+  data_a_in_mantissa_int <= '1' & DATA_A_IN(MANTISSA_SIZE-1 downto 0);
+
 
   data_a_in_sign_int <= DATA_A_IN(DATA_SIZE-1);
   data_b_in_sign_int <= DATA_B_IN(DATA_SIZE-1);
@@ -153,6 +151,8 @@ begin
   ctrl_fsm : process (CLK, RST)
   begin
     if (RST = '0') then
+      multiplier_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       OVERFLOW_OUT <= '0';
 
@@ -178,8 +178,13 @@ begin
         when STARTER_STATE =>
           -- Control Outputs
           READY <= '0';
+          OVERFLOW_OUT <= '0';
 
           if (START = '1') then
+            -- Hold both operands across the iterative operation.
+            operand_a <= DATA_A_IN;
+            operand_b <= DATA_B_IN;
+
             -- Data Internal
             data_product_int  <= ZERO_PADDING & data_a_in_mantissa_int;
             data_mantissa_int <= ZERO_PRODUCT;
@@ -195,7 +200,7 @@ begin
 
         when OPERATION_STATE =>
 
-          if (unsigned(data_a_in_exponent_int) = unsigned(EXPONENT_FULL) or unsigned(data_b_in_exponent_int) = unsigned(EXPONENT_FULL)) then
+          if (unsigned(operand_a(DATA_SIZE-2 downto MANTISSA_SIZE)) = unsigned(EXPONENT_FULL) or unsigned(operand_b(DATA_SIZE-2 downto MANTISSA_SIZE)) = unsigned(EXPONENT_FULL)) then
             -- Control Outputs
             READY <= '1';
 
@@ -206,7 +211,7 @@ begin
 
             -- FSM Control
             multiplier_ctrl_fsm_int <= STARTER_STATE;
-          elsif (unsigned(data_a_in_exponent_int) = unsigned(EXPONENT_EMPTY) or unsigned(data_b_in_exponent_int) = unsigned(EXPONENT_EMPTY)) then
+          elsif (unsigned(operand_a(DATA_SIZE-2 downto MANTISSA_SIZE)) = unsigned(EXPONENT_EMPTY) or unsigned(operand_b(DATA_SIZE-2 downto MANTISSA_SIZE)) = unsigned(EXPONENT_EMPTY)) then
             -- Control Outputs
             READY <= '1';
 
@@ -219,7 +224,7 @@ begin
             multiplier_ctrl_fsm_int <= STARTER_STATE;
           else
             -- Data Internal
-            if data_b_in_mantissa_int(index_loop) = '1' then
+            if latched_b(index_loop) = '1' then
               data_mantissa_int <= std_logic_vector(unsigned(data_mantissa_int)+unsigned(data_product_int));
             end if;
 
@@ -235,11 +240,11 @@ begin
           if (data_mantissa_int(2*MANTISSA_SIZE+1) = '1') then
             data_out_mantissa_int <= std_logic_vector(unsigned(data_mantissa_int(2*MANTISSA_SIZE downto MANTISSA_SIZE+1))+(unsigned(ZERO_MANTISSA) & data_mantissa_int(MANTISSA_SIZE)));
 
-            data_exponent_int <= std_logic_vector(('0' & unsigned(data_a_in_exponent_int))+('0' & unsigned(data_b_in_exponent_int))+unsigned(ONE_EXPONENT)-unsigned(BIAS_EXPONENT));
+            data_exponent_int <= std_logic_vector(('0' & unsigned(operand_a(DATA_SIZE-2 downto MANTISSA_SIZE)))+('0' & unsigned(operand_b(DATA_SIZE-2 downto MANTISSA_SIZE)))+unsigned(ONE_EXPONENT)-unsigned(BIAS_EXPONENT));
           else
             data_out_mantissa_int <= std_logic_vector(unsigned(data_mantissa_int(2*MANTISSA_SIZE-1 downto MANTISSA_SIZE))+(unsigned(ZERO_MANTISSA) & data_mantissa_int(MANTISSA_SIZE-1)));
 
-            data_exponent_int <= std_logic_vector(('0' & unsigned(data_a_in_exponent_int))+('0' & unsigned(data_b_in_exponent_int))-unsigned(BIAS_EXPONENT));
+            data_exponent_int <= std_logic_vector(('0' & unsigned(operand_a(DATA_SIZE-2 downto MANTISSA_SIZE)))+('0' & unsigned(operand_b(DATA_SIZE-2 downto MANTISSA_SIZE)))-unsigned(BIAS_EXPONENT));
           end if;
 
           if (index_loop = MANTISSA_SIZE) then
@@ -258,6 +263,7 @@ begin
           -- Data Internal
           if (data_exponent_int(EXPONENT_SIZE downto EXPONENT_SIZE-1) = "10") then
             -- Overflow
+            OVERFLOW_OUT <= '1';
             data_out_exponent_int <= EXPONENT_FULL;
             data_out_mantissa_int <= MANTISSA_EMPTY;
             data_out_sign_int     <= data_sign_int;

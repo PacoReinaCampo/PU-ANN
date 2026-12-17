@@ -114,7 +114,13 @@ architecture accelerator_tensor_convolution_architecture of accelerator_tensor_c
     );
 
   -- Buffer
-  type tensor_buffer is array (CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0) of std_logic_vector(DATA_SIZE-1 downto 0);
+  type tensor_buffer is array (0 to CONTROL_SIZE**3-1) of std_logic_vector(DATA_SIZE-1 downto 0);
+
+  -- Store the innermost axis contiguously in a single memory.
+  function tensor_index(i, j, k : unsigned) return natural is
+  begin
+    return (to_integer(i)*CONTROL_SIZE + to_integer(j))*CONTROL_SIZE + to_integer(k);
+  end function;
 
   ------------------------------------------------------------------------------
   -- Constants
@@ -184,6 +190,8 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      convolution_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT <= ZERO_DATA;
 
@@ -268,7 +276,7 @@ begin
 
           if ((DATA_A_IN_I_ENABLE = '1') and (DATA_A_IN_J_ENABLE = '1') and (DATA_A_IN_K_ENABLE = '1')) then
             -- Data Inputs
-            tensor_a_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_A_IN;
+            tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= DATA_A_IN;
 
             -- Control Internal
             data_a_in_i_convolution_int <= '1';
@@ -278,7 +286,7 @@ begin
 
           if ((DATA_B_IN_I_ENABLE = '1') and (DATA_B_IN_J_ENABLE = '1') and (DATA_B_IN_K_ENABLE = '1')) then
             -- Data Inputs
-            tensor_b_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_B_IN;
+            tensor_b_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= DATA_B_IN;
 
             -- Control Internal
             data_b_in_i_convolution_int <= '1';
@@ -308,7 +316,7 @@ begin
 
           if ((DATA_A_IN_J_ENABLE = '1') and (DATA_A_IN_K_ENABLE = '1')) then
             -- Data Inputs
-            tensor_a_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_A_IN;
+            tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= DATA_A_IN;
 
             -- Control Internal
             data_a_in_j_convolution_int <= '1';
@@ -317,7 +325,7 @@ begin
 
           if ((DATA_B_IN_J_ENABLE = '1') and (DATA_B_IN_K_ENABLE = '1')) then
             -- Data Inputs
-            tensor_b_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_B_IN;
+            tensor_b_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= DATA_B_IN;
 
             -- Control Internal
             data_b_in_j_convolution_int <= '1';
@@ -347,7 +355,7 @@ begin
 
           if (DATA_A_IN_K_ENABLE = '1') then
             -- Data Inputs
-            tensor_a_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_A_IN;
+            tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= DATA_A_IN;
 
             -- Control Internal
             data_a_in_k_convolution_int <= '1';
@@ -355,7 +363,7 @@ begin
 
           if (DATA_B_IN_K_ENABLE = '1') then
             -- Data Inputs
-            tensor_b_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_B_IN;
+            tensor_b_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= DATA_B_IN;
 
             -- Control Internal
             data_b_in_k_convolution_int <= '1';
@@ -431,8 +439,8 @@ begin
         when CLEAN_I_STATE =>           -- STEP 7
 
           -- Data Inputs
-          data_a_in_scalar_float_multiplier <= tensor_a_int(to_integer(unsigned(index_m_loop)), to_integer(unsigned(index_n_loop)), to_integer(unsigned(index_p_loop)));
-          data_b_in_scalar_float_multiplier <= tensor_b_int(to_integer(unsigned(index_i_loop)-unsigned(index_m_loop)), to_integer(unsigned(index_j_loop)-unsigned(index_n_loop)), to_integer(unsigned(index_k_loop)-unsigned(index_p_loop)));
+          data_a_in_scalar_float_multiplier <= tensor_a_int(tensor_index(unsigned(index_m_loop), unsigned(index_n_loop), unsigned(index_p_loop)));
+          data_b_in_scalar_float_multiplier <= tensor_b_int(tensor_index(unsigned(index_i_loop)-unsigned(index_m_loop), unsigned(index_j_loop)-unsigned(index_n_loop), unsigned(index_k_loop)-unsigned(index_p_loop)));
 
           -- Control Outputs
           DATA_I_ENABLE <= '0';
@@ -458,8 +466,8 @@ begin
         when CLEAN_J_STATE =>           -- STEP 8
 
           -- Data Inputs
-          data_a_in_scalar_float_multiplier <= tensor_a_int(to_integer(unsigned(index_m_loop)), to_integer(unsigned(index_n_loop)), to_integer(unsigned(index_p_loop)));
-          data_b_in_scalar_float_multiplier <= tensor_b_int(to_integer(unsigned(index_i_loop)-unsigned(index_m_loop)), to_integer(unsigned(index_j_loop)-unsigned(index_n_loop)), to_integer(unsigned(index_k_loop)-unsigned(index_p_loop)));
+          data_a_in_scalar_float_multiplier <= tensor_a_int(tensor_index(unsigned(index_m_loop), unsigned(index_n_loop), unsigned(index_p_loop)));
+          data_b_in_scalar_float_multiplier <= tensor_b_int(tensor_index(unsigned(index_i_loop)-unsigned(index_m_loop), unsigned(index_j_loop)-unsigned(index_n_loop), unsigned(index_k_loop)-unsigned(index_p_loop)));
 
           -- Control Outputs
           DATA_J_ENABLE <= '0';
@@ -483,8 +491,8 @@ begin
         when CLEAN_K_STATE =>           -- STEP 9
 
           -- Data Inputs
-          data_a_in_scalar_float_multiplier <= tensor_a_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop)));
-          data_b_in_scalar_float_multiplier <= tensor_b_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop)));
+          data_a_in_scalar_float_multiplier <= tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop)));
+          data_b_in_scalar_float_multiplier <= tensor_b_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop)));
 
           -- Control Outputs
           DATA_K_ENABLE <= '0';

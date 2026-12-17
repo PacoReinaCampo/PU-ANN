@@ -9,8 +9,8 @@
 --                  |_|                                                       --
 --                                                                            --
 --                                                                            --
---              Peripheral-NTM for MPSoC                                      --
---              Neural Turing Machine for MPSoC                               --
+--              Peripheral-ANN for MPSoC                                      --
+--              Artificial Neural Network for MPSoC                           --
 --                                                                            --
 --------------------------------------------------------------------------------
 
@@ -53,7 +53,7 @@ package model_ann_controller_vhdl_pkg is
   ------------------------------------------------------------------------------
 
   ------------------------------------------------------------------------------
-  -- COMPOMENTS
+  -- COMPONENTS
   ------------------------------------------------------------------------------
 
   component model_masked_multi_head_attention is
@@ -70,48 +70,97 @@ package model_ann_controller_vhdl_pkg is
       START : in  std_logic;
       READY : out std_logic;
 
-      K_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      K_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      K_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      W_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      W_IN_X_ENABLE : in std_logic;       -- for x in 0 to X-1
 
-      Q_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      Q_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      Q_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      W_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      W_OUT_X_ENABLE : out std_logic;     -- for x in 0 to X-1
 
-      V_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      V_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      V_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      K_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      K_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      K_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
 
-      M_IN_M_ENABLE : in std_logic;     -- for n in 0 to N-1
-      M_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
+      K_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      K_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      K_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
 
-      W_OH_IN_L_ENABLE : in std_logic;  -- for l in 0 to L-1
-      W_OH_IN_D_ENABLE : in std_logic;  -- for d in 0 to D-1
+      D_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      D_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      D_IN_M_ENABLE : in std_logic;       -- for m in 0 to M-1
 
-      X_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      X_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
+      D_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      D_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      D_OUT_M_ENABLE : out std_logic;     -- for m in 0 to M-1
 
-      Y_OUT_N_ENABLE : in std_logic;    -- for n in 0 to N-1
-      Y_OUT_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      U_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      U_IN_P_ENABLE : in std_logic;       -- for p in 0 to L-1
+
+      U_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      U_OUT_P_ENABLE : out std_logic;     -- for p in 0 to L-1
+
+      V_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      V_IN_S_ENABLE : in std_logic;       -- for s in 0 to S-1
+
+      V_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      V_OUT_S_ENABLE : out std_logic;     -- for s in 0 to S-1
+
+      B_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      B_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
+
+      X_IN_ENABLE : in std_logic;         -- for x in 0 to X-1
+
+      X_OUT_ENABLE : out std_logic;       -- for x in 0 to X-1
+
+      R_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      R_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      R_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      R_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      RHO_IN_I_ENABLE : in std_logic;     -- for i in 0 to R-1 (read heads flow)
+      RHO_IN_M_ENABLE : in std_logic;     -- for m in 0 to M-1
+
+      RHO_OUT_I_ENABLE : out std_logic;   -- for i in 0 to R-1 (read heads flow)
+      RHO_OUT_M_ENABLE : out std_logic;   -- for m in 0 to M-1
+
+      XI_IN_ENABLE : in std_logic;        -- for s in 0 to S-1
+
+      XI_OUT_ENABLE : out std_logic;      -- for s in 0 to S-1
+
+      H_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      H_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
       -- DATA
-      SIZE_N_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_D_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_V_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_H_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_X_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_W_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_R_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_S_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
 
+      W_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      D_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
       K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      Q_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      U_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
       V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      M_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      X_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      R_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      RHO_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      H_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      W_OH_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      W_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      D_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      B_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
 
-      X_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-
-      Y_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
+      H_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
       );
   end component;
 
@@ -129,42 +178,97 @@ package model_ann_controller_vhdl_pkg is
       START : in  std_logic;
       READY : out std_logic;
 
-      K_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      K_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      K_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      W_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      W_IN_X_ENABLE : in std_logic;       -- for x in 0 to X-1
 
-      Q_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      Q_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      Q_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      W_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      W_OUT_X_ENABLE : out std_logic;     -- for x in 0 to X-1
 
-      V_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      V_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      V_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      K_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      K_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      K_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
 
-      M_IN_M_ENABLE : in std_logic;     -- for n in 0 to N-1
-      M_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
+      K_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      K_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      K_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
 
-      X_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      X_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
+      D_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      D_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      D_IN_M_ENABLE : in std_logic;       -- for m in 0 to M-1
 
-      U_OUT_N_ENABLE : in std_logic;    -- for n in 0 to N-1
-      U_OUT_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      D_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      D_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      D_OUT_M_ENABLE : out std_logic;     -- for m in 0 to M-1
+
+      U_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      U_IN_P_ENABLE : in std_logic;       -- for p in 0 to L-1
+
+      U_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      U_OUT_P_ENABLE : out std_logic;     -- for p in 0 to L-1
+
+      V_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      V_IN_S_ENABLE : in std_logic;       -- for s in 0 to S-1
+
+      V_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      V_OUT_S_ENABLE : out std_logic;     -- for s in 0 to S-1
+
+      B_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      B_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
+
+      X_IN_ENABLE : in std_logic;         -- for x in 0 to X-1
+
+      X_OUT_ENABLE : out std_logic;       -- for x in 0 to X-1
+
+      R_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      R_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      R_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      R_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      RHO_IN_I_ENABLE : in std_logic;     -- for i in 0 to R-1 (read heads flow)
+      RHO_IN_M_ENABLE : in std_logic;     -- for m in 0 to M-1
+
+      RHO_OUT_I_ENABLE : out std_logic;   -- for i in 0 to R-1 (read heads flow)
+      RHO_OUT_M_ENABLE : out std_logic;   -- for m in 0 to M-1
+
+      XI_IN_ENABLE : in std_logic;        -- for s in 0 to S-1
+
+      XI_OUT_ENABLE : out std_logic;      -- for s in 0 to S-1
+
+      H_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      H_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
       -- DATA
-      SIZE_N_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_D_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_V_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_X_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_W_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_R_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_S_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
 
+      W_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      D_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
       K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      Q_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      U_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
       V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      M_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      X_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      R_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      RHO_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      H_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      X_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      W_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      D_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      B_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
 
-      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
+      H_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
       );
   end component;
 
@@ -182,43 +286,97 @@ package model_ann_controller_vhdl_pkg is
       START : in  std_logic;
       READY : out std_logic;
 
-      K_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      K_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      K_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      W_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      W_IN_X_ENABLE : in std_logic;       -- for x in 0 to X-1
 
-      Q_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      Q_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      Q_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      W_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      W_OUT_X_ENABLE : out std_logic;     -- for x in 0 to X-1
 
-      V_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      V_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      V_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      K_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      K_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      K_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
 
-      W_OH_IN_L_ENABLE : in std_logic;  -- for l in 0 to L-1
-      W_OH_IN_D_ENABLE : in std_logic;  -- for d in 0 to D-1
+      K_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      K_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      K_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
 
-      X_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      X_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
+      D_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      D_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      D_IN_M_ENABLE : in std_logic;       -- for m in 0 to M-1
 
-      Y_OUT_N_ENABLE : in std_logic;    -- for n in 0 to N-1
-      Y_OUT_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      D_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      D_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      D_OUT_M_ENABLE : out std_logic;     -- for m in 0 to M-1
+
+      U_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      U_IN_P_ENABLE : in std_logic;       -- for p in 0 to L-1
+
+      U_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      U_OUT_P_ENABLE : out std_logic;     -- for p in 0 to L-1
+
+      V_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      V_IN_S_ENABLE : in std_logic;       -- for s in 0 to S-1
+
+      V_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      V_OUT_S_ENABLE : out std_logic;     -- for s in 0 to S-1
+
+      B_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      B_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
+
+      X_IN_ENABLE : in std_logic;         -- for x in 0 to X-1
+
+      X_OUT_ENABLE : out std_logic;       -- for x in 0 to X-1
+
+      R_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      R_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      R_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      R_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      RHO_IN_I_ENABLE : in std_logic;     -- for i in 0 to R-1 (read heads flow)
+      RHO_IN_M_ENABLE : in std_logic;     -- for m in 0 to M-1
+
+      RHO_OUT_I_ENABLE : out std_logic;   -- for i in 0 to R-1 (read heads flow)
+      RHO_OUT_M_ENABLE : out std_logic;   -- for m in 0 to M-1
+
+      XI_IN_ENABLE : in std_logic;        -- for s in 0 to S-1
+
+      XI_OUT_ENABLE : out std_logic;      -- for s in 0 to S-1
+
+      H_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      H_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
       -- DATA
-      SIZE_N_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_D_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_V_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_H_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_X_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_W_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_R_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_S_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
 
+      W_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      D_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
       K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      Q_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      U_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
       V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      W_OH_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      X_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      R_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      RHO_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      H_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      X_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      W_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      D_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      B_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
 
-      Y_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
+      H_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
       );
   end component;
 
@@ -236,37 +394,97 @@ package model_ann_controller_vhdl_pkg is
       START : in  std_logic;
       READY : out std_logic;
 
-      K_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      K_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      K_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      W_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      W_IN_X_ENABLE : in std_logic;       -- for x in 0 to X-1
 
-      Q_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      Q_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      Q_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      W_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      W_OUT_X_ENABLE : out std_logic;     -- for x in 0 to X-1
 
-      V_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      V_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      V_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      K_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      K_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      K_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
 
-      X_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      X_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
+      K_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      K_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      K_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
 
-      U_OUT_N_ENABLE : in std_logic;    -- for n in 0 to N-1
-      U_OUT_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      D_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      D_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      D_IN_M_ENABLE : in std_logic;       -- for m in 0 to M-1
+
+      D_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      D_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      D_OUT_M_ENABLE : out std_logic;     -- for m in 0 to M-1
+
+      U_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      U_IN_P_ENABLE : in std_logic;       -- for p in 0 to L-1
+
+      U_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      U_OUT_P_ENABLE : out std_logic;     -- for p in 0 to L-1
+
+      V_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      V_IN_S_ENABLE : in std_logic;       -- for s in 0 to S-1
+
+      V_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      V_OUT_S_ENABLE : out std_logic;     -- for s in 0 to S-1
+
+      B_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      B_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
+
+      X_IN_ENABLE : in std_logic;         -- for x in 0 to X-1
+
+      X_OUT_ENABLE : out std_logic;       -- for x in 0 to X-1
+
+      R_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      R_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      R_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      R_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      RHO_IN_I_ENABLE : in std_logic;     -- for i in 0 to R-1 (read heads flow)
+      RHO_IN_M_ENABLE : in std_logic;     -- for m in 0 to M-1
+
+      RHO_OUT_I_ENABLE : out std_logic;   -- for i in 0 to R-1 (read heads flow)
+      RHO_OUT_M_ENABLE : out std_logic;   -- for m in 0 to M-1
+
+      XI_IN_ENABLE : in std_logic;        -- for s in 0 to S-1
+
+      XI_OUT_ENABLE : out std_logic;      -- for s in 0 to S-1
+
+      H_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      H_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
       -- DATA
-      SIZE_N_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_D_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_V_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_X_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_W_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_R_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_S_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
 
+      W_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      D_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
       K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      Q_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      U_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
       V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      X_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      X_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      R_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      RHO_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      H_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
+      W_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      D_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      B_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+
+      H_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
       );
   end component;
 
@@ -288,66 +506,97 @@ package model_ann_controller_vhdl_pkg is
       START : in  std_logic;
       READY : out std_logic;
 
-      W_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      W_IN_X_ENABLE : in std_logic;     -- for x in 0 to X-1
+      W_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      W_IN_X_ENABLE : in std_logic;       -- for x in 0 to X-1
 
-      K_IN_R_ENABLE : in std_logic;     -- for r in 0 to R-1
-      K_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      K_IN_W_ENABLE : in std_logic;     -- for w in 0 to W-1
+      W_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      W_OUT_X_ENABLE : out std_logic;     -- for x in 0 to X-1
 
-      V_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      V_IN_S_ENABLE : in std_logic;     -- for s in 0 to S-1
+      K_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      K_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      K_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
 
-      D_IN_R_ENABLE : in std_logic;     -- for r in 0 to R-1
-      D_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      D_IN_P_ENABLE : in std_logic;     -- for p in 0 to P-1
+      K_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      K_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      K_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
 
-      X_IN_L_ENABLE : in std_logic;     -- for l in 0 to L-1
-      X_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      X_IN_X_ENABLE : in std_logic;     -- for x in 0 to X-1
+      D_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      D_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      D_IN_M_ENABLE : in std_logic;       -- for m in 0 to M-1
 
-      R_IN_L_ENABLE : in std_logic;     -- for l in 0 to L-1
-      R_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      R_IN_R_ENABLE : in std_logic;     -- for r in 0 to R-1
-      R_IN_W_ENABLE : in std_logic;     -- for w in 0 to W-1
+      D_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      D_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      D_OUT_M_ENABLE : out std_logic;     -- for m in 0 to M-1
 
-      XI_IN_L_ENABLE : in std_logic;    -- for l in 0 to L-1
-      XI_IN_N_ENABLE : in std_logic;    -- for n in 0 to N-1
-      XI_IN_S_ENABLE : in std_logic;    -- for s in 0 to S-1
+      U_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      U_IN_P_ENABLE : in std_logic;       -- for p in 0 to L-1
 
-      RHO_IN_L_ENABLE : in std_logic;   -- for l in 0 to L-1
-      RHO_IN_N_ENABLE : in std_logic;   -- for n in 0 to N-1
-      RHO_IN_R_ENABLE : in std_logic;   -- for r in 0 to R-1
-      RHO_IN_P_ENABLE : in std_logic;   -- for p in 0 to P-1
+      U_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      U_OUT_P_ENABLE : out std_logic;     -- for p in 0 to L-1
 
-      X_OUT_L_ENABLE : in std_logic;    -- for l in 0 to L-1
-      X_OUT_N_ENABLE : in std_logic;    -- for n in 0 to N-1
-      X_OUT_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      V_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      V_IN_S_ENABLE : in std_logic;       -- for s in 0 to S-1
+
+      V_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      V_OUT_S_ENABLE : out std_logic;     -- for s in 0 to S-1
+
+      B_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      B_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
+
+      X_IN_ENABLE : in std_logic;         -- for x in 0 to X-1
+
+      X_OUT_ENABLE : out std_logic;       -- for x in 0 to X-1
+
+      R_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      R_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      R_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      R_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      RHO_IN_I_ENABLE : in std_logic;     -- for i in 0 to R-1 (read heads flow)
+      RHO_IN_M_ENABLE : in std_logic;     -- for m in 0 to M-1
+
+      RHO_OUT_I_ENABLE : out std_logic;   -- for i in 0 to R-1 (read heads flow)
+      RHO_OUT_M_ENABLE : out std_logic;   -- for m in 0 to M-1
+
+      XI_IN_ENABLE : in std_logic;        -- for s in 0 to S-1
+
+      XI_OUT_ENABLE : out std_logic;      -- for s in 0 to S-1
+
+      H_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      H_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
       -- DATA
-      SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_N_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_D_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_Q_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_V_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
       SIZE_X_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
       SIZE_W_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
       SIZE_R_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_P_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
       SIZE_S_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
 
       W_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
       D_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      U_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
 
       X_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
       R_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
-      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
       RHO_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      H_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      X_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
+      W_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      D_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      B_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+
+      H_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
       );
   end component;
 
@@ -365,24 +614,97 @@ package model_ann_controller_vhdl_pkg is
       START : in  std_logic;
       READY : out std_logic;
 
-      K_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      K_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      W_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      W_IN_X_ENABLE : in std_logic;       -- for x in 0 to X-1
 
-      X_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      X_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
+      W_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      W_OUT_X_ENABLE : out std_logic;     -- for x in 0 to X-1
 
-      K_OUT_N_ENABLE : in std_logic;    -- for n in 0 to N-1
-      K_OUT_K_ENABLE : in std_logic;    -- for k in 0 to K-1
+      K_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      K_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      K_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      K_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      K_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      K_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      D_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      D_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      D_IN_M_ENABLE : in std_logic;       -- for m in 0 to M-1
+
+      D_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      D_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      D_OUT_M_ENABLE : out std_logic;     -- for m in 0 to M-1
+
+      U_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      U_IN_P_ENABLE : in std_logic;       -- for p in 0 to L-1
+
+      U_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      U_OUT_P_ENABLE : out std_logic;     -- for p in 0 to L-1
+
+      V_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      V_IN_S_ENABLE : in std_logic;       -- for s in 0 to S-1
+
+      V_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      V_OUT_S_ENABLE : out std_logic;     -- for s in 0 to S-1
+
+      B_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      B_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
+
+      X_IN_ENABLE : in std_logic;         -- for x in 0 to X-1
+
+      X_OUT_ENABLE : out std_logic;       -- for x in 0 to X-1
+
+      R_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      R_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      R_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      R_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      RHO_IN_I_ENABLE : in std_logic;     -- for i in 0 to R-1 (read heads flow)
+      RHO_IN_M_ENABLE : in std_logic;     -- for m in 0 to M-1
+
+      RHO_OUT_I_ENABLE : out std_logic;   -- for i in 0 to R-1 (read heads flow)
+      RHO_OUT_M_ENABLE : out std_logic;   -- for m in 0 to M-1
+
+      XI_IN_ENABLE : in std_logic;        -- for s in 0 to S-1
+
+      XI_OUT_ENABLE : out std_logic;      -- for s in 0 to S-1
+
+      H_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      H_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
       -- DATA
-      SIZE_N_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_D_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_X_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_W_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_R_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_S_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
 
+      W_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      D_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
       K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      X_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      U_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
+      X_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      R_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      RHO_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      H_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+
+      W_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      D_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      B_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+
+      H_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
       );
   end component;
 
@@ -400,24 +722,97 @@ package model_ann_controller_vhdl_pkg is
       START : in  std_logic;
       READY : out std_logic;
 
-      Q_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      Q_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      W_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      W_IN_X_ENABLE : in std_logic;       -- for x in 0 to X-1
 
-      X_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      X_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
+      W_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      W_OUT_X_ENABLE : out std_logic;     -- for x in 0 to X-1
 
-      K_OUT_N_ENABLE : in std_logic;    -- for n in 0 to N-1
-      K_OUT_K_ENABLE : in std_logic;    -- for k in 0 to K-1
+      K_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      K_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      K_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      K_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      K_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      K_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      D_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      D_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      D_IN_M_ENABLE : in std_logic;       -- for m in 0 to M-1
+
+      D_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      D_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      D_OUT_M_ENABLE : out std_logic;     -- for m in 0 to M-1
+
+      U_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      U_IN_P_ENABLE : in std_logic;       -- for p in 0 to L-1
+
+      U_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      U_OUT_P_ENABLE : out std_logic;     -- for p in 0 to L-1
+
+      V_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      V_IN_S_ENABLE : in std_logic;       -- for s in 0 to S-1
+
+      V_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      V_OUT_S_ENABLE : out std_logic;     -- for s in 0 to S-1
+
+      B_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      B_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
+
+      X_IN_ENABLE : in std_logic;         -- for x in 0 to X-1
+
+      X_OUT_ENABLE : out std_logic;       -- for x in 0 to X-1
+
+      R_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      R_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      R_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      R_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      RHO_IN_I_ENABLE : in std_logic;     -- for i in 0 to R-1 (read heads flow)
+      RHO_IN_M_ENABLE : in std_logic;     -- for m in 0 to M-1
+
+      RHO_OUT_I_ENABLE : out std_logic;   -- for i in 0 to R-1 (read heads flow)
+      RHO_OUT_M_ENABLE : out std_logic;   -- for m in 0 to M-1
+
+      XI_IN_ENABLE : in std_logic;        -- for s in 0 to S-1
+
+      XI_OUT_ENABLE : out std_logic;      -- for s in 0 to S-1
+
+      H_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      H_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
       -- DATA
-      SIZE_N_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_D_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_X_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_W_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_R_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_S_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
 
-      Q_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      X_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      W_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      D_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      U_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
+      X_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      R_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      RHO_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      H_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+
+      W_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      D_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      B_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+
+      H_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
       );
   end component;
 
@@ -435,24 +830,97 @@ package model_ann_controller_vhdl_pkg is
       START : in  std_logic;
       READY : out std_logic;
 
-      V_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      V_IN_V_ENABLE : in std_logic;     -- for v in 0 to V-1
+      W_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      W_IN_X_ENABLE : in std_logic;       -- for x in 0 to X-1
 
-      X_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      X_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
+      W_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      W_OUT_X_ENABLE : out std_logic;     -- for x in 0 to X-1
 
-      V_OUT_N_ENABLE : in std_logic;    -- for n in 0 to N-1
-      V_OUT_V_ENABLE : in std_logic;    -- for v in 0 to V-1
+      K_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      K_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      K_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      K_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      K_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      K_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      D_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      D_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      D_IN_M_ENABLE : in std_logic;       -- for m in 0 to M-1
+
+      D_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      D_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      D_OUT_M_ENABLE : out std_logic;     -- for m in 0 to M-1
+
+      U_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      U_IN_P_ENABLE : in std_logic;       -- for p in 0 to L-1
+
+      U_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      U_OUT_P_ENABLE : out std_logic;     -- for p in 0 to L-1
+
+      V_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      V_IN_S_ENABLE : in std_logic;       -- for s in 0 to S-1
+
+      V_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      V_OUT_S_ENABLE : out std_logic;     -- for s in 0 to S-1
+
+      B_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      B_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
+
+      X_IN_ENABLE : in std_logic;         -- for x in 0 to X-1
+
+      X_OUT_ENABLE : out std_logic;       -- for x in 0 to X-1
+
+      R_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      R_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      R_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      R_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      RHO_IN_I_ENABLE : in std_logic;     -- for i in 0 to R-1 (read heads flow)
+      RHO_IN_M_ENABLE : in std_logic;     -- for m in 0 to M-1
+
+      RHO_OUT_I_ENABLE : out std_logic;   -- for i in 0 to R-1 (read heads flow)
+      RHO_OUT_M_ENABLE : out std_logic;   -- for m in 0 to M-1
+
+      XI_IN_ENABLE : in std_logic;        -- for s in 0 to S-1
+
+      XI_OUT_ENABLE : out std_logic;      -- for s in 0 to S-1
+
+      H_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      H_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
       -- DATA
-      SIZE_N_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_D_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_V_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_X_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_W_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_R_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_S_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
 
+      W_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      D_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      U_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
       V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      X_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
+      X_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      R_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      RHO_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      H_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+
+      W_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      D_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      B_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+
+      H_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
       );
   end component;
 
@@ -474,27 +942,97 @@ package model_ann_controller_vhdl_pkg is
       START : in  std_logic;
       READY : out std_logic;
 
-      Z_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      Z_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
+      W_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      W_IN_X_ENABLE : in std_logic;       -- for x in 0 to X-1
 
-      GAMMA_IN_N_ENABLE : in std_logic;  -- for n in 0 to N-1
-      GAMMA_IN_D_ENABLE : in std_logic;  -- for d in 0 to D-1
+      W_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      W_OUT_X_ENABLE : out std_logic;     -- for x in 0 to X-1
 
-      BETA_IN_N_ENABLE : in std_logic;  -- for n in 0 to N-1
-      BETA_IN_D_ENABLE : in std_logic;  -- for d in 0 to D-1
+      K_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      K_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      K_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
 
-      N_OUT_N_ENABLE : in std_logic;    -- for n in 0 to N-1
-      N_OUT_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      K_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      K_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      K_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      D_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      D_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      D_IN_M_ENABLE : in std_logic;       -- for m in 0 to M-1
+
+      D_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      D_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      D_OUT_M_ENABLE : out std_logic;     -- for m in 0 to M-1
+
+      U_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      U_IN_P_ENABLE : in std_logic;       -- for p in 0 to L-1
+
+      U_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      U_OUT_P_ENABLE : out std_logic;     -- for p in 0 to L-1
+
+      V_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      V_IN_S_ENABLE : in std_logic;       -- for s in 0 to S-1
+
+      V_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      V_OUT_S_ENABLE : out std_logic;     -- for s in 0 to S-1
+
+      B_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      B_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
+
+      X_IN_ENABLE : in std_logic;         -- for x in 0 to X-1
+
+      X_OUT_ENABLE : out std_logic;       -- for x in 0 to X-1
+
+      R_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      R_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      R_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      R_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      RHO_IN_I_ENABLE : in std_logic;     -- for i in 0 to R-1 (read heads flow)
+      RHO_IN_M_ENABLE : in std_logic;     -- for m in 0 to M-1
+
+      RHO_OUT_I_ENABLE : out std_logic;   -- for i in 0 to R-1 (read heads flow)
+      RHO_OUT_M_ENABLE : out std_logic;   -- for m in 0 to M-1
+
+      XI_IN_ENABLE : in std_logic;        -- for s in 0 to S-1
+
+      XI_OUT_ENABLE : out std_logic;      -- for s in 0 to S-1
+
+      H_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      H_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
       -- DATA
-      SIZE_N_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_D_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_X_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_W_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_R_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_S_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
 
-      Z_IN     : in std_logic_vector(DATA_SIZE-1 downto 0);
-      GAMMA_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      BETA_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      W_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      D_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      U_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      N_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
+      X_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      R_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      RHO_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      H_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+
+      W_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      D_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      B_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+
+      H_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
       );
   end component;
 
@@ -512,27 +1050,97 @@ package model_ann_controller_vhdl_pkg is
       START : in  std_logic;
       READY : out std_logic;
 
-      X_IN_L_ENABLE : in std_logic;     -- for l in 0 to L-1
-      X_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      X_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
+      W_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      W_IN_X_ENABLE : in std_logic;       -- for x in 0 to X-1
 
-      PE_IN_L_ENABLE : in std_logic;    -- for l in 0 to L-1
-      PE_IN_N_ENABLE : in std_logic;    -- for n in 0 to N-1
-      PE_IN_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      W_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      W_OUT_X_ENABLE : out std_logic;     -- for x in 0 to X-1
 
-      Y_OUT_L_ENABLE : in std_logic;    -- for l in 0 to L-1
-      Y_OUT_N_ENABLE : in std_logic;    -- for n in 0 to N-1
-      Y_OUT_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      K_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      K_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      K_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      K_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      K_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      K_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      D_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      D_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      D_IN_M_ENABLE : in std_logic;       -- for m in 0 to M-1
+
+      D_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      D_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      D_OUT_M_ENABLE : out std_logic;     -- for m in 0 to M-1
+
+      U_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      U_IN_P_ENABLE : in std_logic;       -- for p in 0 to L-1
+
+      U_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      U_OUT_P_ENABLE : out std_logic;     -- for p in 0 to L-1
+
+      V_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      V_IN_S_ENABLE : in std_logic;       -- for s in 0 to S-1
+
+      V_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      V_OUT_S_ENABLE : out std_logic;     -- for s in 0 to S-1
+
+      B_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      B_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
+
+      X_IN_ENABLE : in std_logic;         -- for x in 0 to X-1
+
+      X_OUT_ENABLE : out std_logic;       -- for x in 0 to X-1
+
+      R_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      R_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      R_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      R_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      RHO_IN_I_ENABLE : in std_logic;     -- for i in 0 to R-1 (read heads flow)
+      RHO_IN_M_ENABLE : in std_logic;     -- for m in 0 to M-1
+
+      RHO_OUT_I_ENABLE : out std_logic;   -- for i in 0 to R-1 (read heads flow)
+      RHO_OUT_M_ENABLE : out std_logic;   -- for m in 0 to M-1
+
+      XI_IN_ENABLE : in std_logic;        -- for s in 0 to S-1
+
+      XI_OUT_ENABLE : out std_logic;      -- for s in 0 to S-1
+
+      H_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      H_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
       -- DATA
+      SIZE_X_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_W_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
       SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_N_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_D_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_R_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_S_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
 
-      X_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
-      PE_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      W_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      D_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      U_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      Y_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
+      X_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      R_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      RHO_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      H_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+
+      W_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      D_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      B_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+
+      H_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
       );
   end component;
 
@@ -544,7 +1152,7 @@ package model_ann_controller_vhdl_pkg is
   -- FNN
   ------------------------------------------------------------------------------
 
-  component accelerator_fnn is
+  component model_fnn is
     generic (
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
@@ -558,33 +1166,97 @@ package model_ann_controller_vhdl_pkg is
       START : in  std_logic;
       READY : out std_logic;
 
-      W1_IN_M_ENABLE : in std_logic;    -- for m in 0 to M-1
-      W1_IN_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      W_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      W_IN_X_ENABLE : in std_logic;       -- for x in 0 to X-1
 
-      B1_IN_M_ENABLE : in std_logic;    -- for m in 0 to M-1
+      W_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      W_OUT_X_ENABLE : out std_logic;     -- for x in 0 to X-1
 
-      W2_IN_D_ENABLE : in std_logic;    -- for d in 0 to D-1
-      W2_IN_M_ENABLE : in std_logic;    -- for m in 0 to M-1
+      K_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      K_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      K_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
 
-      B2_IN_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      K_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      K_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      K_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
 
-      X_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      X_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
+      D_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      D_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      D_IN_M_ENABLE : in std_logic;       -- for m in 0 to M-1
 
-      Y_OUT_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      D_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      D_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      D_OUT_M_ENABLE : out std_logic;     -- for m in 0 to M-1
+
+      U_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      U_IN_P_ENABLE : in std_logic;       -- for p in 0 to L-1
+
+      U_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      U_OUT_P_ENABLE : out std_logic;     -- for p in 0 to L-1
+
+      V_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      V_IN_S_ENABLE : in std_logic;       -- for s in 0 to S-1
+
+      V_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      V_OUT_S_ENABLE : out std_logic;     -- for s in 0 to S-1
+
+      B_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      B_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
+
+      X_IN_ENABLE : in std_logic;         -- for x in 0 to X-1
+
+      X_OUT_ENABLE : out std_logic;       -- for x in 0 to X-1
+
+      R_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      R_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      R_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      R_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      RHO_IN_I_ENABLE : in std_logic;     -- for i in 0 to R-1 (read heads flow)
+      RHO_IN_M_ENABLE : in std_logic;     -- for m in 0 to M-1
+
+      RHO_OUT_I_ENABLE : out std_logic;   -- for i in 0 to R-1 (read heads flow)
+      RHO_OUT_M_ENABLE : out std_logic;   -- for m in 0 to M-1
+
+      XI_IN_ENABLE : in std_logic;        -- for s in 0 to S-1
+
+      XI_OUT_ENABLE : out std_logic;      -- for s in 0 to S-1
+
+      H_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      H_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
       -- DATA
-      SIZE_N_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_D_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_X_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_W_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_R_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_S_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
       SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
 
-      W1_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      B1_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      W2_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      B2_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      X_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      W_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      D_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      U_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      Y_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
+      X_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      R_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      RHO_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      H_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+
+      W_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      D_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      B_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+
+      H_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
       );
   end component;
 
@@ -592,7 +1264,7 @@ package model_ann_controller_vhdl_pkg is
   -- LSTM
   ------------------------------------------------------------------------------
 
-  component accelerator_lstm is
+  component model_lstm is
     generic (
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
@@ -606,33 +1278,97 @@ package model_ann_controller_vhdl_pkg is
       START : in  std_logic;
       READY : out std_logic;
 
-      W1_IN_M_ENABLE : in std_logic;    -- for m in 0 to M-1
-      W1_IN_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      W_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      W_IN_X_ENABLE : in std_logic;       -- for x in 0 to X-1
 
-      B1_IN_M_ENABLE : in std_logic;    -- for m in 0 to M-1
+      W_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      W_OUT_X_ENABLE : out std_logic;     -- for x in 0 to X-1
 
-      W2_IN_D_ENABLE : in std_logic;    -- for d in 0 to D-1
-      W2_IN_M_ENABLE : in std_logic;    -- for m in 0 to M-1
+      K_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      K_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      K_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
 
-      B2_IN_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      K_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      K_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      K_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
 
-      X_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      X_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
+      D_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      D_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      D_IN_M_ENABLE : in std_logic;       -- for m in 0 to M-1
 
-      Y_OUT_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      D_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      D_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      D_OUT_M_ENABLE : out std_logic;     -- for m in 0 to M-1
+
+      U_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      U_IN_P_ENABLE : in std_logic;       -- for p in 0 to L-1
+
+      U_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      U_OUT_P_ENABLE : out std_logic;     -- for p in 0 to L-1
+
+      V_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      V_IN_S_ENABLE : in std_logic;       -- for s in 0 to S-1
+
+      V_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      V_OUT_S_ENABLE : out std_logic;     -- for s in 0 to S-1
+
+      B_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      B_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
+
+      X_IN_ENABLE : in std_logic;         -- for x in 0 to X-1
+
+      X_OUT_ENABLE : out std_logic;       -- for x in 0 to X-1
+
+      R_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      R_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      R_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      R_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      RHO_IN_I_ENABLE : in std_logic;     -- for i in 0 to R-1 (read heads flow)
+      RHO_IN_M_ENABLE : in std_logic;     -- for m in 0 to M-1
+
+      RHO_OUT_I_ENABLE : out std_logic;   -- for i in 0 to R-1 (read heads flow)
+      RHO_OUT_M_ENABLE : out std_logic;   -- for m in 0 to M-1
+
+      XI_IN_ENABLE : in std_logic;        -- for s in 0 to S-1
+
+      XI_OUT_ENABLE : out std_logic;      -- for s in 0 to S-1
+
+      H_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      H_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
       -- DATA
-      SIZE_N_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_D_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_X_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_W_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_R_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_S_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
       SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
 
-      W1_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      B1_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      W2_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      B2_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      X_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      W_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      D_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      U_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      Y_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
+      X_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      R_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      RHO_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      H_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+
+      W_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      D_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      B_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+
+      H_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
       );
   end component;
 
@@ -654,95 +1390,97 @@ package model_ann_controller_vhdl_pkg is
       START : in  std_logic;
       READY : out std_logic;
 
-      W_I_IN_D_ENABLE : in std_logic;   -- for d in 0 to D-1
-      W_I_IN_X_ENABLE : in std_logic;   -- for x in 0 to X-1
+      W_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      W_IN_X_ENABLE : in std_logic;       -- for x in 0 to X-1
 
-      K_I_IN_R_ENABLE : in std_logic;   -- for r in 0 to R-1
-      K_I_IN_D_ENABLE : in std_logic;   -- for d in 0 to D-1
-      K_I_IN_W_ENABLE : in std_logic;   -- for w in 0 to W-1
+      W_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      W_OUT_X_ENABLE : out std_logic;     -- for x in 0 to X-1
 
-      V_I_IN_D_ENABLE : in std_logic;   -- for d in 0 to D-1
-      V_I_IN_S_ENABLE : in std_logic;   -- for s in 0 to S-1
+      K_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      K_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      K_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
 
-      D_I_IN_R_ENABLE : in std_logic;   -- for r in 0 to R-1
-      D_I_IN_D_ENABLE : in std_logic;   -- for d in 0 to D-1
-      D_I_IN_P_ENABLE : in std_logic;   -- for p in 0 to P-1
+      K_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      K_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      K_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
 
-      X_I_IN_L_ENABLE : in std_logic;   -- for l in 0 to L-1
-      X_I_IN_N_ENABLE : in std_logic;   -- for n in 0 to N-1
-      X_I_IN_X_ENABLE : in std_logic;   -- for x in 0 to X-1
+      D_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      D_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      D_IN_M_ENABLE : in std_logic;       -- for m in 0 to M-1
 
-      R_I_IN_L_ENABLE : in std_logic;   -- for l in 0 to L-1
-      R_I_IN_N_ENABLE : in std_logic;   -- for n in 0 to N-1
-      R_I_IN_R_ENABLE : in std_logic;   -- for r in 0 to R-1
-      R_I_IN_W_ENABLE : in std_logic;   -- for w in 0 to W-1
+      D_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      D_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      D_OUT_M_ENABLE : out std_logic;     -- for m in 0 to M-1
 
-      XI_I_IN_L_ENABLE : in std_logic;  -- for l in 0 to L-1
-      XI_I_IN_N_ENABLE : in std_logic;  -- for n in 0 to N-1
-      XI_I_IN_S_ENABLE : in std_logic;  -- for s in 0 to S-1
+      U_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      U_IN_P_ENABLE : in std_logic;       -- for p in 0 to L-1
 
-      RHO_I_IN_L_ENABLE : in std_logic;  -- for l in 0 to L-1
-      RHO_I_IN_N_ENABLE : in std_logic;  -- for n in 0 to N-1
-      RHO_I_IN_R_ENABLE : in std_logic;  -- for r in 0 to R-1
-      RHO_I_IN_P_ENABLE : in std_logic;  -- for p in 0 to P-1
+      U_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      U_OUT_P_ENABLE : out std_logic;     -- for p in 0 to L-1
 
-      W_O_IN_D_ENABLE : in std_logic;   -- for d in 0 to D-1
-      W_O_IN_X_ENABLE : in std_logic;   -- for x in 0 to X-1
+      V_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      V_IN_S_ENABLE : in std_logic;       -- for s in 0 to S-1
 
-      K_O_IN_R_ENABLE : in std_logic;   -- for r in 0 to R-1
-      K_O_IN_D_ENABLE : in std_logic;   -- for d in 0 to D-1
-      K_O_IN_W_ENABLE : in std_logic;   -- for w in 0 to W-1
+      V_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      V_OUT_S_ENABLE : out std_logic;     -- for s in 0 to S-1
 
-      V_O_IN_D_ENABLE : in std_logic;   -- for d in 0 to D-1
-      V_O_IN_S_ENABLE : in std_logic;   -- for s in 0 to S-1
+      B_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
 
-      D_O_IN_R_ENABLE : in std_logic;   -- for r in 0 to R-1
-      D_O_IN_D_ENABLE : in std_logic;   -- for d in 0 to D-1
-      D_O_IN_P_ENABLE : in std_logic;   -- for p in 0 to P-1
+      B_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
-      X_O_IN_L_ENABLE : in std_logic;   -- for l in 0 to L-1
-      X_O_IN_N_ENABLE : in std_logic;   -- for n in 0 to N-1
-      X_O_IN_X_ENABLE : in std_logic;   -- for x in 0 to X-1
+      X_IN_ENABLE : in std_logic;         -- for x in 0 to X-1
 
-      R_O_IN_L_ENABLE : in std_logic;   -- for l in 0 to L-1
-      R_O_IN_N_ENABLE : in std_logic;   -- for n in 0 to N-1
-      R_O_IN_R_ENABLE : in std_logic;   -- for r in 0 to R-1
-      R_O_IN_W_ENABLE : in std_logic;   -- for w in 0 to W-1
+      X_OUT_ENABLE : out std_logic;       -- for x in 0 to X-1
 
-      XI_O_IN_L_ENABLE : in std_logic;  -- for l in 0 to L-1
-      XI_O_IN_N_ENABLE : in std_logic;  -- for n in 0 to N-1
-      XI_O_IN_S_ENABLE : in std_logic;  -- for s in 0 to S-1
+      R_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      R_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
 
-      RHO_O_IN_L_ENABLE : in std_logic;  -- for l in 0 to L-1
-      RHO_O_IN_N_ENABLE : in std_logic;  -- for n in 0 to N-1
-      RHO_O_IN_R_ENABLE : in std_logic;  -- for r in 0 to R-1
-      RHO_O_IN_P_ENABLE : in std_logic;  -- for p in 0 to P-1
+      R_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      R_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      RHO_IN_I_ENABLE : in std_logic;     -- for i in 0 to R-1 (read heads flow)
+      RHO_IN_M_ENABLE : in std_logic;     -- for m in 0 to M-1
+
+      RHO_OUT_I_ENABLE : out std_logic;   -- for i in 0 to R-1 (read heads flow)
+      RHO_OUT_M_ENABLE : out std_logic;   -- for m in 0 to M-1
+
+      XI_IN_ENABLE : in std_logic;        -- for s in 0 to S-1
+
+      XI_OUT_ENABLE : out std_logic;      -- for s in 0 to S-1
+
+      H_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      H_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
       -- DATA
+      SIZE_X_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_W_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
       SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_N_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_D_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_R_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_S_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
       SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_V_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_H_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
 
+      W_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      D_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
       K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      Q_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      U_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
       V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      W_OH_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      X_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      R_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      RHO_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      H_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      W1_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      B1_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      W_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      D_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      B_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
 
-      W2_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      B2_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-
-      X_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      Z_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-
-      Z_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
+      H_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
       );
   end component;
 
@@ -760,68 +1498,97 @@ package model_ann_controller_vhdl_pkg is
       START : in  std_logic;
       READY : out std_logic;
 
-      K_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      K_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      K_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      W_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      W_IN_X_ENABLE : in std_logic;       -- for x in 0 to X-1
 
-      Q_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      Q_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      Q_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      W_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      W_OUT_X_ENABLE : out std_logic;     -- for x in 0 to X-1
 
-      V_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      V_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      V_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      K_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      K_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      K_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
 
-      W_OH_IN_L_ENABLE : in std_logic;  -- for l in 0 to L-1
-      W_OH_IN_D_ENABLE : in std_logic;  -- for d in 0 to D-1
+      K_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      K_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      K_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
 
-      W1_IN_M_ENABLE : in std_logic;    -- for m in 0 to M-1
-      W1_IN_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      D_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      D_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      D_IN_M_ENABLE : in std_logic;       -- for m in 0 to M-1
 
-      B1_IN_M_ENABLE : in std_logic;    -- for m in 0 to M-1
+      D_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      D_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      D_OUT_M_ENABLE : out std_logic;     -- for m in 0 to M-1
 
-      W2_IN_D_ENABLE : in std_logic;    -- for d in 0 to D-1
-      W2_IN_M_ENABLE : in std_logic;    -- for m in 0 to M-1
+      U_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      U_IN_P_ENABLE : in std_logic;       -- for p in 0 to L-1
 
-      B2_IN_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      U_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      U_OUT_P_ENABLE : out std_logic;     -- for p in 0 to L-1
 
-      X_IN_L_ENABLE : in std_logic;     -- for l in 0 to L-1
-      X_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      X_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
+      V_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      V_IN_S_ENABLE : in std_logic;       -- for s in 0 to S-1
 
-      Z_IN_L_ENABLE : in std_logic;     -- for l in 0 to L-1
-      Z_IN_N_ENABLE : in std_logic;     -- for n in 0 to N-1
-      Z_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
+      V_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      V_OUT_S_ENABLE : out std_logic;     -- for s in 0 to S-1
 
-      Z_OUT_L_ENABLE : in std_logic;    -- for l in 0 to L-1
-      Z_OUT_N_ENABLE : in std_logic;    -- for n in 0 to N-1
-      Z_OUT_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      B_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      B_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
+
+      X_IN_ENABLE : in std_logic;         -- for x in 0 to X-1
+
+      X_OUT_ENABLE : out std_logic;       -- for x in 0 to X-1
+
+      R_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      R_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      R_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      R_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      RHO_IN_I_ENABLE : in std_logic;     -- for i in 0 to R-1 (read heads flow)
+      RHO_IN_M_ENABLE : in std_logic;     -- for m in 0 to M-1
+
+      RHO_OUT_I_ENABLE : out std_logic;   -- for i in 0 to R-1 (read heads flow)
+      RHO_OUT_M_ENABLE : out std_logic;   -- for m in 0 to M-1
+
+      XI_IN_ENABLE : in std_logic;        -- for s in 0 to S-1
+
+      XI_OUT_ENABLE : out std_logic;      -- for s in 0 to S-1
+
+      H_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      H_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
       -- DATA
+      SIZE_X_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_W_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
       SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_N_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_D_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_R_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_S_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
       SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_V_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_H_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
 
+      W_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      D_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
       K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      Q_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      U_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
       V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      W_OH_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      X_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      R_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      RHO_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      H_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      W1_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      B1_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      W_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      D_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      B_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
 
-      W2_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      B2_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-
-      X_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      Z_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-
-      Z_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
+      H_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
       );
   end component;
 
@@ -839,88 +1606,97 @@ package model_ann_controller_vhdl_pkg is
       START : in  std_logic;
       READY : out std_logic;
 
-      K_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      K_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      K_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      W_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      W_IN_X_ENABLE : in std_logic;       -- for x in 0 to X-1
 
-      Q_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      Q_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      Q_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      W_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      W_OUT_X_ENABLE : out std_logic;     -- for x in 0 to X-1
 
-      V_IN_H_ENABLE : in std_logic;     -- for h in 0 to H-1
-      V_IN_D_ENABLE : in std_logic;     -- for d in 0 to D-1
-      V_IN_K_ENABLE : in std_logic;     -- for k in 0 to K-1
+      K_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      K_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      K_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
 
-      W_OH_IN_L_ENABLE : in std_logic;  -- for l in 0 to L-1
-      W_OH_IN_D_ENABLE : in std_logic;  -- for d in 0 to D-1
+      K_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      K_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      K_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
 
-      W1_IN_M_ENABLE : in std_logic;    -- for m in 0 to M-1
-      W1_IN_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      D_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      D_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      D_IN_M_ENABLE : in std_logic;       -- for m in 0 to M-1
 
-      B1_IN_M_ENABLE : in std_logic;    -- for m in 0 to M-1
+      D_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      D_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      D_OUT_M_ENABLE : out std_logic;     -- for m in 0 to M-1
 
-      W2_IN_D_ENABLE : in std_logic;    -- for d in 0 to D-1
-      W2_IN_M_ENABLE : in std_logic;    -- for m in 0 to M-1
+      U_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      U_IN_P_ENABLE : in std_logic;       -- for p in 0 to L-1
 
-      B2_IN_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      U_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      U_OUT_P_ENABLE : out std_logic;     -- for p in 0 to L-1
 
-      PE_IN_L_ENABLE : in std_logic;    -- for l in 0 to L-1
-      PE_IN_N_ENABLE : in std_logic;    -- for n in 0 to N-1
-      PE_IN_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      V_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+      V_IN_S_ENABLE : in std_logic;       -- for s in 0 to S-1
 
-      Z_OUT_L_ENABLE : in std_logic;    -- for l in 0 to L-1
-      Z_OUT_N_ENABLE : in std_logic;    -- for n in 0 to N-1
-      Z_OUT_D_ENABLE : in std_logic;    -- for d in 0 to D-1
+      V_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+      V_OUT_S_ENABLE : out std_logic;     -- for s in 0 to S-1
+
+      B_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      B_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
+
+      X_IN_ENABLE : in std_logic;         -- for x in 0 to X-1
+
+      X_OUT_ENABLE : out std_logic;       -- for x in 0 to X-1
+
+      R_IN_I_ENABLE : in std_logic;       -- for i in 0 to R-1 (read heads flow)
+      R_IN_K_ENABLE : in std_logic;       -- for k in 0 to W-1
+
+      R_OUT_I_ENABLE : out std_logic;     -- for i in 0 to R-1 (read heads flow)
+      R_OUT_K_ENABLE : out std_logic;     -- for k in 0 to W-1
+
+      RHO_IN_I_ENABLE : in std_logic;     -- for i in 0 to R-1 (read heads flow)
+      RHO_IN_M_ENABLE : in std_logic;     -- for m in 0 to M-1
+
+      RHO_OUT_I_ENABLE : out std_logic;   -- for i in 0 to R-1 (read heads flow)
+      RHO_OUT_M_ENABLE : out std_logic;   -- for m in 0 to M-1
+
+      XI_IN_ENABLE : in std_logic;        -- for s in 0 to S-1
+
+      XI_OUT_ENABLE : out std_logic;      -- for s in 0 to S-1
+
+      H_IN_ENABLE : in std_logic;         -- for l in 0 to L-1
+
+      H_OUT_ENABLE : out std_logic;       -- for l in 0 to L-1
 
       -- DATA
-      SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_N_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_D_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_V_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_H_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
       SIZE_X_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
       SIZE_W_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
       SIZE_R_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_P_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
       SIZE_S_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      SIZE_M_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
 
-      K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      Q_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      V_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      W_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      D_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      K_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      U_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      V_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      W_OH_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      X_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      R_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+      RHO_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      XI_IN  : in std_logic_vector(DATA_SIZE-1 downto 0);
+      H_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
 
-      W1_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      B1_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+      W_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      D_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      K_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      U_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      V_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
+      B_OUT : out std_logic_vector(DATA_SIZE-1 downto 0);
 
-      W2_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      B2_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-      W_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      K_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      V_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      D_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-      X_I_IN   : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      R_I_IN   : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      XI_I_IN  : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      RHO_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-      W_O_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      K_O_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      V_O_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      D_O_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-      X_O_IN   : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      R_O_IN   : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      XI_O_IN  : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      RHO_O_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-      PE_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-      Z_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
+      H_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
       );
   end component;
 
@@ -1003,7 +1779,7 @@ package model_ann_controller_vhdl_pkg is
   ------------------------------------------------------------------------------
 
   ------------------------------------------------------------------------------
-  -- COMPOMENTS
+  -- COMPONENTS
   ------------------------------------------------------------------------------
 
   function function_model_masked_multi_head_attention (
@@ -1327,17 +2103,198 @@ package model_ann_controller_vhdl_pkg is
     tensor_pe_input : tensor_buffer
     ) return tensor_buffer;
 
+  -- Binary64 arithmetic for the ANN streams.
+  subtype ann_word is std_logic_vector(63 downto 0);
+  type ann_buffer is array (natural range <>) of ann_word;
+
+  function fp_less(a, b : ann_word) return boolean;
+  function fp_add(a, b : ann_word) return ann_word;
+  function fp_sub(a, b : ann_word) return ann_word;
+  function fp_mul(a, b : ann_word) return ann_word;
+  function fp_div(a, b : ann_word) return ann_word;
+  function fp_sqrt(a : ann_word) return ann_word;
+  function exp_negative(a : ann_word) return ann_word;
+  function logistic(a : ann_word) return ann_word;
+  function fp_tanh(a : ann_word) return ann_word;
 end model_ann_controller_vhdl_pkg;
 
 package body model_ann_controller_vhdl_pkg is
+
+  function decode(a : ann_word) return real is
+  begin
+    return to_real(to_float(a, float64'high, -float64'low));
+  end function;
+
+  function encode(a : real) return ann_word is
+  begin
+    return to_slv(to_float(a, float64'high, -float64'low));
+  end function;
+
+  function fp_less(a, b : ann_word) return boolean is
+  begin
+    return decode(a) < decode(b);
+  end function;
+
+  function fp_add(a, b : ann_word) return ann_word is
+  begin
+    return encode(decode(a) + decode(b));
+  end function;
+
+  function fp_sub(a, b : ann_word) return ann_word is
+  begin
+    return encode(decode(a) - decode(b));
+  end function;
+
+  function fp_mul(a, b : ann_word) return ann_word is
+  begin
+    return encode(decode(a) * decode(b));
+  end function;
+
+  function fp_div(a, b : ann_word) return ann_word is
+  begin
+    if b(62 downto 0) = (62 downto 0 => '0') then return ZERO_DATA; end if;
+    return encode(decode(a) / decode(b));
+  end function;
+
+  function fp_sqrt(a : ann_word) return ann_word is
+  begin
+    return encode(sqrt(decode(a)));
+  end function;
+
+  -- Evaluate gates with a nonpositive exponent to avoid overflow.
+  function exp_negative(a : ann_word) return ann_word is
+  begin
+    return encode(exp(-abs(decode(a))));
+  end function;
+
+  function logistic(a : ann_word) return ann_word is
+  begin
+    return function_scalar_logistic(a);
+  end function;
+
+  function fp_tanh(a : ann_word) return ann_word is
+  begin
+    return function_scalar_tanh(a);
+  end function;
 
   ------------------------------------------------------------------------------
   -- Functions
   ------------------------------------------------------------------------------
 
   ------------------------------------------------------------------------------
-  -- COMPOMENTS
+  -- COMPONENTS
   ------------------------------------------------------------------------------
+
+  -- Buffers hold up to CONTROL_SIZE columns, including concatenated heads.
+  function attention_head (
+    rows : natural;
+    keys : natural;
+    vals : natural;
+    matrix_query : matrix_buffer;
+    matrix_key : matrix_buffer;
+    matrix_value : matrix_buffer;
+    matrix_mask : matrix_buffer
+    ) return matrix_buffer is
+    variable matrix_result : matrix_buffer;
+    variable vector_score : vector_buffer;
+    variable score, peak, total, weight : real;
+  begin
+    matrix_result := (others => (others => ZERO_DATA));
+    vector_score := (others => ZERO_DATA);
+
+    -- The mask is additive. Negative infinity excludes a key from the row.
+    if keys = 0 then
+      return matrix_result;
+    end if;
+    for i in 0 to rows-1 loop
+      peak := -1.0e300;
+      for j in 0 to rows-1 loop
+        score := 0.0;
+        for k in 0 to keys-1 loop
+          score := score + decode(matrix_query(i, k)) * decode(matrix_key(j, k));
+        end loop;
+        score := score / sqrt(real(keys)) + decode(matrix_mask(i, j));
+        vector_score(j) := encode(score);
+        if score > peak then
+          peak := score;
+        end if;
+      end loop;
+
+      -- Subtract the row maximum before exponentiation.
+      total := 0.0;
+      for j in 0 to rows-1 loop
+        weight := exp(decode(vector_score(j)) - peak);
+        vector_score(j) := encode(weight);
+        total := total + weight;
+      end loop;
+      if total > 0.0 then
+        for v in 0 to vals-1 loop
+          score := 0.0;
+          for j in 0 to rows-1 loop
+            score := score + decode(vector_score(j)) * decode(matrix_value(j, v));
+          end loop;
+          matrix_result(i, v) := encode(score / total);
+        end loop;
+      end if;
+    end loop;
+    return matrix_result;
+  end function attention_head;
+
+  function attention_heads (
+    rows : natural;
+    keys : natural;
+    vals : natural;
+    features : natural;
+    heads : natural;
+    tensor_k : tensor_buffer;
+    tensor_q : tensor_buffer;
+    tensor_v : tensor_buffer;
+    matrix_x : matrix_buffer;
+    matrix_memory : matrix_buffer;
+    matrix_mask : matrix_buffer
+    ) return matrix_buffer is
+    variable matrix_key, matrix_query, matrix_value, matrix_head, matrix_result : matrix_buffer;
+    variable q_sum, k_sum, v_sum : real;
+  begin
+    matrix_key := (others => (others => ZERO_DATA));
+    matrix_query := (others => (others => ZERO_DATA));
+    matrix_value := (others => (others => ZERO_DATA));
+    matrix_head := (others => (others => ZERO_DATA));
+    matrix_result := (others => (others => ZERO_DATA));
+
+    -- Concatenate the projected heads along the last dimension.
+    if heads * vals > CONTROL_SIZE then
+      return matrix_result;
+    end if;
+    for h in 0 to heads-1 loop
+      for i in 0 to rows-1 loop
+        for k in 0 to keys-1 loop
+          q_sum := 0.0;
+          k_sum := 0.0;
+          for d in 0 to features-1 loop
+            q_sum := q_sum + decode(matrix_x(i, d)) * decode(tensor_q(h, d, k));
+            k_sum := k_sum + decode(matrix_memory(i, d)) * decode(tensor_k(h, d, k));
+          end loop;
+          matrix_query(i, k) := encode(q_sum);
+          matrix_key(i, k) := encode(k_sum);
+        end loop;
+        for v in 0 to vals-1 loop
+          v_sum := 0.0;
+          for d in 0 to features-1 loop
+            v_sum := v_sum + decode(matrix_memory(i, d)) * decode(tensor_v(h, d, v));
+          end loop;
+          matrix_value(i, v) := encode(v_sum);
+        end loop;
+      end loop;
+      matrix_head := attention_head(rows, keys, vals, matrix_query, matrix_key, matrix_value, matrix_mask);
+      for i in 0 to rows-1 loop
+        for v in 0 to vals-1 loop
+          matrix_result(i, h * vals + v) := matrix_head(i, v);
+        end loop;
+      end loop;
+    end loop;
+    return matrix_result;
+  end function attention_heads;
 
   function function_model_masked_multi_head_attention (
     SIZE_N_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
@@ -1356,12 +2313,19 @@ package body model_ann_controller_vhdl_pkg is
 
     matrix_x_input : matrix_buffer
     ) return matrix_buffer is
-
-    variable matrix_y_output : matrix_buffer;
-
+    variable matrix_heads : matrix_buffer;
+    variable width : natural;
   begin
+    matrix_heads := (others => (others => ZERO_DATA));
 
-    return matrix_y_output;
+    width := to_integer(unsigned(SIZE_H_IN)) * to_integer(unsigned(SIZE_V_IN));
+    if width > CONTROL_SIZE then
+      return matrix_heads;
+    end if;
+    matrix_heads := attention_heads(to_integer(unsigned(SIZE_N_IN)), to_integer(unsigned(SIZE_K_IN)), to_integer(unsigned(SIZE_V_IN)),
+      to_integer(unsigned(SIZE_D_IN)), to_integer(unsigned(SIZE_H_IN)), tensor_k_input, tensor_q_input, tensor_v_input,
+      matrix_x_input, matrix_x_input, matrix_m_input);
+    return function_matrix_product(SIZE_N_IN, std_logic_vector(to_unsigned(width, CONTROL_SIZE)), std_logic_vector(to_unsigned(width, CONTROL_SIZE)), SIZE_D_IN, matrix_heads, matrix_w_oh_input);
   end function function_model_masked_multi_head_attention;
 
   function function_model_masked_scaled_dot_product_attention (
@@ -1378,104 +2342,17 @@ package body model_ann_controller_vhdl_pkg is
 
     matrix_x_input : matrix_buffer
     ) return matrix_buffer is
-
-    variable matrix_k_int : matrix_buffer;
-    variable matrix_q_int : matrix_buffer;
-    variable matrix_v_int : matrix_buffer;
-
-    variable matrix_operation_int : matrix_buffer;
-    variable matrix_dimension_int : matrix_buffer;
-
-    variable matrix_u_output : matrix_buffer;
-
+    variable matrix_key, matrix_query, matrix_value : matrix_buffer;
   begin
+    matrix_key := (others => (others => ZERO_DATA));
+    matrix_query := (others => (others => ZERO_DATA));
+    matrix_value := (others => (others => ZERO_DATA));
 
-    matrix_k_int := function_model_keys_vector (
-      SIZE_N_IN => SIZE_N_IN,
-      SIZE_D_IN => SIZE_D_IN,
-      SIZE_K_IN => SIZE_K_IN,
-
-      matrix_k_input => matrix_k_input,
-      matrix_x_input => matrix_x_input
-      );
-
-    matrix_q_int := function_model_keys_vector (
-      SIZE_N_IN => SIZE_N_IN,
-      SIZE_D_IN => SIZE_D_IN,
-      SIZE_K_IN => SIZE_K_IN,
-
-      matrix_k_input => matrix_q_input,
-      matrix_x_input => matrix_x_input
-      );
-
-    matrix_operation_int := function_matrix_transpose (
-      SIZE_I_IN => SIZE_N_IN,
-      SIZE_J_IN => SIZE_N_IN,
-
-      matrix_input => matrix_k_int
-      );
-
-    matrix_operation_int := function_matrix_product (
-      SIZE_A_I_IN => SIZE_N_IN,
-      SIZE_A_J_IN => SIZE_N_IN,
-      SIZE_B_I_IN => SIZE_N_IN,
-      SIZE_B_J_IN => SIZE_N_IN,
-
-      matrix_a_input => matrix_q_int,
-      matrix_b_input => matrix_operation_int
-      );
-
-    matrix_operation_int := function_matrix_float_adder (
-      OPERATION => '0',
-
-      SIZE_I_IN => SIZE_N_IN,
-      SIZE_J_IN => SIZE_N_IN,
-
-      matrix_a_input => matrix_operation_int,
-      matrix_b_input => matrix_m_input
-      );
-
-    for i in 0 to to_integer(unsigned(SIZE_N_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_N_IN))-1 loop
-        matrix_dimension_int(i, j) := std_logic_vector(to_float(sqrt(to_real(to_float(SIZE_D_IN, float64'high, -float64'low))), float64'high, -float64'low));
-      end loop;
-    end loop;
-
-    matrix_operation_int := function_matrix_float_divider (
-      SIZE_I_IN => SIZE_N_IN,
-      SIZE_J_IN => SIZE_N_IN,
-
-      matrix_a_input => matrix_operation_int,
-      matrix_b_input => matrix_dimension_int
-      );
-
-    matrix_operation_int := function_matrix_softmax (
-      SIZE_I_IN => SIZE_N_IN,
-      SIZE_J_IN => SIZE_N_IN,
-
-      matrix_input => matrix_operation_int
-      );
-
-    matrix_v_int := function_model_keys_vector (
-      SIZE_N_IN => SIZE_N_IN,
-      SIZE_D_IN => SIZE_D_IN,
-      SIZE_K_IN => SIZE_K_IN,
-
-      matrix_k_input => matrix_v_input,
-      matrix_x_input => matrix_x_input
-      );
-
-    matrix_u_output := function_matrix_product (
-      SIZE_A_I_IN => SIZE_N_IN,
-      SIZE_A_J_IN => SIZE_N_IN,
-      SIZE_B_I_IN => SIZE_N_IN,
-      SIZE_B_J_IN => SIZE_N_IN,
-
-      matrix_a_input => matrix_operation_int,
-      matrix_b_input => matrix_v_int
-      );
-
-    return matrix_u_output;
+    matrix_key := function_model_keys_vector(SIZE_N_IN, SIZE_D_IN, SIZE_K_IN, matrix_k_input, matrix_x_input);
+    matrix_query := function_model_queries_vector(SIZE_N_IN, SIZE_D_IN, SIZE_K_IN, matrix_x_input, matrix_q_input);
+    matrix_value := function_model_values_vector(SIZE_N_IN, SIZE_D_IN, SIZE_V_IN, matrix_x_input, matrix_v_input);
+    return attention_head(to_integer(unsigned(SIZE_N_IN)), to_integer(unsigned(SIZE_K_IN)), to_integer(unsigned(SIZE_V_IN)),
+      matrix_query, matrix_key, matrix_value, matrix_m_input);
   end function function_model_masked_scaled_dot_product_attention;
 
   function function_model_multi_head_attention (
@@ -1493,12 +2370,12 @@ package body model_ann_controller_vhdl_pkg is
 
     matrix_x_input : matrix_buffer
     ) return matrix_buffer is
-
-    variable matrix_y_output : matrix_buffer;
-
+    variable matrix_mask : matrix_buffer;
   begin
+    matrix_mask := (others => (others => ZERO_DATA));
 
-    return matrix_y_output;
+    return function_model_masked_multi_head_attention(SIZE_N_IN, SIZE_D_IN, SIZE_K_IN, SIZE_V_IN,
+      SIZE_H_IN, tensor_k_input, tensor_q_input, tensor_v_input, matrix_mask, matrix_w_oh_input, matrix_x_input);
   end function function_model_multi_head_attention;
 
   function function_model_scaled_dot_product_attention (
@@ -1514,12 +2391,13 @@ package body model_ann_controller_vhdl_pkg is
 
     matrix_x_input : matrix_buffer
     ) return matrix_buffer is
-
-    variable matrix_u_output : matrix_buffer;
-
+    variable matrix_mask : matrix_buffer;
   begin
+    matrix_mask := (others => (others => ZERO_DATA));
 
-    return matrix_u_output;
+    return attention_heads(to_integer(unsigned(SIZE_N_IN)), to_integer(unsigned(SIZE_K_IN)), to_integer(unsigned(SIZE_V_IN)),
+      to_integer(unsigned(SIZE_D_IN)), to_integer(unsigned(SIZE_H_IN)), tensor_k_input, tensor_q_input, tensor_v_input,
+      matrix_x_input, matrix_x_input, matrix_mask);
   end function function_model_scaled_dot_product_attention;
 
   ------------------------------------------------------------------------------
@@ -1548,55 +2426,34 @@ package body model_ann_controller_vhdl_pkg is
     tensor_xi_input  : tensor_buffer;
     array4_rho_input : array4_buffer
     ) return tensor_buffer is
-
-    variable matrix_x_int  : matrix_buffer;
-    variable matrix_xi_int : matrix_buffer;
-
-    variable tensor_r_int   : tensor_buffer;
-    variable tensor_rho_int : tensor_buffer;
-
-    variable tensor_x_output : tensor_buffer;
-
+    variable tensor_result : tensor_buffer;
+    variable accumulator : real;
   begin
-
-    -- X(l;n;d) = W(d;x)·x(l;n;x) + K(i;d;k)·r(l;n;i;k) + D(i;d;p)·rho(l;n;i;p) + V(d;s)·xi(l;n;s)
+    tensor_result := (others => (others => (others => ZERO_DATA)));
 
     for l in 0 to to_integer(unsigned(SIZE_L_IN))-1 loop
       for n in 0 to to_integer(unsigned(SIZE_N_IN))-1 loop
-        for x in 0 to to_integer(unsigned(SIZE_X_IN))-1 loop
-          matrix_x_int(n, x) := tensor_x_input(l, n, x);
-        end loop;
-
-        for i in 0 to to_integer(unsigned(SIZE_R_IN))-1 loop
-          for k in 0 to to_integer(unsigned(SIZE_W_IN))-1 loop
-            tensor_r_int(n, i, k) := array4_r_input(l, n, i, k);
-          end loop;
-
-          for p in 0 to to_integer(unsigned(SIZE_P_IN))-1 loop
-            tensor_rho_int(n, i, p) := array4_rho_input(l, n, i, p);
-          end loop;
-        end loop;
-
-        for s in 0 to to_integer(unsigned(SIZE_S_IN))-1 loop
-          matrix_xi_int(n, s) := tensor_xi_input(l, n, s);
-        end loop;
-
-        -- W(d;x)·x(l;n;x)
-
-        -- K(i;d;k)·r(l;n;i;k)
         for d in 0 to to_integer(unsigned(SIZE_D_IN))-1 loop
-          for i in 0 to to_integer(unsigned(SIZE_R_IN))-1 loop
-
+          accumulator := 0.0;
+          for x in 0 to to_integer(unsigned(SIZE_X_IN))-1 loop
+            accumulator := accumulator + decode(matrix_w_input(d, x)) * decode(tensor_x_input(l, n, x));
           end loop;
+          for i in 0 to to_integer(unsigned(SIZE_R_IN))-1 loop
+            for k in 0 to to_integer(unsigned(SIZE_W_IN))-1 loop
+              accumulator := accumulator + decode(tensor_k_input(i, d, k)) * decode(array4_r_input(l, n, i, k));
+            end loop;
+            for p in 0 to to_integer(unsigned(SIZE_P_IN))-1 loop
+              accumulator := accumulator + decode(tensor_d_input(i, d, p)) * decode(array4_rho_input(l, n, i, p));
+            end loop;
+          end loop;
+          for j in 0 to to_integer(unsigned(SIZE_S_IN))-1 loop
+            accumulator := accumulator + decode(matrix_v_input(d, j)) * decode(tensor_xi_input(l, n, j));
+          end loop;
+          tensor_result(l, n, d) := encode(accumulator);
         end loop;
-
-        -- D(i;d;p)·rho(l;n;i;p)
-
-      -- V(d;s)·xi(l;n;s)
       end loop;
     end loop;
-
-    return tensor_x_output;
+    return tensor_result;
   end function function_model_inputs_vector;
 
   function function_model_keys_vector (
@@ -1692,13 +2549,69 @@ package body model_ann_controller_vhdl_pkg is
     matrix_gamma_input : matrix_buffer;
     matrix_beta_input  : matrix_buffer
     ) return matrix_buffer is
-
-    variable matrix_n_output : matrix_buffer;
-
+    variable matrix_result : matrix_buffer;
+    variable features : natural;
+    variable mean, variance, delta_x, inverse_std : real;
   begin
+    matrix_result := (others => (others => ZERO_DATA));
 
-    return matrix_n_output;
+    features := to_integer(unsigned(SIZE_D_IN));
+    if features = 0 then
+      return matrix_result;
+    end if;
+    for n in 0 to to_integer(unsigned(SIZE_N_IN))-1 loop
+      mean := 0.0;
+      for d in 0 to features-1 loop
+        mean := mean + decode(matrix_z_input(n, d));
+      end loop;
+      mean := mean / real(features);
+      variance := 0.0;
+      for d in 0 to features-1 loop
+        delta_x := decode(matrix_z_input(n, d)) - mean;
+        variance := variance + delta_x * delta_x;
+      end loop;
+      inverse_std := 1.0 / sqrt(variance / real(features) + 1.0e-5);
+      for d in 0 to features-1 loop
+        delta_x := decode(matrix_z_input(n, d)) - mean;
+        matrix_result(n, d) := encode(delta_x * inverse_std * decode(matrix_gamma_input(n, d)) + decode(matrix_beta_input(n, d)));
+      end loop;
+    end loop;
+    return matrix_result;
   end function function_model_layer_norm;
+
+  -- Some math_real implementations round sin and cos to single precision.
+  -- Reduce to [-pi/2, pi/2] and accumulate the series at binary64 precision.
+  function position_wave(angle : real; even_channel : boolean) return real is
+    variable x, term, total : real;
+    variable order : natural;
+  begin
+    x := angle - MATH_2_PI * floor((angle + MATH_PI) / MATH_2_PI);
+    if even_channel then
+      if x > MATH_PI_OVER_2 then
+        x := MATH_PI - x;
+      elsif x < -MATH_PI_OVER_2 then
+        x := -MATH_PI - x;
+      end if;
+      term := x;
+      order := 1;
+    else
+      x := abs(x);
+      term := 1.0;
+      if x > MATH_PI_OVER_2 then
+        x := MATH_PI - x;
+        term := -1.0;
+      end if;
+      order := 0;
+    end if;
+    total := term;
+    for i in 1 to 12 loop
+      order := order + 2;
+      term := -term * x * x / real(order * (order - 1));
+      exit when total + term = total;
+      total := total + term;
+    end loop;
+    return total;
+  end function position_wave;
 
   function function_model_positional_encoding (
     SIZE_L_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
@@ -1708,34 +2621,21 @@ package body model_ann_controller_vhdl_pkg is
     tensor_x_input  : tensor_buffer;
     tensor_pe_input : tensor_buffer
     ) return tensor_buffer is
-
-    variable scalar_operation_one_int   : real;
-    variable scalar_operation_two_int   : real;
-    variable scalar_operation_three_int : real;
-
-    variable tensor_y_output : tensor_buffer;
-
+    variable tensor_result : tensor_buffer;
+    variable angle : real;
   begin
+    tensor_result := (others => (others => (others => ZERO_DATA)));
 
-    scalar_operation_three_int := to_real(to_float(SIZE_D_IN, float64'high, -float64'low));
-
-    -- Data Outputs
+    -- Adjacent sine and cosine channels share the same frequency.
     for l in 0 to to_integer(unsigned(SIZE_L_IN))-1 loop
       for n in 0 to to_integer(unsigned(SIZE_N_IN))-1 loop
         for d in 0 to to_integer(unsigned(SIZE_D_IN))-1 loop
-          scalar_operation_one_int := to_real(to_float(tensor_pe_input(l, n, d), float64'high, -float64'low));
-          scalar_operation_two_int := to_real(to_float(tensor_x_input(l, n, d), float64'high, -float64'low));
-
-          if (tensor_x_input(l, n, d)(0) = '0') then
-            tensor_y_output(l, n, d) := std_logic_vector(to_float(sin(scalar_operation_one_int/10000.0**(2.0*scalar_operation_two_int/scalar_operation_three_int)), float64'high, -float64'low));
-          else
-            tensor_y_output(l, n, d) := std_logic_vector(to_float(cos(scalar_operation_one_int/10000.0**(2.0*scalar_operation_two_int/scalar_operation_three_int)), float64'high, -float64'low));
-          end if;
+          angle := decode(tensor_pe_input(l, n, d)) / 10000.0 ** (2.0 * real(d / 2) / real(to_integer(unsigned(SIZE_D_IN))));
+          tensor_result(l, n, d) := encode(position_wave(angle, d mod 2 = 0));
         end loop;
       end loop;
     end loop;
-
-    return tensor_y_output;
+    return tensor_result;
   end function function_model_positional_encoding;
 
   ------------------------------------------------------------------------------
@@ -2082,143 +2982,81 @@ package body model_ann_controller_vhdl_pkg is
     tensor_x_input : tensor_buffer;
     tensor_z_input : tensor_buffer
     ) return tensor_buffer is
-
-    variable matrix_gamma_input : matrix_buffer;
-    variable matrix_beta_input  : matrix_buffer;
-
-    variable matrix_m_input : matrix_buffer;
-
-    variable vector_x_int : vector_buffer;
-    variable vector_y_int : vector_buffer;
-
-    variable matrix_x_int : matrix_buffer;
-    variable matrix_y_int : matrix_buffer;
-    variable matrix_z_int : matrix_buffer;
-
-    variable tensor_z_output : tensor_buffer;
-
+    variable tensor_result : tensor_buffer;
+    variable matrix_x, matrix_y, matrix_gamma, matrix_beta, matrix_mask : matrix_buffer;
+    variable vector_x, vector_y : vector_buffer;
+    variable matrix_memory, matrix_zero, matrix_heads : matrix_buffer;
+    variable width : natural;
   begin
+    tensor_result := (others => (others => (others => ZERO_DATA)));
+    matrix_x := (others => (others => ZERO_DATA));
+    matrix_y := (others => (others => ZERO_DATA));
+    matrix_gamma := (others => (others => ZERO_DATA));
+    matrix_beta := (others => (others => ZERO_DATA));
+    matrix_mask := (others => (others => ZERO_DATA));
+    vector_x := (others => ZERO_DATA);
+    vector_y := (others => ZERO_DATA);
+    matrix_memory := (others => (others => ZERO_DATA));
+    matrix_zero := (others => (others => ZERO_DATA));
+    matrix_heads := (others => (others => ZERO_DATA));
+
+    for n in 0 to to_integer(unsigned(SIZE_N_IN))-1 loop
+      for d in 0 to to_integer(unsigned(SIZE_D_IN))-1 loop
+        matrix_gamma(n, d) := ONE_DATA;
+      end loop;
+    end loop;
+    -- Causal self-attention, followed by attention to the encoder output.
+    width := to_integer(unsigned(SIZE_H_IN)) * to_integer(unsigned(SIZE_V_IN));
+    if width > CONTROL_SIZE then
+      return tensor_result;
+    end if;
+    for i in 0 to to_integer(unsigned(SIZE_N_IN))-1 loop
+      for j in 0 to to_integer(unsigned(SIZE_N_IN))-1 loop
+        if j > i then
+          matrix_mask(i, j) := encode(-1.0e30);
+        end if;
+      end loop;
+    end loop;
 
     for l in 0 to to_integer(unsigned(SIZE_L_IN))-1 loop
       for n in 0 to to_integer(unsigned(SIZE_N_IN))-1 loop
         for d in 0 to to_integer(unsigned(SIZE_D_IN))-1 loop
-          matrix_x_int(n, d) := tensor_x_input(l, n, d);
+          matrix_x(n, d) := tensor_x_input(l, n, d);
+          matrix_memory(n, d) := tensor_z_input(l, n, d);
         end loop;
       end loop;
+      matrix_y := function_model_masked_multi_head_attention(SIZE_N_IN, SIZE_D_IN, SIZE_K_IN, SIZE_V_IN,
+        SIZE_H_IN, tensor_k_input, tensor_q_input, tensor_v_input, matrix_mask, matrix_w_oh_input, matrix_x);
+      matrix_y := function_matrix_float_adder('0', SIZE_N_IN, SIZE_D_IN, matrix_x, matrix_y);
+      matrix_x := function_model_layer_norm(SIZE_N_IN, SIZE_D_IN, matrix_y, matrix_gamma, matrix_beta);
+      matrix_heads := attention_heads(to_integer(unsigned(SIZE_N_IN)), to_integer(unsigned(SIZE_K_IN)), to_integer(unsigned(SIZE_V_IN)),
+        to_integer(unsigned(SIZE_D_IN)), to_integer(unsigned(SIZE_H_IN)), tensor_k_input, tensor_q_input, tensor_v_input,
+        matrix_x, matrix_memory, matrix_zero);
+      matrix_y := function_matrix_product(SIZE_N_IN, std_logic_vector(to_unsigned(width, CONTROL_SIZE)), std_logic_vector(to_unsigned(width, CONTROL_SIZE)), SIZE_D_IN,
+        matrix_heads, matrix_w_oh_input);
+      matrix_y := function_matrix_float_adder('0', SIZE_N_IN, SIZE_D_IN, matrix_x, matrix_y);
+      matrix_x := function_model_layer_norm(SIZE_N_IN, SIZE_D_IN, matrix_y, matrix_gamma, matrix_beta);
 
-      matrix_y_int := function_model_masked_multi_head_attention (
-        SIZE_N_IN => SIZE_N_IN,
-        SIZE_D_IN => SIZE_D_IN,
-        SIZE_K_IN => SIZE_K_IN,
-        SIZE_V_IN => SIZE_V_IN,
-        SIZE_H_IN => SIZE_H_IN,
-
-        tensor_k_input => tensor_k_input,
-        tensor_q_input => tensor_q_input,
-        tensor_v_input => tensor_v_input,
-
-        matrix_m_input => matrix_m_input,
-
-        matrix_w_oh_input => matrix_w_oh_input,
-
-        matrix_x_input => matrix_x_int
-        );
-
-      matrix_z_int := function_matrix_float_adder (
-        OPERATION => '0',
-
-        SIZE_I_IN => SIZE_N_IN,
-        SIZE_J_IN => SIZE_D_IN,
-
-        matrix_a_input => matrix_x_int,
-        matrix_b_input => matrix_y_int
-        );
-
-      matrix_x_int := function_model_layer_norm (
-        SIZE_N_IN => SIZE_N_IN,
-        SIZE_D_IN => SIZE_D_IN,
-
-        matrix_z_input     => matrix_z_int,
-        matrix_gamma_input => matrix_gamma_input,
-        matrix_beta_input  => matrix_beta_input
-        );
-
+      -- Apply the feed-forward layer independently to each token.
       for n in 0 to to_integer(unsigned(SIZE_N_IN))-1 loop
         for d in 0 to to_integer(unsigned(SIZE_D_IN))-1 loop
-          matrix_z_int(n, d) := tensor_z_input(l, n, d);
+          vector_x(d) := matrix_x(n, d);
+        end loop;
+        vector_y := function_model_fnn_standard_controller(SIZE_N_IN, SIZE_D_IN, SIZE_M_IN,
+          matrix_w1_input, vector_b1_input, matrix_w2_input, vector_b2_input, vector_x);
+        for d in 0 to to_integer(unsigned(SIZE_D_IN))-1 loop
+          matrix_y(n, d) := vector_y(d);
         end loop;
       end loop;
-
-      matrix_y_int := function_model_multi_head_attention (
-        SIZE_N_IN => SIZE_N_IN,
-        SIZE_D_IN => SIZE_D_IN,
-        SIZE_K_IN => SIZE_K_IN,
-        SIZE_V_IN => SIZE_V_IN,
-        SIZE_H_IN => SIZE_H_IN,
-
-        tensor_k_input => tensor_k_input,
-        tensor_q_input => tensor_q_input,
-        tensor_v_input => tensor_v_input,
-
-        matrix_w_oh_input => matrix_w_oh_input,
-
-        matrix_x_input => matrix_x_int
-        );
-
-      matrix_z_int := function_matrix_float_adder (
-        OPERATION => '0',
-
-        SIZE_I_IN => SIZE_N_IN,
-        SIZE_J_IN => SIZE_D_IN,
-
-        matrix_a_input => matrix_x_int,
-        matrix_b_input => matrix_y_int
-        );
-
-      matrix_x_int := function_model_layer_norm (
-        SIZE_N_IN => SIZE_N_IN,
-        SIZE_D_IN => SIZE_D_IN,
-
-        matrix_z_input     => matrix_z_int,
-        matrix_gamma_input => matrix_gamma_input,
-        matrix_beta_input  => matrix_beta_input
-        );
-
-      vector_y_int := function_model_fnn_standard_controller (
-        SIZE_N_IN => SIZE_N_IN,
-        SIZE_D_IN => SIZE_D_IN,
-        SIZE_M_IN => SIZE_M_IN,
-
-        matrix_w1_input => matrix_w1_input,
-        vector_b1_input => vector_b1_input,
-
-        matrix_w2_input => matrix_w2_input,
-        vector_b2_input => vector_b2_input,
-
-        vector_x_input => vector_x_int
-        );
-
-      matrix_z_int := function_matrix_float_adder (
-        OPERATION => '0',
-
-        SIZE_I_IN => SIZE_N_IN,
-        SIZE_J_IN => SIZE_D_IN,
-
-        matrix_a_input => matrix_x_int,
-        matrix_b_input => matrix_y_int
-        );
-
-      matrix_x_int := function_model_layer_norm (
-        SIZE_N_IN => SIZE_N_IN,
-        SIZE_D_IN => SIZE_D_IN,
-
-        matrix_z_input     => matrix_z_int,
-        matrix_gamma_input => matrix_gamma_input,
-        matrix_beta_input  => matrix_beta_input
-        );
+      matrix_y := function_matrix_float_adder('0', SIZE_N_IN, SIZE_D_IN, matrix_x, matrix_y);
+      matrix_x := function_model_layer_norm(SIZE_N_IN, SIZE_D_IN, matrix_y, matrix_gamma, matrix_beta);
+      for n in 0 to to_integer(unsigned(SIZE_N_IN))-1 loop
+        for d in 0 to to_integer(unsigned(SIZE_D_IN))-1 loop
+          tensor_result(l, n, d) := matrix_x(n, d);
+        end loop;
+      end loop;
     end loop;
-
-    return tensor_z_output;
+    return tensor_result;
   end function function_model_decoder;
 
   function function_model_encoder (
@@ -2244,98 +3082,56 @@ package body model_ann_controller_vhdl_pkg is
 
     tensor_x_input : tensor_buffer
     ) return tensor_buffer is
-
-    variable matrix_gamma_input : matrix_buffer;
-    variable matrix_beta_input  : matrix_buffer;
-
-    variable vector_x_int : vector_buffer;
-    variable vector_y_int : vector_buffer;
-
-    variable matrix_x_int : matrix_buffer;
-    variable matrix_y_int : matrix_buffer;
-    variable matrix_z_int : matrix_buffer;
-
-    variable tensor_z_output : tensor_buffer;
-
+    variable tensor_result : tensor_buffer;
+    variable matrix_x, matrix_y, matrix_gamma, matrix_beta, matrix_mask : matrix_buffer;
+    variable vector_x, vector_y : vector_buffer;
   begin
+    tensor_result := (others => (others => (others => ZERO_DATA)));
+    matrix_x := (others => (others => ZERO_DATA));
+    matrix_y := (others => (others => ZERO_DATA));
+    matrix_gamma := (others => (others => ZERO_DATA));
+    matrix_beta := (others => (others => ZERO_DATA));
+    matrix_mask := (others => (others => ZERO_DATA));
+    vector_x := (others => ZERO_DATA);
+    vector_y := (others => ZERO_DATA);
+
+    for n in 0 to to_integer(unsigned(SIZE_N_IN))-1 loop
+      for d in 0 to to_integer(unsigned(SIZE_D_IN))-1 loop
+        matrix_gamma(n, d) := ONE_DATA;
+      end loop;
+    end loop;
 
     for l in 0 to to_integer(unsigned(SIZE_L_IN))-1 loop
       for n in 0 to to_integer(unsigned(SIZE_N_IN))-1 loop
         for d in 0 to to_integer(unsigned(SIZE_D_IN))-1 loop
-          matrix_z_int(n, d) := tensor_x_input(l, n, d);
+          matrix_x(n, d) := tensor_x_input(l, n, d);
         end loop;
       end loop;
+      matrix_y := function_model_masked_multi_head_attention(SIZE_N_IN, SIZE_D_IN, SIZE_K_IN, SIZE_V_IN,
+        SIZE_H_IN, tensor_k_input, tensor_q_input, tensor_v_input, matrix_mask, matrix_w_oh_input, matrix_x);
+      matrix_y := function_matrix_float_adder('0', SIZE_N_IN, SIZE_D_IN, matrix_x, matrix_y);
+      matrix_x := function_model_layer_norm(SIZE_N_IN, SIZE_D_IN, matrix_y, matrix_gamma, matrix_beta);
 
-      matrix_y_int := function_model_multi_head_attention (
-        SIZE_N_IN => SIZE_N_IN,
-        SIZE_D_IN => SIZE_D_IN,
-        SIZE_K_IN => SIZE_K_IN,
-        SIZE_V_IN => SIZE_V_IN,
-        SIZE_H_IN => SIZE_H_IN,
-
-        tensor_k_input => tensor_k_input,
-        tensor_q_input => tensor_q_input,
-        tensor_v_input => tensor_v_input,
-
-        matrix_w_oh_input => matrix_w_oh_input,
-
-        matrix_x_input => matrix_x_int
-        );
-
-      matrix_z_int := function_matrix_float_adder (
-        OPERATION => '0',
-
-        SIZE_I_IN => SIZE_N_IN,
-        SIZE_J_IN => SIZE_D_IN,
-
-        matrix_a_input => matrix_x_int,
-        matrix_b_input => matrix_y_int
-        );
-
-      matrix_x_int := function_model_layer_norm (
-        SIZE_N_IN => SIZE_N_IN,
-        SIZE_D_IN => SIZE_D_IN,
-
-        matrix_z_input     => matrix_z_int,
-        matrix_gamma_input => matrix_gamma_input,
-        matrix_beta_input  => matrix_beta_input
-        );
-
-      vector_y_int := function_model_fnn_standard_controller (
-        SIZE_N_IN => SIZE_N_IN,
-        SIZE_D_IN => SIZE_D_IN,
-        SIZE_M_IN => SIZE_M_IN,
-
-        matrix_w1_input => matrix_w1_input,
-        vector_b1_input => vector_b1_input,
-
-        matrix_w2_input => matrix_w2_input,
-        vector_b2_input => vector_b2_input,
-
-        vector_x_input => vector_x_int
-        );
-
-      matrix_z_int := function_matrix_float_adder (
-        OPERATION => '0',
-
-        SIZE_I_IN => SIZE_N_IN,
-        SIZE_J_IN => SIZE_D_IN,
-
-        matrix_a_input => matrix_x_int,
-        matrix_b_input => matrix_y_int
-        );
-
-      matrix_x_int := function_model_layer_norm (
-        SIZE_N_IN => SIZE_N_IN,
-        SIZE_D_IN => SIZE_D_IN,
-
-        matrix_z_input     => matrix_z_int,
-        matrix_gamma_input => matrix_gamma_input,
-        matrix_beta_input  => matrix_beta_input
-        );
+      -- Apply the feed-forward layer independently to each token.
+      for n in 0 to to_integer(unsigned(SIZE_N_IN))-1 loop
+        for d in 0 to to_integer(unsigned(SIZE_D_IN))-1 loop
+          vector_x(d) := matrix_x(n, d);
+        end loop;
+        vector_y := function_model_fnn_standard_controller(SIZE_N_IN, SIZE_D_IN, SIZE_M_IN,
+          matrix_w1_input, vector_b1_input, matrix_w2_input, vector_b2_input, vector_x);
+        for d in 0 to to_integer(unsigned(SIZE_D_IN))-1 loop
+          matrix_y(n, d) := vector_y(d);
+        end loop;
+      end loop;
+      matrix_y := function_matrix_float_adder('0', SIZE_N_IN, SIZE_D_IN, matrix_x, matrix_y);
+      matrix_x := function_model_layer_norm(SIZE_N_IN, SIZE_D_IN, matrix_y, matrix_gamma, matrix_beta);
+      for n in 0 to to_integer(unsigned(SIZE_N_IN))-1 loop
+        for d in 0 to to_integer(unsigned(SIZE_D_IN))-1 loop
+          tensor_result(l, n, d) := matrix_x(n, d);
+        end loop;
+      end loop;
     end loop;
-
-    return tensor_z_output;
+    return tensor_result;
   end function function_model_encoder;
 
   function function_model_controller (
@@ -2386,156 +3182,31 @@ package body model_ann_controller_vhdl_pkg is
 
     tensor_pe_input : tensor_buffer
     ) return tensor_buffer is
-
-    variable tensor_x_in_int  : tensor_buffer;
-    variable tensor_x_out_int : tensor_buffer;
-
-    variable tensor_x_int : tensor_buffer;
-    variable tensor_y_int : tensor_buffer;
-    variable tensor_z_int : tensor_buffer;
-
-    variable tensor_z_output : tensor_buffer;
-
+    variable tensor_i, tensor_o, tensor_pe, tensor_z : tensor_buffer;
   begin
+    tensor_i := (others => (others => (others => ZERO_DATA)));
+    tensor_o := (others => (others => (others => ZERO_DATA)));
+    tensor_pe := (others => (others => (others => ZERO_DATA)));
+    tensor_z := (others => (others => (others => ZERO_DATA)));
 
-    -- Input Embedding
-    tensor_x_in_int := function_model_inputs_vector (
-      SIZE_L_IN => SIZE_L_IN,
-      SIZE_N_IN => SIZE_N_IN,
-      SIZE_D_IN => SIZE_D_IN,
-      SIZE_K_IN => SIZE_K_IN,
-      SIZE_V_IN => SIZE_V_IN,
-      SIZE_X_IN => SIZE_X_IN,
-      SIZE_W_IN => SIZE_W_IN,
-      SIZE_R_IN => SIZE_R_IN,
-      SIZE_P_IN => SIZE_P_IN,
-      SIZE_S_IN => SIZE_S_IN,
+    tensor_i := function_model_inputs_vector(SIZE_L_IN, SIZE_N_IN, SIZE_D_IN, SIZE_K_IN, SIZE_V_IN,
+      SIZE_X_IN, SIZE_W_IN, SIZE_R_IN, SIZE_P_IN, SIZE_S_IN, matrix_w_i_input, tensor_k_i_input,
+      matrix_v_i_input, tensor_d_i_input, tensor_x_i_input, array4_r_i_input, tensor_xi_i_input, array4_rho_i_input);
+    tensor_pe := function_model_positional_encoding(SIZE_L_IN, SIZE_N_IN, SIZE_D_IN, tensor_i, tensor_pe_input);
+    tensor_i := function_tensor_float_adder('0', SIZE_L_IN, SIZE_N_IN, SIZE_D_IN, tensor_i, tensor_pe);
 
-      matrix_w_input => matrix_w_i_input,
-      tensor_k_input => tensor_k_i_input,
-      matrix_v_input => matrix_v_i_input,
-      tensor_d_input => tensor_d_i_input,
+    tensor_o := function_model_inputs_vector(SIZE_L_IN, SIZE_N_IN, SIZE_D_IN, SIZE_K_IN, SIZE_V_IN,
+      SIZE_X_IN, SIZE_W_IN, SIZE_R_IN, SIZE_P_IN, SIZE_S_IN, matrix_w_o_input, tensor_k_o_input,
+      matrix_v_o_input, tensor_d_o_input, tensor_x_o_input, array4_r_o_input, tensor_xi_o_input, array4_rho_o_input);
+    tensor_pe := function_model_positional_encoding(SIZE_L_IN, SIZE_N_IN, SIZE_D_IN, tensor_o, tensor_pe_input);
+    tensor_o := function_tensor_float_adder('0', SIZE_L_IN, SIZE_N_IN, SIZE_D_IN, tensor_o, tensor_pe);
 
-      tensor_x_input   => tensor_x_i_input,
-      array4_r_input   => array4_r_i_input,
-      tensor_xi_input  => tensor_xi_i_input,
-      array4_rho_input => array4_rho_i_input
-      );
-
-    tensor_x_in_int := function_model_positional_encoding (
-      SIZE_L_IN => SIZE_L_IN,
-      SIZE_N_IN => SIZE_N_IN,
-      SIZE_D_IN => SIZE_D_IN,
-
-      tensor_x_input  => tensor_x_in_int,
-      tensor_pe_input => tensor_pe_input
-      );
-
-    tensor_x_in_int := function_tensor_float_adder (
-      OPERATION => '0',
-
-      SIZE_I_IN => SIZE_L_IN,
-      SIZE_J_IN => SIZE_N_IN,
-      SIZE_K_IN => SIZE_D_IN,
-
-      tensor_a_input => tensor_x_in_int,
-      tensor_b_input => tensor_y_int
-      );
-
-    -- Output Embedding
-    tensor_x_out_int := function_model_inputs_vector (
-      SIZE_L_IN => SIZE_L_IN,
-      SIZE_N_IN => SIZE_N_IN,
-      SIZE_D_IN => SIZE_D_IN,
-      SIZE_K_IN => SIZE_K_IN,
-      SIZE_V_IN => SIZE_V_IN,
-      SIZE_X_IN => SIZE_X_IN,
-      SIZE_W_IN => SIZE_W_IN,
-      SIZE_R_IN => SIZE_R_IN,
-      SIZE_P_IN => SIZE_P_IN,
-      SIZE_S_IN => SIZE_S_IN,
-
-      matrix_w_input => matrix_w_o_input,
-      tensor_k_input => tensor_k_o_input,
-      matrix_v_input => matrix_v_o_input,
-      tensor_d_input => tensor_d_o_input,
-
-      tensor_x_input   => tensor_x_o_input,
-      array4_r_input   => array4_r_o_input,
-      tensor_xi_input  => tensor_xi_o_input,
-      array4_rho_input => array4_rho_o_input
-      );
-
-    tensor_x_out_int := function_model_positional_encoding (
-      SIZE_L_IN => SIZE_L_IN,
-      SIZE_N_IN => SIZE_N_IN,
-      SIZE_D_IN => SIZE_D_IN,
-
-      tensor_x_input  => tensor_x_out_int,
-      tensor_pe_input => tensor_pe_input
-      );
-
-    tensor_x_out_int := function_tensor_float_adder (
-      OPERATION => '0',
-
-      SIZE_I_IN => SIZE_L_IN,
-      SIZE_J_IN => SIZE_N_IN,
-      SIZE_K_IN => SIZE_D_IN,
-
-      tensor_a_input => tensor_x_out_int,
-      tensor_b_input => tensor_y_int
-      );
-
-    -- Encoder
-    tensor_z_output := function_model_encoder (
-      SIZE_L_IN => SIZE_L_IN,
-      SIZE_N_IN => SIZE_N_IN,
-      SIZE_D_IN => SIZE_D_IN,
-      SIZE_M_IN => SIZE_M_IN,
-      SIZE_K_IN => SIZE_K_IN,
-      SIZE_V_IN => SIZE_V_IN,
-      SIZE_H_IN => SIZE_H_IN,
-
-      tensor_k_input => tensor_k_input,
-      tensor_q_input => tensor_q_input,
-      tensor_v_input => tensor_v_input,
-
-      matrix_w_oh_input => matrix_w_oh_input,
-
-      matrix_w1_input => matrix_w1_input,
-      vector_b1_input => vector_b1_input,
-
-      matrix_w2_input => matrix_w2_input,
-      vector_b2_input => vector_b2_input,
-
-      tensor_x_input => tensor_x_int);
-
-    -- Decoder
-    tensor_z_output := function_model_decoder (
-      SIZE_L_IN => SIZE_L_IN,
-      SIZE_N_IN => SIZE_N_IN,
-      SIZE_D_IN => SIZE_D_IN,
-      SIZE_M_IN => SIZE_M_IN,
-      SIZE_K_IN => SIZE_K_IN,
-      SIZE_V_IN => SIZE_V_IN,
-      SIZE_H_IN => SIZE_H_IN,
-
-      tensor_k_input => tensor_k_input,
-      tensor_q_input => tensor_q_input,
-      tensor_v_input => tensor_v_input,
-
-      matrix_w_oh_input => matrix_w_oh_input,
-
-      matrix_w1_input => matrix_w1_input,
-      vector_b1_input => vector_b1_input,
-
-      matrix_w2_input => matrix_w2_input,
-      vector_b2_input => vector_b2_input,
-
-      tensor_x_input => tensor_x_out_int,
-      tensor_z_input => tensor_z_int);
-
-    return tensor_z_output;
+    tensor_z := function_model_encoder(SIZE_L_IN, SIZE_N_IN, SIZE_D_IN, SIZE_M_IN, SIZE_K_IN, SIZE_V_IN,
+      SIZE_H_IN, tensor_k_input, tensor_q_input, tensor_v_input, matrix_w_oh_input,
+      matrix_w1_input, vector_b1_input, matrix_w2_input, vector_b2_input, tensor_i);
+    return function_model_decoder(SIZE_L_IN, SIZE_N_IN, SIZE_D_IN, SIZE_M_IN, SIZE_K_IN, SIZE_V_IN,
+      SIZE_H_IN, tensor_k_input, tensor_q_input, tensor_v_input, matrix_w_oh_input,
+      matrix_w1_input, vector_b1_input, matrix_w2_input, vector_b2_input, tensor_o, tensor_z);
   end function function_model_controller;
 
 end model_ann_controller_vhdl_pkg;

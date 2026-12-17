@@ -9,8 +9,8 @@
 //                  |_|                                                          //
 //                                                                               //
 //                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
+//              PU-ANN                                                           //
+//              Numerical accelerator model                                      //
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
@@ -42,16 +42,15 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-#include <stdio.h>
-#include <stdlib.h>
+#pragma once
 
-#define SIZE_IN 3
+#include <stdbool.h>
+#include <stddef.h>
 
-#define SIZE_I_IN 3
-#define SIZE_J_IN 3
-#define SIZE_K_IN 3
+// Row-major arrays. Provide disjoint output storage. False indicates an invalid input.
 
-double accelerator_addressing_adder(double, double);
-double accelerator_addressing_subtractor(double, double);
-double accelerator_addressing_multiplier(double, double);
-double accelerator_addressing_divider(double, double);
+// Interpolate, circularly shift and sharpen content weights.
+// keys[n], strength, gate, shift[m], gamma, memory[m,n], previous[m] -> result[m].
+bool ann_modeling_ntm_memory_addressing(size_t n, size_t m, const double *keys, double strength, double gate,
+                                       const double *shift, double gamma, const double *memory,
+                                       const double *previous, double *result);

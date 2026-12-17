@@ -126,6 +126,8 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      multiplier_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT     <= ZERO_DATA;
       OVERFLOW_OUT <= '0';
@@ -221,7 +223,8 @@ begin
             end if;
 
             -- Data Outputs
-            DATA_OUT <= data_out_scalar_float_multiplier;
+            DATA_OUT     <= data_out_scalar_float_multiplier;
+            OVERFLOW_OUT <= overflow_out_scalar_float_multiplier;
 
             -- Control Outputs
             DATA_OUT_ENABLE <= '1';

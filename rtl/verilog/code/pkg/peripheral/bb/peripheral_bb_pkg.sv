@@ -40,17 +40,8 @@
 
 package peripheral_bb_pkg;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
-  // Address bus
-  localparam AW = 32;
-
-  // Data bus
-  localparam DW = 32;
-
-  // Memory size in bytes
-  localparam MEMORY_SIZE = 32'hFFFFFFFF;
+  localparam AW = 14;
+  localparam DW = 16;
+  localparam [31:0] MEMORY_SIZE = 32'h00008000;
 
 endpackage

@@ -9,8 +9,8 @@
 //                  |_|                                                       //
 //                                                                            //
 //                                                                            //
-//              Peripheral-NTM for MPSoC                                      //
-//              Neural Turing Machine for MPSoC                               //
+//              Peripheral-ANN for MPSoC                                      //
+//              Artificial Neural Network for MPSoC                           //
 //                                                                            //
 ////////////////////////////////////////////////////////////////////////////////
 // Copyright (c) 2020-2021 by the author(s)
@@ -42,189 +42,133 @@ module accelerator_hidden_gate_vector #(
   parameter CONTROL_SIZE = 4
 ) (
   // GLOBAL
-  input CLK,
-  input RST,
+  input  wire  CLK,
+  input  wire  RST,
 
   // CONTROL
-  input      START,
-  output reg READY,
-
-  input S_IN_ENABLE,  // for l in 0 to L-1
-  input O_IN_ENABLE,  // for l in 0 to L-1
-
-  output reg S_OUT_ENABLE,  // for l in 0 to L-1
-  output reg O_OUT_ENABLE,  // for l in 0 to L-1
-
-  output reg H_OUT_ENABLE,  // for l in 0 to L-1
+  input  wire  START,
+  output logic READY,
+  input  wire  S_IN_ENABLE,
+  input  wire  O_IN_ENABLE,
+  output logic S_OUT_ENABLE,
+  output logic O_OUT_ENABLE,
+  output logic H_OUT_ENABLE,
 
   // DATA
-  input [DATA_SIZE-1:0] SIZE_L_IN,
-
-  input [DATA_SIZE-1:0] S_IN,
-  input [DATA_SIZE-1:0] O_IN,
-
-  output reg [DATA_SIZE-1:0] H_OUT
+  input  wire  [CONTROL_SIZE-1:0] SIZE_L_IN,
+  input  wire  [DATA_SIZE-1:0] S_IN,
+  input  wire  [DATA_SIZE-1:0] O_IN,
+  output logic [DATA_SIZE-1:0] H_OUT
 );
+
+  import accelerator_arithmetic_verilog_pkg::*;
+  import accelerator_core_verilog_pkg::*;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Functionality
+  //////////////////////////////////////////////////////////////////////////////
+
+  // h[t] = o[t]*tanh(s[t]).
+  // Dimensions and scalar inputs are latched on START. Each request accepts one sample.
 
   //////////////////////////////////////////////////////////////////////////////
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
-  parameter [1:0] STARTER_STATE = 0;
-  parameter [1:0] VECTOR_TANH_STATE = 1;
-  parameter [1:0] VECTOR_MULTIPLIER_STATE = 2;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
-  parameter ZERO_CONTROL = 0;
-  parameter ONE_CONTROL = 1;
-  parameter TWO_CONTROL = 2;
-  parameter THREE_CONTROL = 3;
-
-  parameter ZERO_DATA = 0;
-  parameter ONE_DATA = 1;
-  parameter TWO_DATA = 2;
-  parameter THREE_DATA = 3;
-
-  parameter FULL = 1;
-  parameter EMPTY = 0;
-
-  parameter EULER = 0;
+  localparam integer MAX_DIM = 2**CONTROL_SIZE-1;
+  typedef enum logic [1:0] {
+    STARTER_STATE,
+    INPUT_STATE,
+    HIDDEN_STATE
+  } controller_fsm;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  // Finite State Machine
-  reg  [          1:0] controller_ctrl_fsm_int;
+  controller_fsm state;
+  logic [$clog2(MAX_DIM+1)-1:0] len_l;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_l;
+  logic [$clog2(MAX_DIM+1)-1:0] count_s;
+  logic [$clog2(MAX_DIM+1)-1:0] count_o;
 
-  // VECTOR MULTIPLIER
-  // CONTROL
-  wire                 start_vector_float_multiplier;
-  wire                 ready_vector_float_multiplier;
-
-  wire                 data_a_in_enable_vector_float_multiplier;
-  wire                 data_b_in_enable_vector_float_multiplier;
-  wire                 data_out_enable_vector_float_multiplier;
-
-  // DATA
-  wire [DATA_SIZE-1:0] size_in_vector_float_multiplier;
-  wire [DATA_SIZE-1:0] data_a_in_vector_float_multiplier;
-  wire [DATA_SIZE-1:0] data_b_in_vector_float_multiplier;
-  wire [DATA_SIZE-1:0] data_out_vector_float_multiplier;
-
-  // VECTOR TANH
-  // CONTROL
-  wire                 start_vector_tanh;
-  wire                 ready_vector_tanh;
-
-  wire                 data_in_enable_vector_tanh;
-  wire                 data_out_enable_vector_tanh;
-
-  // DATA
-  wire [DATA_SIZE-1:0] size_in_vector_tanh;
-  wire [DATA_SIZE-1:0] data_in_vector_tanh;
-  wire [DATA_SIZE-1:0] data_out_vector_tanh;
+  ann_word s_buf [0:MAX_DIM-1];
+  ann_word o_buf [0:MAX_DIM-1];
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  // h(t;l) = o(t;l) o tanh(s(t;l))
-  // h(t=0;l) = 0; h(t;l=0) = 0
-
-  // CONTROL
-  always @(posedge CLK or posedge RST) begin
+  always @(posedge CLK or negedge RST) begin : ctrl_fsm
     if (RST == 1'b0) begin
-      // Data Outputs
-      H_OUT <= ZERO_DATA;
-
-      // Control Outputs
+      state <= STARTER_STATE;
       READY <= 1'b0;
+      S_OUT_ENABLE <= 1'b0;
+      O_OUT_ENABLE <= 1'b0;
+      H_OUT_ENABLE <= 1'b0;
+      H_OUT <= ZERO_DATA;
+      idx_l <= 0;
+      len_l <= 0;
+      count_s <= 0;
+      count_o <= 0;
     end else begin
-      case (controller_ctrl_fsm_int)
-        STARTER_STATE: begin  // STEP 0
-          // Control Outputs
-          READY <= 1'b0;
+      READY <= 1'b0;
+      S_OUT_ENABLE <= 1'b0;
+      O_OUT_ENABLE <= 1'b0;
+      H_OUT_ENABLE <= 1'b0;
+      case (state)
 
+        STARTER_STATE: begin
           if (START == 1'b1) begin
-            // FSM Control
-            controller_ctrl_fsm_int <= VECTOR_TANH_STATE;
+            len_l <= SIZE_L_IN;
+            idx_l <= 0;
+            if (SIZE_L_IN == 0) begin
+              READY <= 1'b1;
+            end else begin
+              count_s <= 0;
+              S_OUT_ENABLE <= 1'b1;
+              count_o <= 0;
+              O_OUT_ENABLE <= 1'b1;
+              state <= INPUT_STATE;
+            end
           end
         end
 
-        VECTOR_TANH_STATE: begin  // STEP 1
+        INPUT_STATE: begin
+          if (count_s < len_l && S_IN_ENABLE == 1'b1) begin
+            s_buf[count_s] <= S_IN;
+            count_s <= count_s + 1;
+            if (count_s + 1 < len_l) begin
+              S_OUT_ENABLE <= 1'b1;
+            end
+          end
+          if (count_o < len_l && O_IN_ENABLE == 1'b1) begin
+            o_buf[count_o] <= O_IN;
+            count_o <= count_o + 1;
+            if (count_o + 1 < len_l) begin
+              O_OUT_ENABLE <= 1'b1;
+            end
+          end
+          if (count_s == len_l && count_o == len_l) begin
+            state <= HIDDEN_STATE;
+          end
         end
 
-        VECTOR_MULTIPLIER_STATE: begin  // STEP 2
-
-          // Data Outputs
-          H_OUT <= data_out_vector_float_multiplier;
+        HIDDEN_STATE: begin
+          H_OUT <= fp_mul(o_buf[idx_l], fp_tanh(s_buf[idx_l]));
+          H_OUT_ENABLE <= 1'b1;
+          if (idx_l + 1 == len_l) begin
+            idx_l <= 0;
+            state <= STARTER_STATE;
+            READY <= 1'b1;
+          end else begin
+            idx_l <= idx_l + 1;
+          end
         end
 
-        default: begin
-          // FSM Control
-          controller_ctrl_fsm_int <= STARTER_STATE;
-        end
+        default: state <= STARTER_STATE;
       endcase
     end
   end
-
-  // VECTOR TANH
-  assign size_in_vector_tanh               = SIZE_L_IN;
-  assign data_in_vector_tanh               = S_IN;
-
-  // VECTOR MULTIPLIER
-  assign size_in_vector_float_multiplier   = SIZE_L_IN;
-  assign data_a_in_vector_float_multiplier = O_IN;
-  assign data_b_in_vector_float_multiplier = data_out_vector_tanh;
-
-  // VECTOR MULTIPLIER
-  accelerator_vector_float_multiplier #(
-    .DATA_SIZE   (DATA_SIZE),
-    .CONTROL_SIZE(CONTROL_SIZE)
-  ) vector_float_multiplier (
-    // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
-
-    // CONTROL
-    .START(start_vector_float_multiplier),
-    .READY(ready_vector_float_multiplier),
-
-    .DATA_A_IN_ENABLE(data_a_in_enable_vector_float_multiplier),
-    .DATA_B_IN_ENABLE(data_b_in_enable_vector_float_multiplier),
-    .DATA_OUT_ENABLE (data_out_enable_vector_float_multiplier),
-
-    // DATA
-    .SIZE_IN  (size_in_vector_float_multiplier),
-    .DATA_A_IN(data_a_in_vector_float_multiplier),
-    .DATA_B_IN(data_b_in_vector_float_multiplier),
-    .DATA_OUT (data_out_vector_float_multiplier)
-  );
-
-  // VECTOR TANH
-  accelerator_vector_tanh_function #(
-    .DATA_SIZE   (DATA_SIZE),
-    .CONTROL_SIZE(CONTROL_SIZE)
-  ) vector_tanh_function (
-    // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
-
-    // CONTROL
-    .START(start_vector_tanh),
-    .READY(ready_vector_tanh),
-
-    .DATA_IN_ENABLE (data_in_enable_vector_tanh),
-    .DATA_OUT_ENABLE(data_out_enable_vector_tanh),
-
-    // DATA
-    .SIZE_IN (size_in_vector_tanh),
-    .DATA_IN (data_in_vector_tanh),
-    .DATA_OUT(data_out_vector_tanh)
-  );
 
 endmodule

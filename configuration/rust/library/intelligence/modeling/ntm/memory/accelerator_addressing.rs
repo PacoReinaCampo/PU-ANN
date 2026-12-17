@@ -9,8 +9,8 @@
 //                  |_|                                                          //
 //                                                                               //
 //                                                                               //
-//              Peripheral-NTM for MPSoC                                         //
-//              Neural Turing Machine for MPSoC                                  //
+//              PU-ANN                                                           //
+//              Numerical accelerator model                                      //
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
@@ -42,6 +42,78 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-fn main() {
-  println!("Hello QueenField!");
+// Interpolate, circularly shift and sharpen content weights.
+// keys[n], strength, gate, shift[m], gamma, memory[m,n], previous[m] -> result[m].
+pub fn accelerator_addressing(
+  n: usize,
+  m: usize,
+  keys: &[f64],
+  strength: f64,
+  gate: f64,
+  shift: &[f64],
+  gamma: f64,
+  memory: &[f64],
+  previous: &[f64],
+) -> Vec<f64> {
+  assert!(
+    !(n == 0
+      || m == 0
+      || keys.len() != n
+      || shift.len() != m
+      || memory.len() != m * n
+      || previous.len() != m),
+    "Invalid addressing dimensions"
+  );
+  let mut scores = vec![0.0_f64; m];
+  let mut lookup = vec![0.0_f64; m];
+  let mut result = vec![0.0_f64; m];
+  let mut peak: f64;
+  let mut total: f64;
+  let mut dot: f64;
+  let mut aa: f64;
+  let mut bb: f64;
+  let mut shifted: f64;
+  for i in 0..m {
+    dot = 0.0;
+    aa = 0.0;
+    bb = 0.0;
+    for j in 0..n {
+      dot = dot + (keys[j] * memory[i * n + j]);
+      aa = aa + (keys[j] * keys[j]);
+      bb = bb + (memory[i * n + j] * memory[i * n + j]);
+    }
+    scores[i] = (strength * dot) / ((aa * bb).sqrt() + 1.0e-08);
+  }
+  peak = scores[0];
+  for i in 0..m {
+    if scores[i] > peak {
+      peak = scores[i];
+    }
+  }
+  total = 0.0;
+  for i in 0..m {
+    scores[i] = (scores[i] - peak).exp();
+    total = total + scores[i];
+  }
+  for i in 0..m {
+    lookup[i] = ((gate * scores[i]) / total) + ((1.0 - gate) * previous[i]);
+  }
+  assert!(gamma >= 1.0, "addressing");
+  total = 0.0;
+  for i in 0..m {
+    shifted = 0.0;
+    for j in 0..m {
+      shifted = shifted + (lookup[((i + m) - j) % m] * shift[j]);
+    }
+    assert!(shifted >= 0.0, "addressing");
+    if shifted > 0.0 {
+      result[i] = (gamma * (shifted).ln()).exp();
+    }
+    total = total + result[i];
+  }
+  assert!(total > 0.0, "addressing");
+  for i in 0..m {
+    result[i] = result[i] / total;
+  }
+  result
 }

@@ -1,0 +1,22 @@
+set -eu
+GHDL=${GHDL:-ghdl}
+OSVVM=${OSVVM:-../../../../../../../../../../../../Peripheral/MPSoC-NoC/verification/osvvm/src}
+for unit in OsvvmScriptSettingsPkg TextUtilPkg ResolutionPkg NamePkg OsvvmGlobalPkg VendorCovApiPkg TranscriptPkg AlertLogPkg NameStorePkg MessageListPkg SortListPkg_int RandomBasePkg RandomPkg RandomProcedurePkg CoveragePkg OsvvmScriptSettingsPkg_default; do
+  "$GHDL" -a --std=08 -frelaxed --work=osvvm "$OSVVM/$unit.vhd"
+done
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_arithmetic_vhdl_pkg.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_math_vhdl_pkg.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_core_vhdl_pkg.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_ann_controller_vhdl_pkg.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../rtl/vhdl/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/top/accelerator_controller.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../rtl/vhdl/code/architecture/pu/common/accelerator_pu.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../rtl/vhdl/code/architecture/pu/interface/tl/accelerator_pu_tl.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../verification/procedures/vhdl/library/ann_accelerator_vectors.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../verification/procedures/vhdl/application/architecture/pu/common/ann_accelerator_pu_steps.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../verification/procedures/vhdl/application/architecture/pu/interface/tl/ann_accelerator_pu_tl_design.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../verification/osvvm/library/ann_accelerator_coverage_pkg.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../verification/osvvm/application/architecture/pu/common/ann_accelerator_pu_osvvm_monitor.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../verification/osvvm/application/architecture/pu/interface/tl/ann_accelerator_pu_tl_osvvm_design.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../verification/osvvm/library/architecture/pu/common/ann_accelerator_pu_osvvm_clock.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../verification/osvvm/library/architecture/pu/interface/tl/ann_accelerator_pu_tl_osvvm_testbench.vhd

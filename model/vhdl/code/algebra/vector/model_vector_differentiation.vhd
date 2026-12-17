@@ -119,12 +119,15 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      differentiation_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT <= ZERO_DATA;
 
       -- Control Outputs
       READY <= '0';
 
+      DATA_ENABLE <= '0';
       DATA_OUT_ENABLE <= '0';
 
       -- Control Internal
@@ -168,7 +171,7 @@ begin
 
         when ENDER_STATE =>             -- STEP 2
 
-          if (unsigned(index_loop) = unsigned(LENGTH_IN)-unsigned(ONE_CONTROL)) then
+          if (unsigned(index_loop) = unsigned(SIZE_IN)-unsigned(ONE_CONTROL)) then
             -- Control Internal
             index_loop <= ZERO_CONTROL;
 
@@ -206,7 +209,7 @@ begin
 
         when OPERATION_STATE =>         -- STEP 4
 
-          if (unsigned(index_loop) = unsigned(LENGTH_IN)-unsigned(ONE_CONTROL)) then
+          if (unsigned(index_loop) = unsigned(SIZE_IN)-unsigned(ONE_CONTROL)) then
             -- Control Outputs
             READY <= '1';
 

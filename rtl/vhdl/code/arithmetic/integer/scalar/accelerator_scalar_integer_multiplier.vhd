@@ -92,94 +92,33 @@ architecture accelerator_scalar_integer_multiplier_architecture of accelerator_s
   -- Data Internal
   signal multiplier_int : std_logic_vector(2*DATA_SIZE-1 downto 0);
 
-  -- Control Internal
-  signal index_loop : std_logic_vector(DATA_SIZE-1 downto 0);
-
 begin
 
   ------------------------------------------------------------------------------
   -- Body
   ------------------------------------------------------------------------------
 
-  -- DATA_OUT = DATA_A_IN · DATA_B_IN
-
-  -- CONTROL
+  -- Capture the full signed product. The upper half is available with DATA_OUT.
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
-      -- Data Outputs
-      DATA_OUT     <= ZERO_SDATA;
-      OVERFLOW_OUT <= ZERO_SDATA;
-
-      -- Control Outputs
+      multiplier_ctrl_fsm_int <= STARTER_STATE;
+      DATA_OUT     <= (others => '0');
+      OVERFLOW_OUT <= (others => '0');
+      READY        <= '0';
+    elsif rising_edge(CLK) then
       READY <= '0';
-
-      -- Data Internal
-      multiplier_int <= std_logic_vector(to_signed(0, 2*DATA_SIZE));
-
-      -- Control Internal
-      index_loop <= ZERO_SDATA;
-
-    elsif (rising_edge(CLK)) then
-
       case multiplier_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
-          -- Control Outputs
-          READY <= '0';
-
+        when STARTER_STATE =>
           if (START = '1') then
-            -- Data Internal
-            multiplier_int <= std_logic_vector(to_signed(0, 2*DATA_SIZE));
-
-            -- Control Internal
-            index_loop <= ZERO_SDATA;
-
-            -- FSM Control
+            multiplier_int <= std_logic_vector(signed(DATA_A_IN) * signed(DATA_B_IN));
             multiplier_ctrl_fsm_int <= ENDER_STATE;
           end if;
 
-        when ENDER_STATE =>             -- STEP 1
-
-          if (DATA_B_IN(DATA_SIZE-1) = '1') then
-            if (signed(index_loop) = signed(DATA_B_IN)) then
-              -- Data Outputs
-              DATA_OUT     <= multiplier_int(DATA_SIZE-1 downto 0);
-              OVERFLOW_OUT <= multiplier_int(2*DATA_SIZE-1 downto DATA_SIZE);
-
-              -- Control Outputs
-              READY <= '1';
-
-              -- FSM Control
-              multiplier_ctrl_fsm_int <= STARTER_STATE;
-            else
-              -- Data Internal
-              multiplier_int <= std_logic_vector(signed(multiplier_int) - (signed(ZERO_SDATA) & signed(DATA_A_IN)));
-
-              -- Control Internal
-              index_loop <= std_logic_vector(signed(index_loop) - signed(ONE_SDATA));
-            end if;
-          elsif (DATA_B_IN(DATA_SIZE-1) = '0') then
-            if (signed(index_loop) = signed(DATA_B_IN)) then
-              -- Data Outputs
-              DATA_OUT     <= multiplier_int(DATA_SIZE-1 downto 0);
-              OVERFLOW_OUT <= multiplier_int(2*DATA_SIZE-1 downto DATA_SIZE);
-
-              -- Control Outputs
-              READY <= '1';
-
-              -- FSM Control
-              multiplier_ctrl_fsm_int <= STARTER_STATE;
-            else
-              -- Data Internal
-              multiplier_int <= std_logic_vector(signed(multiplier_int) + (signed(ZERO_SDATA) & signed(DATA_A_IN)));
-
-              -- Control Internal
-              index_loop <= std_logic_vector(signed(index_loop) + signed(ONE_SDATA));
-            end if;
-          end if;
-
-        when others =>
-          -- FSM Control
+        when ENDER_STATE =>
+          DATA_OUT     <= multiplier_int(DATA_SIZE-1 downto 0);
+          OVERFLOW_OUT <= multiplier_int(2*DATA_SIZE-1 downto DATA_SIZE);
+          READY        <= '1';
           multiplier_ctrl_fsm_int <= STARTER_STATE;
       end case;
     end if;

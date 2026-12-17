@@ -1,5 +1,6 @@
 application
 ├── algebra
+│   ├── ann_accelerator_algebra_types_design.vhd
 │   ├── matrix
 │   │   ├── accelerator_matrix_convolution
 │   │   │   ├── accelerator_design_pkg.vhd
@@ -106,7 +107,57 @@ application
 │       └── accelerator_vector_summation
 │           ├── accelerator_design_pkg.vhd
 │           └── accelerator_design.vhd
+├── architecture
+│   ├── mpsoc
+│   │   ├── common
+│   │   │   └── ann_accelerator_mpsoc_types_monitor.vhd
+│   │   └── interface
+│   │       ├── ahb4
+│   │       │   └── ann_accelerator_mpsoc_ahb4_types_design.vhd
+│   │       ├── apb4
+│   │       │   └── ann_accelerator_mpsoc_apb4_types_design.vhd
+│   │       ├── axi4
+│   │       │   └── ann_accelerator_mpsoc_axi4_types_design.vhd
+│   │       ├── bb
+│   │       │   └── ann_accelerator_mpsoc_bb_types_design.vhd
+│   │       ├── tl
+│   │       │   └── ann_accelerator_mpsoc_tl_types_design.vhd
+│   │       └── wb
+│   │           └── ann_accelerator_mpsoc_wb_types_design.vhd
+│   ├── pu
+│   │   ├── common
+│   │   │   └── ann_accelerator_pu_types_monitor.vhd
+│   │   └── interface
+│   │       ├── ahb4
+│   │       │   └── ann_accelerator_pu_ahb4_types_design.vhd
+│   │       ├── apb4
+│   │       │   └── ann_accelerator_pu_apb4_types_design.vhd
+│   │       ├── axi4
+│   │       │   └── ann_accelerator_pu_axi4_types_design.vhd
+│   │       ├── bb
+│   │       │   └── ann_accelerator_pu_bb_types_design.vhd
+│   │       ├── tl
+│   │       │   └── ann_accelerator_pu_tl_types_design.vhd
+│   │       └── wb
+│   │           └── ann_accelerator_pu_wb_types_design.vhd
+│   └── soc
+│       ├── common
+│       │   └── ann_accelerator_soc_types_monitor.vhd
+│       └── interface
+│           ├── ahb4
+│           │   └── ann_accelerator_soc_ahb4_types_design.vhd
+│           ├── apb4
+│           │   └── ann_accelerator_soc_apb4_types_design.vhd
+│           ├── axi4
+│           │   └── ann_accelerator_soc_axi4_types_design.vhd
+│           ├── bb
+│           │   └── ann_accelerator_soc_bb_types_design.vhd
+│           ├── tl
+│           │   └── ann_accelerator_soc_tl_types_design.vhd
+│           └── wb
+│               └── ann_accelerator_soc_wb_types_design.vhd
 ├── arithmetic
+│   ├── ann_accelerator_arithmetic_types_design.vhd
 │   ├── matrix
 │   │   ├── adder
 │   │   │   ├── accelerator_design_pkg.vhd
@@ -160,6 +211,7 @@ application
 │           ├── accelerator_design_pkg.vhd
 │           └── accelerator_design.vhd
 ├── intelligence
+│   ├── ann_accelerator_intelligence_types_design.vhd
 │   ├── modeling
 │   │   ├── ann
 │   │   │   ├── components
@@ -388,6 +440,7 @@ application
 │                   ├── accelerator_design_pkg.vhd
 │                   └── accelerator_design.vhd
 └── math
+    ├── ann_accelerator_math_types_design.vhd
     ├── matrix
     │   ├── accelerator_matrix_deviation_function
     │   │   ├── accelerator_design_pkg.vhd
@@ -428,4 +481,4 @@ application
             ├── accelerator_design_pkg.vhd
             └── accelerator_design.vhd
 
-168 directories, 260 files
+196 directories, 285 files

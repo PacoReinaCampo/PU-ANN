@@ -44,7 +44,7 @@ use ieee.numeric_std.all;
 
 use work.accelerator_arithmetic_vhdl_pkg.all;
 
-entity accelerator_scalar_integer_adder is
+entity accelerator_scalar_integer_subtractor is
   generic (
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
@@ -69,7 +69,7 @@ entity accelerator_scalar_integer_adder is
     );
 end entity;
 
-architecture accelerator_scalar_integer_adder_architecture of accelerator_scalar_integer_adder is
+architecture accelerator_scalar_integer_subtractor_architecture of accelerator_scalar_integer_subtractor is
 
   ------------------------------------------------------------------------------
   -- Types
@@ -106,8 +106,10 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      adder_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
-      DATA_OUT     <= ZERO_SDATA;
+      DATA_OUT     <= (others => '0');
       OVERFLOW_OUT <= '0';
 
       -- Control Outputs

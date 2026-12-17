@@ -42,8 +42,16 @@
 ##                                                                               ##
 ###################################################################################
 
++define+UVM_NO_DPI
 +incdir+../../../../../../../../validation/uvm/src
-
-../../../../../../../../validation/uvm/application/algebra/vector/accelerator_vector_cosine_similarity/accelerator_design.sv
-
-../../../../../../../../validation/uvm/library/algebra/vector/accelerator_vector_cosine_similarity/accelerator_uvm_testbench.sv
+../../../../../../../../validation/uvm/src/uvm_pkg.sv
+../../../../../../../../model/verilog/code/pkg/model_arithmetic_verilog_pkg.sv
+../../../../../../../../model/verilog/code/pkg/model_math_verilog_pkg.sv
+../../../../../../../../model/verilog/code/algebra/vector/model_dot_product.sv
+../../../../../../../../model/verilog/code/algebra/matrix/model_matrix_transpose.sv
+../../../../../../../../model/verilog/code/algebra/vector/model_vector_cosine_similarity.sv
+../../../../../../../../validation/tasks/verilog/library/ann_model_vectors.sv
+../../../../../../../../validation/tasks/verilog/application/algebra/ann_model_algebra_design.sv
+../../../../../../../../validation/uvm/library/ann_model_uvm_pkg.sv
+../../../../../../../../validation/uvm/application/algebra/ann_model_algebra_uvm_design.sv
+../../../../../../../../validation/uvm/library/algebra/ann_model_algebra_uvm_testbench.sv

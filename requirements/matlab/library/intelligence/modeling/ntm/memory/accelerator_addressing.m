@@ -1,81 +1,108 @@
-###################################################################################
-##                                            __ _      _     _                  ##
-##                                           / _(_)    | |   | |                 ##
-##                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 ##
-##               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 ##
-##              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 ##
-##               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 ##
-##                  | |                                                          ##
-##                  |_|                                                          ##
-##                                                                               ##
-##                                                                               ##
-##              Peripheral-NTM for MPSoC                                         ##
-##              Neural Turing Machine for MPSoC                                  ##
-##                                                                               ##
-###################################################################################
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%                                            __ _      _     _                  %%
+%%                                           / _(_)    | |   | |                 %%
+%%                __ _ _   _  ___  ___ _ __ | |_ _  ___| | __| |                 %%
+%%               / _` | | | |/ _ \/ _ \ '_ \|  _| |/ _ \ |/ _` |                 %%
+%%              | (_| | |_| |  __/  __/ | | | | | |  __/ | (_| |                 %%
+%%               \__, |\__,_|\___|\___|_| |_|_| |_|\___|_|\__,_|                 %%
+%%                  | |                                                          %%
+%%                  |_|                                                          %%
+%%                                                                               %%
+%%                                                                               %%
+%%              PU-ANN                                                           %%
+%%              Numerical accelerator model                                      %%
+%%                                                                               %%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-###################################################################################
-##                                                                               ##
-## Copyright (c) 2020-2024 by the author(s)                                      ##
-##                                                                               ##
-## Permission is hereby granted, free of charge, to any person obtaining a copy  ##
-## of this software and associated documentation files (the "Software"), to deal ##
-## in the Software without restriction, including without limitation the rights  ##
-## to use, copy, modify, merge, publish, distribute, sublicense, and/or sell     ##
-## copies of the Software, and to permit persons to whom the Software is         ##
-## furnished to do so, subject to the following conditions:                      ##
-##                                                                               ##
-## The above copyright notice and this permission notice shall be included in    ##
-## all copies or substantial portions of the Software.                           ##
-##                                                                               ##
-## THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR    ##
-## IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,      ##
-## FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE   ##
-## AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER        ##
-## LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, ##
-## OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN     ##
-## THE SOFTWARE.                                                                 ##
-##                                                                               ##
-## ============================================================================= ##
-## Author(s):                                                                    ##
-##   Paco Reina Campo <pacoreinacampo@queenfield.tech>                           ##
-##                                                                               ##
-###################################################################################
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%                                                                               %%
+%% Copyright (c) 2020-2024 by the author(s)                                      %%
+%%                                                                               %%
+%% Permission is hereby granted, free of charge, to any person obtaining a copy  %%
+%% of this software and associated documentation files (the "Software"), to deal %%
+%% in the Software without restriction, including without limitation the rights  %%
+%% to use, copy, modify, merge, publish, distribute, sublicense, and/or sell     %%
+%% copies of the Software, and to permit persons to whom the Software is         %%
+%% furnished to do so, subject to the following conditions:                      %%
+%%                                                                               %%
+%% The above copyright notice and this permission notice shall be included in    %%
+%% all copies or substantial portions of the Software.                           %%
+%%                                                                               %%
+%% THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR    %%
+%% IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,      %%
+%% FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE   %%
+%% AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER        %%
+%% LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, %%
+%% OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN     %%
+%% THE SOFTWARE.                                                                 %%
+%%                                                                               %%
+%% ============================================================================= %%
+%% Author(s):                                                                    %%
+%%   Paco Reina Campo <pacoreinacampo@queenfield.tech>                           %%
+%%                                                                               %%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-function W_OUT = accelerator_addressing(K_IN, BETA_IN, G_IN, S_IN, GAMMA_IN, M_IN, W_IN)
-  # Constants
-  [SIZE_R_IN, SIZE_N_IN] = size(W_IN);
-
-  # Internal Signals
-  vector_operation_int = zeros(SIZE_N_IN, 1);
-
-  # Output Signals
-  W_OUT = zeros(SIZE_R_IN, SIZE_N_IN);
-
-  # Body
-  # wc(t;i;j) = C(M(t;j;k),k(t;i;k),beta(i;t))
-  matrix_operation_int = accelerator_matrix_content_based_addressing(K_IN, BETA_IN, M_IN);
-
-  for i = 1:SIZE_R_IN
-    # wg(t;i;j) = g(t;i)·wc(t;i;j) + (1 - g(t;i))·w(t-1;i;j)
-    for j = 1:SIZE_N_IN
-      matrix_operation_int(i, j) = G_IN(i)*matrix_operation_int(i, j) + (1-G_IN(i))*W_IN(i, j);
-
-      vector_operation_int(j) = matrix_operation_int(i, j);
+function result = accelerator_addressing(keys, strength, gate, shift, gamma, memory, previous)
+% Interpolate, circularly shift and sharpen content weights.
+% keys[n], strength, gate, shift[m], gamma, memory[m,n], previous[m] -> result[m].
+  assert(isvector(keys) && ~isempty(keys));
+  keys = keys(:);
+  n = size(keys, 1);
+  assert(isscalar(strength));
+  assert(isscalar(gate));
+  assert(isvector(shift) && ~isempty(shift));
+  shift = shift(:);
+  m = size(shift, 1);
+  assert(isscalar(gamma));
+  assert(ndims(memory) <= 2 && ~isempty(memory));
+  assert(size(memory, 1) == m);
+  assert(size(memory, 2) == n);
+  assert(isvector(previous) && ~isempty(previous));
+  previous = previous(:);
+  assert(size(previous, 1) == m);
+  scores = zeros(m, 1);
+  lookup = zeros(m, 1);
+  result = zeros(m, 1);
+  for i = 0:(m - 1)
+    dot = 0.0;
+    aa = 0.0;
+    bb = 0.0;
+    for j = 0:(n - 1)
+      dot = dot + (keys(j + 1) * memory(i + 1, j + 1));
+      aa = aa + (keys(j + 1) * keys(j + 1));
+      bb = bb + (memory(i + 1, j + 1) * memory(i + 1, j + 1));
     end
-
-    # w(t;i;j) = wg(t;i;j)*s(t;i;k)
-    vector_operation_int = accelerator_vector_convolution(vector_operation_int, S_IN(i, :));
-
-    # w(t;i;j) = exponentiation(w(t;i;k),gamma(t;i)) / summation(exponentiation(w(t;i;k),gamma(t;i)))[j in 0 to N-1]
-    data_summation_int = 0;
-
-    for j = 1:SIZE_N_IN
-      data_summation_int = data_summation_int + vector_operation_int(j)^GAMMA_IN(i);
+    scores(i + 1) = ((strength * dot) / (sqrt((aa * bb)) + 1e-08));
+  end
+  peak = scores(0 + 1);
+  for i = 0:(m - 1)
+    if scores(i + 1) > peak
+      peak = scores(i + 1);
     end
-
-    for j = 1:SIZE_N_IN
-      W_OUT(i, j) = vector_operation_int(j)^GAMMA_IN(i)/data_summation_int;
+  end
+  total = 0.0;
+  for i = 0:(m - 1)
+    scores(i + 1) = exp((scores(i + 1) - peak));
+    total = total + scores(i + 1);
+  end
+  for i = 0:(m - 1)
+    lookup(i + 1) = (((gate * scores(i + 1)) / total) + ((1.0 - gate) * previous(i + 1)));
+  end
+  assert(gamma >= 1.0, 'addressing: invalid input');
+  total = 0.0;
+  for i = 0:(m - 1)
+    shifted = 0.0;
+    for j = 0:(m - 1)
+      shifted = shifted + (lookup(mod(((i + m) - j), m) + 1) * shift(j + 1));
     end
+    assert(shifted >= 0.0, 'addressing: invalid input');
+    if shifted > 0.0
+      result(i + 1) = exp((gamma * log(shifted)));
+    end
+    total = total + result(i + 1);
+  end
+  assert(total > 0.0, 'addressing: invalid input');
+  for i = 0:(m - 1)
+    result(i + 1) = result(i + 1) / total;
   end
 end

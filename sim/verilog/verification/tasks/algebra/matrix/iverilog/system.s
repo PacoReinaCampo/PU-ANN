@@ -1,0 +1,9 @@
+../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_arithmetic_verilog_pkg.sv
+../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_math_verilog_pkg.sv
+../../../../../../../rtl/verilog/code/arithmetic/float/scalar/accelerator_scalar_float_adder.sv
+../../../../../../../rtl/verilog/code/arithmetic/float/scalar/accelerator_scalar_float_multiplier.sv
+../../../../../../../rtl/verilog/code/algebra/vector/accelerator_dot_product.sv
+../../../../../../../rtl/verilog/code/algebra/matrix/accelerator_matrix_transpose.sv
+../../../../../../../verification/tasks/verilog/library/ann_accelerator_vectors.sv
+../../../../../../../verification/tasks/verilog/application/algebra/ann_accelerator_algebra_design.sv
+../../../../../../../verification/tasks/verilog/library/algebra/ann_accelerator_algebra_tasks_testbench.sv

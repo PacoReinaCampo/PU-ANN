@@ -103,6 +103,8 @@ begin
   ctrl_fsm : process (CLK, RST)
   begin
     if(RST = '0') then
+      adder_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT <= ZERO_DATA;
 
@@ -135,9 +137,9 @@ begin
 
           -- Data Outputs
           if (OPERATION = '1') then
-            DATA_OUT <= std_logic_vector(to_float(data_a_int-data_b_int, float64'high, -float64'low));
+            DATA_OUT <= to_slv(to_float(data_a_int-data_b_int, float64'high, -float64'low));
           else
-            DATA_OUT <= std_logic_vector(to_float(data_a_int+data_b_int, float64'high, -float64'low));
+            DATA_OUT <= to_slv(to_float(data_a_int+data_b_int, float64'high, -float64'low));
           end if;
 
           OVERFLOW_OUT <= '0';

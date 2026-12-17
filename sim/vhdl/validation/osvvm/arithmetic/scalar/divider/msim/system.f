@@ -42,10 +42,12 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../../validation/osvvm/application/arithmetic/scalar/divider/accelerator_design.vhd
-../../../../../../../../validation/osvvm/application/arithmetic/scalar/divider/accelerator_design_pkg.vhd
-
-../../../../../../../../validation/osvvm/library/arithmetic/scalar/divider/accelerator_model.vhd
-../../../../../../../../validation/osvvm/library/arithmetic/scalar/divider/accelerator_model_pkg.vhd
-
-../../../../../../../../validation/osvvm/library/arithmetic/scalar/divider/accelerator_testbench.vhd
+../../../../../../../../model/vhdl/code/pkg/model_arithmetic_vhdl_pkg.vhd
+../../../../../../../../model/vhdl/code/arithmetic/integer/scalar/model_scalar_integer_adder.vhd
+../../../../../../../../model/vhdl/code/arithmetic/integer/scalar/model_scalar_integer_multiplier.vhd
+../../../../../../../../model/vhdl/code/arithmetic/integer/scalar/model_scalar_integer_divider.vhd
+../../../../../../../../validation/procedures/vhdl/library/ann_model_vectors.vhd
+../../../../../../../../validation/procedures/vhdl/application/arithmetic/ann_model_arithmetic_design.vhd
+../../../../../../../../validation/osvvm/library/ann_model_coverage_pkg.vhd
+../../../../../../../../validation/osvvm/application/arithmetic/ann_model_arithmetic_osvvm_design.vhd
+../../../../../../../../validation/osvvm/library/arithmetic/ann_model_arithmetic_osvvm_testbench.vhd

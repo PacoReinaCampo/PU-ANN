@@ -42,10 +42,15 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../../verification/osvvm/application/math/matrix/accelerator_matrix_integration/accelerator_design.vhd
-../../../../../../../../verification/osvvm/application/math/matrix/accelerator_matrix_integration/accelerator_design_pkg.vhd
-
-../../../../../../../../verification/osvvm/library/math/matrix/accelerator_matrix_integration/accelerator_model.vhd
-../../../../../../../../verification/osvvm/library/math/matrix/accelerator_matrix_integration/accelerator_model_pkg.vhd
-
-../../../../../../../../verification/osvvm/library/math/matrix/accelerator_matrix_integration/accelerator_testbench.vhd
+../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_arithmetic_vhdl_pkg.vhd
+../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_math_vhdl_pkg.vhd
+../../../../../../../../rtl/vhdl/code/arithmetic/float/scalar/accelerator_scalar_float_adder.vhd
+../../../../../../../../rtl/vhdl/code/arithmetic/float/scalar/accelerator_scalar_float_multiplier.vhd
+../../../../../../../../rtl/vhdl/code/algebra/vector/accelerator_dot_product.vhd
+../../../../../../../../rtl/vhdl/code/algebra/matrix/accelerator_matrix_transpose.vhd
+../../../../../../../../rtl/vhdl/code/algebra/matrix/accelerator_matrix_integration.vhd
+../../../../../../../../verification/procedures/vhdl/library/ann_accelerator_vectors.vhd
+../../../../../../../../verification/procedures/vhdl/application/algebra/ann_accelerator_algebra_design.vhd
+../../../../../../../../verification/osvvm/library/ann_accelerator_coverage_pkg.vhd
+../../../../../../../../verification/osvvm/application/algebra/ann_accelerator_algebra_osvvm_design.vhd
+../../../../../../../../verification/osvvm/library/algebra/ann_accelerator_algebra_osvvm_testbench.vhd

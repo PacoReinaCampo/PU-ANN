@@ -2400,52 +2400,23 @@ package body model_math_vhdl_pkg is
     vector_b_input : vector_buffer
 
     ) return vector_buffer is
-
-    variable vector_a_int : vector_buffer;
-    variable vector_b_int : vector_buffer;
-
-    variable scalar_operation_int : std_logic_vector(DATA_SIZE-1 downto 0);
-    variable vector_operation_int : vector_buffer;
-
-    variable scalar_vector_int : vector_buffer;
-
-    variable vector_output : vector_buffer;
+    variable dot, norm_a, norm_b, denominator : std_logic_vector(DATA_SIZE-1 downto 0) := ZERO_DATA;
+    variable vector_output : vector_buffer := (others => ZERO_DATA);
   begin
-    -- Data Inputs
-    vector_operation_int := function_dot_product (
-      LENGTH_IN => LENGTH_IN,
-
-      vector_a_input => vector_a_input,
-      vector_b_input => vector_b_input
-      );
-
-    vector_a_int := function_vector_module (
-      LENGTH_IN => LENGTH_IN,
-
-      vector_input => vector_a_input
-      );
-
-    vector_b_int := function_vector_module (
-      LENGTH_IN => LENGTH_IN,
-
-      vector_input => vector_b_input
-      );
-
+    -- Prefix results support streaming. Empty memory rows have zero similarity.
     for i in 0 to to_integer(unsigned(LENGTH_IN))-1 loop
-      scalar_operation_int := function_scalar_float_multiplier (
-        scalar_a_input => vector_a_int(i),
-        scalar_b_input => vector_b_int(i)
-        );
-
-      scalar_vector_int(i) := scalar_operation_int;
+      dot := function_scalar_float_adder('0', dot, function_scalar_float_multiplier(vector_a_input(i), vector_b_input(i)));
+      norm_a := function_scalar_float_adder('0', norm_a, function_scalar_float_multiplier(vector_a_input(i), vector_a_input(i)));
+      norm_b := function_scalar_float_adder('0', norm_b, function_scalar_float_multiplier(vector_b_input(i), vector_b_input(i)));
+      if norm_a = norm_b then
+        denominator := norm_a;
+      else
+        denominator := function_scalar_float_multiplier(function_scalar_sqrt(norm_a), function_scalar_sqrt(norm_b));
+      end if;
+      if denominator /= ZERO_DATA then
+        vector_output(i) := function_scalar_float_divider(dot, denominator);
+      end if;
     end loop;
-
-    vector_output := function_vector_float_divider (
-      SIZE_IN => LENGTH_IN,
-
-      vector_a_input => vector_operation_int,
-      vector_b_input => scalar_vector_int
-      );
 
     return vector_output;
   end function function_vector_cosine_similarity;
@@ -2521,7 +2492,6 @@ package body model_math_vhdl_pkg is
     vector_input : matrix_buffer
 
     ) return vector_buffer is
-
     variable vector_output : vector_buffer;
   begin
     -- Data Inputs
@@ -2529,7 +2499,8 @@ package body model_math_vhdl_pkg is
 
     for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
       for t in 0 to to_integer(unsigned(LENGTH_IN))-1 loop
-        vector_output(i) := function_scalar_float_multiplier (
+        vector_output(i) := function_scalar_float_adder (
+          OPERATION => '0',
           scalar_a_input => vector_output(i),
           scalar_b_input => vector_input(i, t)
           );
@@ -2639,6 +2610,10 @@ package body model_math_vhdl_pkg is
     variable scalar_ratio_int : std_logic_vector(DATA_SIZE-1 downto 0);
     variable scalar_sum_int   : std_logic_vector(DATA_SIZE-1 downto 0);
   begin
+    if SIZE_I_IN /= SIZE_J_IN then
+      return (others => (others => (others => 'X')));
+    end if;
+
     -- Augmenting Identity Matrix of Order SIZE_IN
     for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
       for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
@@ -2653,34 +2628,21 @@ package body model_math_vhdl_pkg is
     end loop;
 
     for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      -- Row swapping
-      n := 1;
-
-      while (matrix_input(i, i) = ZERO_DATA) loop
-        for j in 0 to 2*to_integer(unsigned(SIZE_J_IN))-1 loop
-          vector_in_int(j) := matrix_in_int(i, j);
-        end loop;
-
-        if i < to_integer(unsigned(SIZE_I_IN))-1 then
-          for j in 0 to 2*to_integer(unsigned(SIZE_J_IN))-1 loop
-            matrix_in_int(i, j) := matrix_in_int(i+n, j);
-          end loop;
-
-          for j in 0 to 2*to_integer(unsigned(SIZE_J_IN))-1 loop
-            matrix_in_int(i+n, j) := vector_in_int(j);
-          end loop;
-        else
-          for j in 0 to 2*to_integer(unsigned(SIZE_J_IN))-1 loop
-            matrix_in_int(i, j) := matrix_in_int(i-n, j);
-          end loop;
-
-          for j in 0 to 2*to_integer(unsigned(SIZE_J_IN))-1 loop
-            matrix_in_int(i-n, j) := vector_in_int(j);
-          end loop;
-        end if;
-
+      -- Search the reduced matrix. A singular matrix has no inverse.
+      n := i;
+      while n < to_integer(unsigned(SIZE_I_IN)) loop
+        exit when matrix_in_int(n, i)(DATA_SIZE-2 downto 0) /= ZERO_DATA(DATA_SIZE-2 downto 0);
         n := n + 1;
       end loop;
+      if n = to_integer(unsigned(SIZE_I_IN)) then
+        return (others => (others => (others => 'X')));
+      elsif n /= i then
+        for j in 0 to 2*to_integer(unsigned(SIZE_J_IN))-1 loop
+          vector_in_int(j) := matrix_in_int(i, j);
+          matrix_in_int(i, j) := matrix_in_int(n, j);
+          matrix_in_int(n, j) := vector_in_int(j);
+        end loop;
+      end if;
 
       -- Applying Gauss Jordan Elimination
       for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
@@ -2838,29 +2800,12 @@ package body model_math_vhdl_pkg is
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
     ) return matrix_buffer is
-
-    variable scalar_operation_int : std_logic_vector(DATA_SIZE-1 downto 0);
-
     variable matrix_output : matrix_buffer;
   begin
-    -- Data Inputs
+    -- Outer product, one multiplication per output element.
     for i in 0 to to_integer(unsigned(SIZE_A_IN))-1 loop
       for j in 0 to to_integer(unsigned(SIZE_B_IN))-1 loop
-        matrix_output(i, j) := ZERO_DATA;
-
-        for m in 0 to to_integer(unsigned(SIZE_B_IN))-1 loop
-          scalar_operation_int := function_scalar_float_multiplier (
-            scalar_a_input => vector_a_input(m),
-            scalar_b_input => vector_b_input(m)
-            );
-
-          matrix_output(i, j) := function_scalar_float_adder (
-            OPERATION => '0',
-
-            scalar_a_input => scalar_operation_int,
-            scalar_b_input => matrix_output(i, j)
-            );
-        end loop;
+        matrix_output(i, j) := function_scalar_float_multiplier(vector_a_input(i), vector_b_input(j));
       end loop;
     end loop;
 
@@ -3154,17 +3099,16 @@ package body model_math_vhdl_pkg is
     tensor_a_input : tensor_buffer;
     matrix_b_input : matrix_buffer
     ) return matrix_buffer is
-
     variable scalar_operation_int : std_logic_vector(DATA_SIZE-1 downto 0);
 
     variable matrix_output : matrix_buffer;
   begin
     -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_A_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_B_J_IN))-1 loop
+      for j in 0 to to_integer(unsigned(SIZE_A_J_IN))-1 loop
         matrix_output(i, j) := ZERO_DATA;
 
-        for m in 0 to to_integer(unsigned(SIZE_A_J_IN))-1 loop
+        for m in 0 to to_integer(unsigned(SIZE_A_K_IN))-1 loop
           scalar_operation_int := function_scalar_float_multiplier (
             scalar_a_input => tensor_a_input(i, j, m),
             scalar_b_input => matrix_b_input(i, m)
@@ -3215,33 +3159,17 @@ package body model_math_vhdl_pkg is
 
     ) return std_logic_vector is
 
-    variable scalar_operation_int : std_logic_vector(DATA_SIZE-1 downto 0);
-
-    variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
+    variable x : real := to_real(to_float(scalar_input, float64'high, -float64'low));
+    variable decay : real := exp(-abs(x));
+    variable value : real;
   begin
-    -- Data Inputs
-    scalar_operation_int := function_scalar_exponentiator (
-      scalar_input => scalar_input
-      );
-
-    scalar_operation_int := function_scalar_float_divider (
-      scalar_a_input => ONE_DATA,
-      scalar_b_input => scalar_operation_int
-      );
-
-    scalar_operation_int := function_scalar_float_adder (
-      OPERATION => '0',
-
-      scalar_a_input => ONE_DATA,
-      scalar_b_input => scalar_operation_int
-      );
-
-    scalar_output := function_scalar_float_divider (
-      scalar_a_input => ONE_DATA,
-      scalar_b_input => scalar_operation_int
-      );
-
-    return scalar_output;
+    -- Keep the exponent nonpositive for either sign of the input.
+    if x < 0.0 then
+      value := decay / (1.0 + decay);
+    else
+      value := 1.0 / (1.0 + decay);
+    end if;
+    return to_slv(to_float(value, float64'high, -float64'low));
   end function function_scalar_logistic;
 
   function function_scalar_oneplus (
@@ -3249,34 +3177,11 @@ package body model_math_vhdl_pkg is
 
     ) return std_logic_vector is
 
-    variable scalar_operation_int : std_logic_vector(DATA_SIZE-1 downto 0);
-
-    variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
+    variable x : real := to_real(to_float(scalar_input, float64'high, -float64'low));
+    variable base : real := 1.0;
   begin
-    -- Data Inputs
-    scalar_operation_int := function_scalar_exponentiator (
-      scalar_input => scalar_input
-      );
-
-    scalar_operation_int := function_scalar_float_adder (
-      OPERATION => '0',
-
-      scalar_a_input => ONE_DATA,
-      scalar_b_input => scalar_operation_int
-      );
-
-    scalar_operation_int := function_scalar_logarithm (
-      scalar_input => scalar_operation_int
-      );
-
-    scalar_output := function_scalar_float_adder (
-      OPERATION => '0',
-
-      scalar_a_input => ONE_DATA,
-      scalar_b_input => scalar_operation_int
-      );
-
-    return scalar_output;
+    if x > 0.0 then base := base + x; end if;
+    return to_slv(to_float(base + log(1.0 + exp(-abs(x))), float64'high, -float64'low));
   end function function_scalar_oneplus;
 
   -- VECTOR
@@ -3286,34 +3191,11 @@ package body model_math_vhdl_pkg is
     vector_input : vector_buffer
     ) return vector_buffer is
 
-    variable scalar_operation_int : std_logic_vector(DATA_SIZE-1 downto 0);
-
     variable vector_output : vector_buffer;
   begin
-    -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      scalar_operation_int := function_scalar_exponentiator (
-        scalar_input => vector_input(i)
-        );
-
-      scalar_operation_int := function_scalar_float_divider (
-        scalar_a_input => ONE_DATA,
-        scalar_b_input => scalar_operation_int
-        );
-
-      scalar_operation_int := function_scalar_float_adder (
-        OPERATION => '0',
-
-        scalar_a_input => ONE_DATA,
-        scalar_b_input => scalar_operation_int
-        );
-
-      vector_output(i) := function_scalar_float_divider (
-        scalar_a_input => ONE_DATA,
-        scalar_b_input => scalar_operation_int
-        );
+      vector_output(i) := function_scalar_logistic(vector_input(i));
     end loop;
-
     return vector_output;
   end function function_vector_logistic;
 
@@ -3323,35 +3205,11 @@ package body model_math_vhdl_pkg is
     vector_input : vector_buffer
     ) return vector_buffer is
 
-    variable scalar_operation_int : std_logic_vector(DATA_SIZE-1 downto 0);
-
     variable vector_output : vector_buffer;
   begin
-    -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      scalar_operation_int := function_scalar_exponentiator (
-        scalar_input => vector_input(i)
-        );
-
-      scalar_operation_int := function_scalar_float_adder (
-        OPERATION => '0',
-
-        scalar_a_input => ONE_DATA,
-        scalar_b_input => scalar_operation_int
-        );
-
-      scalar_operation_int := function_scalar_logarithm (
-        scalar_input => scalar_operation_int
-        );
-
-      vector_output(i) := function_scalar_float_adder (
-        OPERATION => '0',
-
-        scalar_a_input => ONE_DATA,
-        scalar_b_input => scalar_operation_int
-        );
+      vector_output(i) := function_scalar_oneplus(vector_input(i));
     end loop;
-
     return vector_output;
   end function function_vector_oneplus;
 
@@ -3363,36 +3221,13 @@ package body model_math_vhdl_pkg is
     matrix_input : matrix_buffer
     ) return matrix_buffer is
 
-    variable scalar_operation_int : std_logic_vector(DATA_SIZE-1 downto 0);
-
     variable matrix_output : matrix_buffer;
   begin
-    -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
       for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        scalar_operation_int := function_scalar_exponentiator (
-          scalar_input => matrix_input(i, j)
-          );
-
-        scalar_operation_int := function_scalar_float_divider (
-          scalar_a_input => ONE_DATA,
-          scalar_b_input => scalar_operation_int
-          );
-
-        scalar_operation_int := function_scalar_float_adder (
-          OPERATION => '0',
-
-          scalar_a_input => ONE_DATA,
-          scalar_b_input => scalar_operation_int
-          );
-
-        matrix_output(i, j) := function_scalar_float_divider (
-          scalar_a_input => ONE_DATA,
-          scalar_b_input => scalar_operation_int
-          );
+        matrix_output(i, j) := function_scalar_logistic(matrix_input(i, j));
       end loop;
     end loop;
-
     return matrix_output;
   end function function_matrix_logistic;
 
@@ -3403,37 +3238,13 @@ package body model_math_vhdl_pkg is
     matrix_input : matrix_buffer
     ) return matrix_buffer is
 
-    variable scalar_operation_int : std_logic_vector(DATA_SIZE-1 downto 0);
-
     variable matrix_output : matrix_buffer;
   begin
-    -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
       for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        scalar_operation_int := function_scalar_exponentiator (
-          scalar_input => matrix_input(i, j)
-          );
-
-        scalar_operation_int := function_scalar_float_adder (
-          OPERATION => '0',
-
-          scalar_a_input => ONE_DATA,
-          scalar_b_input => scalar_operation_int
-          );
-
-        scalar_operation_int := function_scalar_logarithm (
-          scalar_input => scalar_operation_int
-          );
-
-        matrix_output(i, j) := function_scalar_float_adder (
-          OPERATION => '0',
-
-          scalar_a_input => ONE_DATA,
-          scalar_b_input => scalar_operation_int
-          );
+        matrix_output(i, j) := function_scalar_oneplus(matrix_input(i, j));
       end loop;
     end loop;
-
     return matrix_output;
   end function function_matrix_oneplus;
 
@@ -3514,33 +3325,23 @@ package body model_math_vhdl_pkg is
     vector_input : vector_buffer
     ) return vector_buffer is
 
-    variable scalar_operation_int : std_logic_vector(DATA_SIZE-1 downto 0);
-
-    variable data_summation_int : std_logic_vector(DATA_SIZE-1 downto 0);
-
-    variable vector_output : vector_buffer;
+    variable vector_output : vector_buffer := (others => ZERO_DATA);
+    variable values : real_vector(vector_buffer'range);
+    variable maximum, total : real := 0.0;
+    constant length : natural := to_integer(unsigned(SIZE_IN));
   begin
-    -- Data Inputs
-    data_summation_int := ZERO_DATA;
-
-    for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      scalar_operation_int := function_scalar_exponentiator (
-        scalar_input => vector_input(i)
-        );
-
-      data_summation_int := function_scalar_float_adder (
-        OPERATION => '0',
-
-        scalar_a_input => scalar_operation_int,
-        scalar_b_input => data_summation_int
-        );
-
-      vector_output(i) := function_scalar_float_divider (
-        scalar_a_input => scalar_operation_int,
-        scalar_b_input => data_summation_int
-        );
+    -- Subtract the maximum before exponentiation. Normalize the complete vector.
+    for i in 0 to length-1 loop
+      values(i) := to_real(to_float(vector_input(i), float64'high, -float64'low));
+      if i = 0 or values(i) > maximum then maximum := values(i); end if;
     end loop;
-
+    for i in 0 to length-1 loop
+      values(i) := exp(values(i) - maximum);
+      total := total + values(i);
+    end loop;
+    for i in 0 to length-1 loop
+      vector_output(i) := to_slv(to_float(values(i) / total, float64'high, -float64'low));
+    end loop;
     return vector_output;
   end function function_vector_softmax;
 
@@ -3645,35 +3446,19 @@ package body model_math_vhdl_pkg is
     matrix_input : matrix_buffer
     ) return matrix_buffer is
 
-    variable scalar_operation_int : std_logic_vector(DATA_SIZE-1 downto 0);
-
-    variable data_summation_int : std_logic_vector(DATA_SIZE-1 downto 0);
-
     variable matrix_output : matrix_buffer;
+    variable row : vector_buffer;
   begin
-    -- Data Inputs
-    data_summation_int := ZERO_DATA;
-
+    -- Normalize each slice along the last axis.
     for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
       for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        scalar_operation_int := function_scalar_exponentiator (
-          scalar_input => matrix_input(i, j)
-          );
-
-        data_summation_int := function_scalar_float_adder (
-          OPERATION => '0',
-
-          scalar_a_input => scalar_operation_int,
-          scalar_b_input => data_summation_int
-          );
-
-        matrix_output(i, j) := function_scalar_float_divider (
-          scalar_a_input => scalar_operation_int,
-          scalar_b_input => data_summation_int
-          );
+        row(j) := matrix_input(i, j);
+      end loop;
+      row := function_vector_softmax(SIZE_J_IN, row);
+      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
+        matrix_output(i, j) := row(j);
       end loop;
     end loop;
-
     return matrix_output;
   end function function_matrix_softmax;
 
@@ -3802,37 +3587,21 @@ package body model_math_vhdl_pkg is
     tensor_input : tensor_buffer
     ) return tensor_buffer is
 
-    variable scalar_operation_int : std_logic_vector(DATA_SIZE-1 downto 0);
-
-    variable data_summation_int : std_logic_vector(DATA_SIZE-1 downto 0);
-
     variable tensor_output : tensor_buffer;
+    variable row : vector_buffer;
   begin
-    -- Data Inputs
-    data_summation_int := ZERO_DATA;
-
+    -- Normalize each slice along the last axis.
     for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
       for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
         for k in 0 to to_integer(unsigned(SIZE_K_IN))-1 loop
-          scalar_operation_int := function_scalar_exponentiator (
-            scalar_input => tensor_input(i, j, k)
-            );
-
-          data_summation_int := function_scalar_float_adder (
-            OPERATION => '0',
-
-            scalar_a_input => scalar_operation_int,
-            scalar_b_input => data_summation_int
-            );
-
-          tensor_output(i, j, k) := function_scalar_float_divider (
-            scalar_a_input => scalar_operation_int,
-            scalar_b_input => data_summation_int
-            );
+          row(k) := tensor_input(i, j, k);
+        end loop;
+        row := function_vector_softmax(SIZE_K_IN, row);
+        for k in 0 to to_integer(unsigned(SIZE_K_IN))-1 loop
+          tensor_output(i, j, k) := row(k);
         end loop;
       end loop;
     end loop;
-
     return tensor_output;
   end function function_tensor_softmax;
 
@@ -3849,7 +3618,7 @@ package body model_math_vhdl_pkg is
     variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
   begin
     -- Data Inputs
-    scalar_output := std_logic_vector(to_float(cosh(to_real(to_float(scalar_input, float64'high, -float64'low))), float64'high, -float64'low));
+    scalar_output := to_slv(to_float(cosh(to_real(to_float(scalar_input, float64'high, -float64'low))), float64'high, -float64'low));
 
     return scalar_output;
   end function function_scalar_cosh;
@@ -3862,7 +3631,7 @@ package body model_math_vhdl_pkg is
     variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
   begin
     -- Data Inputs
-    scalar_output := std_logic_vector(to_float(exp(to_real(to_float(scalar_input, float64'high, -float64'low))), float64'high, -float64'low));
+    scalar_output := to_slv(to_float(exp(to_real(to_float(scalar_input, float64'high, -float64'low))), float64'high, -float64'low));
 
     return scalar_output;
   end function function_scalar_exponentiator;
@@ -3875,7 +3644,7 @@ package body model_math_vhdl_pkg is
     variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
   begin
     -- Data Inputs
-    scalar_output := std_logic_vector(to_float(sqrt(to_real(to_float(scalar_input, float64'high, -float64'low))), float64'high, -float64'low));
+    scalar_output := to_slv(to_float(sqrt(to_real(to_float(scalar_input, float64'high, -float64'low))), float64'high, -float64'low));
 
     return scalar_output;
   end function function_scalar_sqrt;
@@ -3889,7 +3658,7 @@ package body model_math_vhdl_pkg is
     variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
   begin
     -- Data Inputs
-    scalar_output := std_logic_vector(to_float(to_real(to_float(scalar_a_input, float64'high, -float64'low))**to_real(to_float(scalar_b_input, float64'high, -float64'low))));
+    scalar_output := to_slv(to_float(to_real(to_float(scalar_a_input, float64'high, -float64'low))**to_real(to_float(scalar_b_input, float64'high, -float64'low)), float64'high, -float64'low));
 
     return scalar_output;
   end function function_scalar_power;
@@ -3902,7 +3671,7 @@ package body model_math_vhdl_pkg is
     variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
   begin
     -- Data Inputs
-    scalar_output := std_logic_vector(to_float(log(to_real(to_float(scalar_input, float64'high, -float64'low))), float64'high, -float64'low));
+    scalar_output := to_slv(to_float(log(to_real(to_float(scalar_input, float64'high, -float64'low))), float64'high, -float64'low));
 
     return scalar_output;
   end function function_scalar_logarithm;
@@ -3915,7 +3684,7 @@ package body model_math_vhdl_pkg is
     variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
   begin
     -- Data Inputs
-    scalar_output := std_logic_vector(to_float(sinh(to_real(to_float(scalar_input, float64'high, -float64'low))), float64'high, -float64'low));
+    scalar_output := to_slv(to_float(sinh(to_real(to_float(scalar_input, float64'high, -float64'low))), float64'high, -float64'low));
 
     return scalar_output;
   end function function_scalar_sinh;
@@ -3928,7 +3697,7 @@ package body model_math_vhdl_pkg is
     variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
   begin
     -- Data Inputs
-    scalar_output := std_logic_vector(to_float(tanh(to_real(to_float(scalar_input, float64'high, -float64'low))), float64'high, -float64'low));
+    scalar_output := to_slv(to_float(tanh(to_real(to_float(scalar_input, float64'high, -float64'low))), float64'high, -float64'low));
 
     return scalar_output;
   end function function_scalar_tanh;
@@ -3944,7 +3713,7 @@ package body model_math_vhdl_pkg is
   begin
     -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      vector_output(i) := std_logic_vector(to_float(cosh(to_real(to_float(vector_input(i), float64'high, -float64'low))), float64'high, -float64'low));
+      vector_output(i) := to_slv(to_float(cosh(to_real(to_float(vector_input(i), float64'high, -float64'low))), float64'high, -float64'low));
     end loop;
 
     return vector_output;
@@ -3960,7 +3729,7 @@ package body model_math_vhdl_pkg is
   begin
     -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      vector_output(i) := std_logic_vector(to_float(exp(to_real(to_float(vector_input(i), float64'high, -float64'low))), float64'high, -float64'low));
+      vector_output(i) := to_slv(to_float(exp(to_real(to_float(vector_input(i), float64'high, -float64'low))), float64'high, -float64'low));
     end loop;
 
     return vector_output;
@@ -3976,7 +3745,7 @@ package body model_math_vhdl_pkg is
   begin
     -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      vector_output(i) := std_logic_vector(to_float(sqrt(to_real(to_float(vector_input(i), float64'high, -float64'low))), float64'high, -float64'low));
+      vector_output(i) := to_slv(to_float(sqrt(to_real(to_float(vector_input(i), float64'high, -float64'low))), float64'high, -float64'low));
     end loop;
 
     return vector_output;
@@ -3994,7 +3763,7 @@ package body model_math_vhdl_pkg is
   begin
     -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      vector_output(i) := std_logic_vector(to_float(to_real(to_float(vector_a_input(i), float64'high, -float64'low))**to_real(to_float(vector_b_input(i), float64'high, -float64'low))));
+      vector_output(i) := to_slv(to_float(to_real(to_float(vector_a_input(i), float64'high, -float64'low))**to_real(to_float(vector_b_input(i), float64'high, -float64'low)), float64'high, -float64'low));
     end loop;
 
     return vector_output;
@@ -4010,7 +3779,7 @@ package body model_math_vhdl_pkg is
   begin
     -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      vector_output(i) := std_logic_vector(to_float(log(to_real(to_float(vector_input(i), float64'high, -float64'low))), float64'high, -float64'low));
+      vector_output(i) := to_slv(to_float(log(to_real(to_float(vector_input(i), float64'high, -float64'low))), float64'high, -float64'low));
     end loop;
 
     return vector_output;
@@ -4026,7 +3795,7 @@ package body model_math_vhdl_pkg is
   begin
     -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      vector_output(i) := std_logic_vector(to_float(sinh(to_real(to_float(vector_input(i), float64'high, -float64'low))), float64'high, -float64'low));
+      vector_output(i) := to_slv(to_float(sinh(to_real(to_float(vector_input(i), float64'high, -float64'low))), float64'high, -float64'low));
     end loop;
 
     return vector_output;
@@ -4042,7 +3811,7 @@ package body model_math_vhdl_pkg is
   begin
     -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      vector_output(i) := std_logic_vector(to_float(tanh(to_real(to_float(vector_input(i), float64'high, -float64'low))), float64'high, -float64'low));
+      vector_output(i) := to_slv(to_float(tanh(to_real(to_float(vector_input(i), float64'high, -float64'low))), float64'high, -float64'low));
     end loop;
 
     return vector_output;
@@ -4061,7 +3830,7 @@ package body model_math_vhdl_pkg is
     -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
       for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        matrix_output(i, j) := std_logic_vector(to_float(cosh(to_real(to_float(matrix_input(i, j), float64'high, -float64'low))), float64'high, -float64'low));
+        matrix_output(i, j) := to_slv(to_float(cosh(to_real(to_float(matrix_input(i, j), float64'high, -float64'low))), float64'high, -float64'low));
       end loop;
     end loop;
 
@@ -4080,7 +3849,7 @@ package body model_math_vhdl_pkg is
     -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
       for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        matrix_output(i, j) := std_logic_vector(to_float(exp(to_real(to_float(matrix_input(i, j), float64'high, -float64'low))), float64'high, -float64'low));
+        matrix_output(i, j) := to_slv(to_float(exp(to_real(to_float(matrix_input(i, j), float64'high, -float64'low))), float64'high, -float64'low));
       end loop;
     end loop;
 
@@ -4099,7 +3868,7 @@ package body model_math_vhdl_pkg is
     -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
       for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        matrix_output(i, j) := std_logic_vector(to_float(sqrt(to_real(to_float(matrix_input(i, j), float64'high, -float64'low))), float64'high, -float64'low));
+        matrix_output(i, j) := to_slv(to_float(sqrt(to_real(to_float(matrix_input(i, j), float64'high, -float64'low))), float64'high, -float64'low));
       end loop;
     end loop;
 
@@ -4120,7 +3889,7 @@ package body model_math_vhdl_pkg is
     -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
       for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        matrix_output(i, j) := std_logic_vector(to_float(to_real(to_float(matrix_a_input(i, j), float64'high, -float64'low))**to_real(to_float(matrix_b_input(i, j), float64'high, -float64'low))));
+        matrix_output(i, j) := to_slv(to_float(to_real(to_float(matrix_a_input(i, j), float64'high, -float64'low))**to_real(to_float(matrix_b_input(i, j), float64'high, -float64'low)), float64'high, -float64'low));
       end loop;
     end loop;
 
@@ -4139,7 +3908,7 @@ package body model_math_vhdl_pkg is
     -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
       for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        matrix_output(i, j) := std_logic_vector(to_float(log(to_real(to_float(matrix_input(i, j), float64'high, -float64'low))), float64'high, -float64'low));
+        matrix_output(i, j) := to_slv(to_float(log(to_real(to_float(matrix_input(i, j), float64'high, -float64'low))), float64'high, -float64'low));
       end loop;
     end loop;
 
@@ -4158,7 +3927,7 @@ package body model_math_vhdl_pkg is
     -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
       for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        matrix_output(i, j) := std_logic_vector(to_float(sinh(to_real(to_float(matrix_input(i, j), float64'high, -float64'low))), float64'high, -float64'low));
+        matrix_output(i, j) := to_slv(to_float(sinh(to_real(to_float(matrix_input(i, j), float64'high, -float64'low))), float64'high, -float64'low));
       end loop;
     end loop;
 
@@ -4177,7 +3946,7 @@ package body model_math_vhdl_pkg is
     -- Data Inputs
     for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
       for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        matrix_output(i, j) := std_logic_vector(to_float(tanh(to_real(to_float(matrix_input(i, j), float64'high, -float64'low))), float64'high, -float64'low));
+        matrix_output(i, j) := to_slv(to_float(tanh(to_real(to_float(matrix_input(i, j), float64'high, -float64'low))), float64'high, -float64'low));
       end loop;
     end loop;
 

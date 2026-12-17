@@ -42,8 +42,18 @@
 ##                                                                               ##
 ###################################################################################
 
++define+UVM_NO_DPI
 +incdir+../../../../../../../../verification/uvm/src
-
-../../../../../../../../verification/uvm/application/algebra/vector/accelerator_vector_convolution/accelerator_design.sv
-
-../../../../../../../../verification/uvm/library/algebra/vector/accelerator_vector_convolution/accelerator_uvm_testbench.sv
+../../../../../../../../verification/uvm/src/uvm_pkg.sv
+../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_arithmetic_verilog_pkg.sv
+../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_math_verilog_pkg.sv
+../../../../../../../../rtl/verilog/code/arithmetic/float/scalar/accelerator_scalar_float_adder.sv
+../../../../../../../../rtl/verilog/code/arithmetic/float/scalar/accelerator_scalar_float_multiplier.sv
+../../../../../../../../rtl/verilog/code/algebra/vector/accelerator_dot_product.sv
+../../../../../../../../rtl/verilog/code/algebra/matrix/accelerator_matrix_transpose.sv
+../../../../../../../../rtl/verilog/code/algebra/vector/accelerator_vector_convolution.sv
+../../../../../../../../verification/tasks/verilog/library/ann_accelerator_vectors.sv
+../../../../../../../../verification/tasks/verilog/application/algebra/ann_accelerator_algebra_design.sv
+../../../../../../../../verification/uvm/library/ann_accelerator_uvm_pkg.sv
+../../../../../../../../verification/uvm/application/algebra/ann_accelerator_algebra_uvm_design.sv
+../../../../../../../../verification/uvm/library/algebra/ann_accelerator_algebra_uvm_testbench.sv

@@ -1,0 +1,4 @@
+../../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_arithmetic_verilog_pkg.sv
+../../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_math_verilog_pkg.sv
+../../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_core_verilog_pkg.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/fnn/convolutional/accelerator_controller.sv

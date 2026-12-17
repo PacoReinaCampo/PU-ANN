@@ -1,0 +1,4 @@
+../../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_arithmetic_vhdl_pkg.vhd
+../../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_math_vhdl_pkg.vhd
+../../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_core_vhdl_pkg.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/lstm/standard/accelerator_controller.vhd

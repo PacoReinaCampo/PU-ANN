@@ -112,7 +112,13 @@ architecture accelerator_tensor_matrix_product_architecture of accelerator_tenso
     );
 
   -- Buffer
-  type tensor_buffer is array (CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0) of std_logic_vector(DATA_SIZE-1 downto 0);
+  type tensor_buffer is array (0 to CONTROL_SIZE**3-1) of std_logic_vector(DATA_SIZE-1 downto 0);
+
+  -- Store the innermost axis contiguously in a single memory.
+  function tensor_index(i, j, k : unsigned) return natural is
+  begin
+    return (to_integer(i)*CONTROL_SIZE + to_integer(j))*CONTROL_SIZE + to_integer(k);
+  end function;
 
   ------------------------------------------------------------------------------
   -- Constants
@@ -179,6 +185,8 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      product_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT <= ZERO_DATA;
 
@@ -256,7 +264,7 @@ begin
 
           if ((DATA_A_IN_I_ENABLE = '1') and (DATA_A_IN_J_ENABLE = '1') and (DATA_A_IN_K_ENABLE = '1')) then
             -- Data Inputs
-            tensor_a_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_A_IN;
+            tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= DATA_A_IN;
 
             -- Control Internal
             data_a_in_i_product_int <= '1';
@@ -294,7 +302,7 @@ begin
 
           if ((DATA_A_IN_J_ENABLE = '1') and (DATA_A_IN_K_ENABLE = '1')) then
             -- Data Inputs
-            tensor_a_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_A_IN;
+            tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= DATA_A_IN;
 
             -- Control Internal
             data_a_in_j_product_int <= '1';
@@ -331,7 +339,7 @@ begin
 
           if (DATA_A_IN_K_ENABLE = '1') then
             -- Data Inputs
-            tensor_a_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop))) <= DATA_A_IN;
+            tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= DATA_A_IN;
 
             -- FSM Control
             if (unsigned(index_j_loop) = unsigned(SIZE_A_J_IN)-unsigned(ONE_CONTROL) and unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL)) then
@@ -398,7 +406,7 @@ begin
         when CLEAN_I_STATE =>           -- STEP 7
 
           -- Data Inputs
-          data_a_in_scalar_float_multiplier <= tensor_a_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop)));
+          data_a_in_scalar_float_multiplier <= tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop)));
           data_b_in_scalar_float_multiplier <= matrix_b_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)));
 
           -- Control Outputs
@@ -424,7 +432,7 @@ begin
         when CLEAN_J_STATE =>           -- STEP 8
 
           -- Data Inputs
-          data_a_in_scalar_float_multiplier <= tensor_a_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop)));
+          data_a_in_scalar_float_multiplier <= tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop)));
           data_b_in_scalar_float_multiplier <= matrix_b_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)));
 
           -- Control Outputs
@@ -448,7 +456,7 @@ begin
         when CLEAN_K_STATE =>           -- STEP 9
 
           -- Data Inputs
-          data_a_in_scalar_float_multiplier <= tensor_a_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)), to_integer(unsigned(index_k_loop)));
+          data_a_in_scalar_float_multiplier <= tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop)));
 
           -- Control Outputs
           DATA_K_ENABLE <= '0';

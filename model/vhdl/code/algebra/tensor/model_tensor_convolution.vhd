@@ -156,6 +156,8 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      convolution_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT <= ZERO_DATA;
 
@@ -256,21 +258,14 @@ begin
             data_b_in_j_convolution_int <= '0';
             data_b_in_k_convolution_int <= '0';
 
-            -- Data Internal
-            tensor_out_int <= function_tensor_convolution (
-              SIZE_A_I_IN => SIZE_A_I_IN,
-              SIZE_A_J_IN => SIZE_A_J_IN,
-              SIZE_A_K_IN => SIZE_A_K_IN,
-              SIZE_B_I_IN => SIZE_B_I_IN,
-              SIZE_B_J_IN => SIZE_B_J_IN,
-              SIZE_B_K_IN => SIZE_B_K_IN,
-
-              tensor_a_input => tensor_a_int,
-              tensor_b_input => tensor_b_int
-              );
-
             -- FSM Control
-            convolution_ctrl_fsm_int <= ENDER_K_STATE;
+            if (unsigned(index_j_loop) = unsigned(SIZE_A_J_IN)-unsigned(ONE_CONTROL) and unsigned(index_k_loop) = unsigned(SIZE_B_K_IN)-unsigned(ONE_CONTROL)) then
+              convolution_ctrl_fsm_int <= ENDER_I_STATE;
+            elsif (unsigned(index_k_loop) = unsigned(SIZE_B_K_IN)-unsigned(ONE_CONTROL)) then
+              convolution_ctrl_fsm_int <= ENDER_J_STATE;
+            else
+              convolution_ctrl_fsm_int <= ENDER_K_STATE;
+            end if;
           end if;
 
         when INPUT_J_STATE =>           -- STEP 2
@@ -305,7 +300,9 @@ begin
             data_b_in_k_convolution_int <= '0';
 
             -- FSM Control
-            if (unsigned(index_k_loop) = unsigned(SIZE_B_K_IN)-unsigned(ONE_CONTROL)) then
+            if (unsigned(index_j_loop) = unsigned(SIZE_A_J_IN)-unsigned(ONE_CONTROL) and unsigned(index_k_loop) = unsigned(SIZE_B_K_IN)-unsigned(ONE_CONTROL)) then
+              convolution_ctrl_fsm_int <= ENDER_I_STATE;
+            elsif (unsigned(index_k_loop) = unsigned(SIZE_B_K_IN)-unsigned(ONE_CONTROL)) then
               convolution_ctrl_fsm_int <= ENDER_J_STATE;
             else
               convolution_ctrl_fsm_int <= ENDER_K_STATE;
@@ -355,6 +352,19 @@ begin
             index_i_loop <= ZERO_CONTROL;
             index_j_loop <= ZERO_CONTROL;
             index_k_loop <= ZERO_CONTROL;
+
+            -- Data Internal
+            tensor_out_int <= function_tensor_convolution (
+              SIZE_A_I_IN => SIZE_A_I_IN,
+              SIZE_A_J_IN => SIZE_A_J_IN,
+              SIZE_A_K_IN => SIZE_A_K_IN,
+              SIZE_B_I_IN => SIZE_B_I_IN,
+              SIZE_B_J_IN => SIZE_B_J_IN,
+              SIZE_B_K_IN => SIZE_B_K_IN,
+
+              tensor_a_input => tensor_a_int,
+              tensor_b_input => tensor_b_int
+              );
 
             -- FSM Control
             convolution_ctrl_fsm_int <= CLEAN_I_STATE;

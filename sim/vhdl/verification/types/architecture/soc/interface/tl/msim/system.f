@@ -1,0 +1,16 @@
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_arithmetic_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_math_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_core_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_ann_controller_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.vhd
+../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/top/accelerator_controller.vhd
+../../../../../../../../../rtl/vhdl/code/architecture/pu/common/accelerator_pu.vhd
+../../../../../../../../../rtl/vhdl/code/architecture/soc/common/accelerator_soc.vhd
+../../../../../../../../../rtl/vhdl/code/architecture/soc/interface/tl/accelerator_soc_tl.vhd
+../../../../../../../../../verification/procedures/vhdl/library/ann_accelerator_vectors.vhd
+../../../../../../../../../verification/procedures/vhdl/application/architecture/soc/common/ann_accelerator_soc_steps.vhd
+../../../../../../../../../verification/procedures/vhdl/application/architecture/soc/interface/tl/ann_accelerator_soc_tl_design.vhd
+../../../../../../../../../verification/types/application/architecture/soc/common/ann_accelerator_soc_types_monitor.vhd
+../../../../../../../../../verification/types/application/architecture/soc/interface/tl/ann_accelerator_soc_tl_types_design.vhd
+../../../../../../../../../verification/types/library/architecture/soc/common/ann_accelerator_soc_types_clock.vhd
+../../../../../../../../../verification/types/library/architecture/soc/interface/tl/ann_accelerator_soc_tl_types_testbench.vhd

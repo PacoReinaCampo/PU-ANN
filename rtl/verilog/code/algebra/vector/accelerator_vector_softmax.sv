@@ -42,221 +42,160 @@ module accelerator_vector_softmax #(
   parameter CONTROL_SIZE = 4
 ) (
   // GLOBAL
-  input CLK,
-  input RST,
+  input  wire  CLK,
+  input  wire  RST,
 
   // CONTROL
-  input      START,
-  output reg READY,
-
-  input DATA_IN_VECTOR_ENABLE,
-  input DATA_IN_SCALAR_ENABLE,
-
-  output reg DATA_OUT_VECTOR_ENABLE,
-  output reg DATA_OUT_SCALAR_ENABLE,
+  input  wire  START,
+  output logic READY,
+  input  wire  DATA_IN_ENABLE,
+  output logic DATA_ENABLE,
+  output logic DATA_OUT_ENABLE,
 
   // DATA
-  input      [DATA_SIZE-1:0] SIZE_IN,
-  input      [DATA_SIZE-1:0] LENGTH_IN,
-  input      [DATA_SIZE-1:0] DATA_IN,
-  output reg [DATA_SIZE-1:0] DATA_OUT
+  input  wire  [CONTROL_SIZE-1:0] SIZE_IN,
+  input  wire  [DATA_SIZE-1:0] DATA_IN,
+  output logic [DATA_SIZE-1:0] DATA_OUT
 );
+
+  import accelerator_arithmetic_verilog_pkg::*;
+  import accelerator_core_verilog_pkg::*;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Functionality
+  //////////////////////////////////////////////////////////////////////////////
+
+  // Softmax along the last axis. Subtract the row maximum before exponentiation.
+  // Dimensions and scalar inputs are latched on START. Each request accepts one sample.
 
   //////////////////////////////////////////////////////////////////////////////
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
-  parameter [1:0] STARTER_STATE = 0;
-  parameter [1:0] INPUT_VECTOR_STATE = 1;
-  parameter [1:0] INPUT_SCALAR_STATE = 2;
-  parameter [1:0] ENDER_STATE = 3;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
-  parameter ZERO_CONTROL = 0;
-  parameter ONE_CONTROL = 1;
-  parameter TWO_CONTROL = 2;
-  parameter THREE_CONTROL = 3;
-
-  parameter ZERO_DATA = 0;
-  parameter ONE_DATA = 1;
-  parameter TWO_DATA = 2;
-  parameter THREE_DATA = 3;
-
-  parameter FULL = 1;
-  parameter EMPTY = 0;
-
-  parameter EULER = 0;
+  localparam integer MAX_DIM = 2**CONTROL_SIZE-1;
+  typedef enum logic [2:0] {
+    STARTER_STATE,
+    INPUT_STATE,
+    INIT_STATE,
+    MAX_STATE,
+    EXP_STATE,
+    SUM_STATE,
+    OUTPUT_STATE
+  } controller_fsm;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  // Finite State Machine
-  reg  [             1:0] softmax_ctrl_fsm_int;
+  controller_fsm state;
+  logic [$clog2(MAX_DIM+1)-1:0] len_i;
+  logic [$clog2(MAX_DIM+1)-1:0] idx_i;
+  logic [$clog2(MAX_DIM+1)-1:0] count_data;
 
-  // Data Internal
-  reg  [CONTROL_SIZE-1:0] index_vector_loop;
-  reg  [CONTROL_SIZE-1:0] index_scalar_loop;
-
-  // VECTOR MULTIPLIER
-  // CONTROL
-  reg                     start_vector_float_multiplier;
-  wire                    ready_vector_float_multiplier;
-
-  reg                     data_in_enable_vector_float_multiplier;
-  wire                    data_out_enable_vector_float_multiplier;
-
-  // DATA
-  wire [   DATA_SIZE-1:0] size_in_vector_float_multiplier;
-  reg  [   DATA_SIZE-1:0] length_in_vector_float_multiplier;
-  reg  [   DATA_SIZE-1:0] data_in_vector_float_multiplier;
-  wire [   DATA_SIZE-1:0] data_out_vector_float_multiplier;
+  ann_word row_max;
+  ann_word row_sum;
+  ann_word data_buf [0:MAX_DIM-1];
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  // CONTROL
-  always @(posedge CLK or posedge RST) begin
+  always @(posedge CLK or negedge RST) begin : ctrl_fsm
     if (RST == 1'b0) begin
-      // Data Outputs
-      DATA_OUT          <= ZERO_DATA;
-
-      // Control Outputs
-      READY             <= 1'b0;
-
-      // Assignations
-      index_vector_loop <= ZERO_DATA;
-      index_scalar_loop <= ZERO_DATA;
+      state <= STARTER_STATE;
+      READY <= 1'b0;
+      DATA_ENABLE <= 1'b0;
+      DATA_OUT_ENABLE <= 1'b0;
+      DATA_OUT <= ZERO_DATA;
+      idx_i <= 0;
+      len_i <= 0;
+      count_data <= 0;
     end else begin
-      case (softmax_ctrl_fsm_int)
-        STARTER_STATE: begin  // STEP 0
-          // Control Outputs
-          READY <= 1'b0;
+      READY <= 1'b0;
+      DATA_ENABLE <= 1'b0;
+      DATA_OUT_ENABLE <= 1'b0;
+      case (state)
 
+        STARTER_STATE: begin
           if (START == 1'b1) begin
-            // Assignations
-            index_vector_loop    <= ZERO_DATA;
-            index_scalar_loop    <= ZERO_DATA;
-
-            // FSM Control
-            softmax_ctrl_fsm_int <= INPUT_VECTOR_STATE;
-          end
-        end
-        INPUT_VECTOR_STATE: begin  // STEP 1
-          if (DATA_IN_VECTOR_ENABLE == 1'b1) begin
-            // Data Inputs
-            data_in_vector_float_multiplier <= DATA_IN;
-
-            if (index_vector_loop == ZERO_DATA) begin
-              // Control Internal
-              start_vector_float_multiplier <= 1'b1;
+            len_i <= SIZE_IN;
+            idx_i <= 0;
+            if (SIZE_IN == 0) begin
+              READY <= 1'b1;
+            end else begin
+              count_data <= 0;
+              DATA_ENABLE <= 1'b1;
+              state <= INPUT_STATE;
             end
-
-            data_in_enable_vector_float_multiplier <= 1'b1;
-
-            // FSM Control
-            softmax_ctrl_fsm_int                   <= ENDER_STATE;
-          end else begin
-            // Control Internal
-            data_in_enable_vector_float_multiplier <= 1'b0;
           end
-
-          // Control Outputs
-          DATA_OUT_VECTOR_ENABLE <= 1'b0;
-          DATA_OUT_SCALAR_ENABLE <= 1'b0;
         end
-        INPUT_SCALAR_STATE: begin  // STEP 2
-          if (DATA_IN_SCALAR_ENABLE == 1'b1) begin
-            // Data Inputs
-            length_in_vector_float_multiplier <= LENGTH_IN;
-            data_in_vector_float_multiplier   <= DATA_IN;
 
-            if (index_scalar_loop == ZERO_DATA) begin
-              // Control Internal
-              start_vector_float_multiplier <= 1'b1;
+        INPUT_STATE: begin
+          if (count_data < len_i && DATA_IN_ENABLE == 1'b1) begin
+            data_buf[count_data] <= DATA_IN;
+            count_data <= count_data + 1;
+            if (count_data + 1 < len_i) begin
+              DATA_ENABLE <= 1'b1;
             end
-
-            data_in_enable_vector_float_multiplier <= 1'b1;
-
-            // FSM Control
-            softmax_ctrl_fsm_int                   <= ENDER_STATE;
-          end else begin
-            // Control Internal
-            data_in_enable_vector_float_multiplier <= 1'b0;
           end
-
-          // Control Outputs
-          DATA_OUT_SCALAR_ENABLE <= 1'b0;
-        end
-        ENDER_STATE: begin  // STEP 3
-          if (ready_vector_float_multiplier == 1'b1) begin
-            if (index_vector_loop == (SIZE_IN - ONE_CONTROL) && index_scalar_loop == (LENGTH_IN - ONE_CONTROL)) begin
-              // Control Outputs
-              READY                  <= 1'b1;
-              DATA_OUT_SCALAR_ENABLE <= 1'b1;
-
-              // FSM Control
-              softmax_ctrl_fsm_int   <= STARTER_STATE;
-            end else if (index_vector_loop < (SIZE_IN - ONE_CONTROL) && index_scalar_loop == (LENGTH_IN - ONE_CONTROL)) begin
-              // Control Internal
-              index_vector_loop      <= (index_vector_loop + ONE_CONTROL);
-              index_scalar_loop      <= ZERO_DATA;
-
-              // Control Outputs
-              DATA_OUT_VECTOR_ENABLE <= 1'b1;
-              DATA_OUT_SCALAR_ENABLE <= 1'b1;
-
-              // FSM Control
-              softmax_ctrl_fsm_int   <= INPUT_VECTOR_STATE;
-            end else if (index_vector_loop < (SIZE_IN - ONE_CONTROL) && index_scalar_loop < (LENGTH_IN - ONE_CONTROL)) begin
-              // Control Internal
-              index_scalar_loop      <= (index_scalar_loop + ONE_CONTROL);
-
-              // Control Outputs
-              DATA_OUT_SCALAR_ENABLE <= 1'b1;
-
-              // FSM Control
-              softmax_ctrl_fsm_int   <= INPUT_SCALAR_STATE;
-            end
-            // Data Outputs
-            DATA_OUT <= data_out_vector_float_multiplier;
-          end else begin
-            // Control Internal
-            start_vector_float_multiplier <= 1'b0;
+          if (count_data == len_i) begin
+            state <= INIT_STATE;
           end
         end
-        default: begin
-          // FSM Control
-          softmax_ctrl_fsm_int <= STARTER_STATE;
+
+        INIT_STATE: begin
+          row_sum <= ZERO_DATA;
+          row_max <= data_buf[0];
+          state <= MAX_STATE;
         end
+
+        MAX_STATE: begin
+          if (fp_less(row_max, data_buf[idx_i])) begin
+            row_max <= data_buf[idx_i];
+          end
+          if (idx_i + 1 == len_i) begin
+            idx_i <= 0;
+            state <= EXP_STATE;
+          end else begin
+            idx_i <= idx_i + 1;
+          end
+        end
+
+        EXP_STATE: begin
+          data_buf[idx_i] <= exp_negative(fp_sub(row_max, data_buf[idx_i]));
+          if (idx_i + 1 == len_i) begin
+            idx_i <= 0;
+            state <= SUM_STATE;
+          end else begin
+            idx_i <= idx_i + 1;
+          end
+        end
+
+        SUM_STATE: begin
+          row_sum <= fp_add(row_sum, data_buf[idx_i]);
+          if (idx_i + 1 == len_i) begin
+            idx_i <= 0;
+            state <= OUTPUT_STATE;
+          end else begin
+            idx_i <= idx_i + 1;
+          end
+        end
+
+        OUTPUT_STATE: begin
+          DATA_OUT <= fp_div(data_buf[idx_i], row_sum);
+          DATA_OUT_ENABLE <= 1'b1;
+          if (idx_i + 1 == len_i) begin
+            idx_i <= 0;
+            state <= STARTER_STATE;
+            READY <= 1'b1;
+          end else begin
+            idx_i <= idx_i + 1;
+          end
+        end
+
+        default: state <= STARTER_STATE;
       endcase
     end
   end
-
-  // VECTOR MULTIPLIER
-  accelerator_vector_float_multiplier #(
-    .DATA_SIZE   (DATA_SIZE),
-    .CONTROL_SIZE(CONTROL_SIZE)
-  ) vector_float_multiplier (
-    // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
-
-    // CONTROL
-    .START(start_vector_float_multiplier),
-    .READY(ready_vector_float_multiplier),
-
-    .DATA_IN_ENABLE (data_in_enable_vector_float_multiplier),
-    .DATA_OUT_ENABLE(data_out_enable_vector_float_multiplier),
-
-    // DATA
-    .LENGTH_IN(length_in_vector_float_multiplier),
-    .DATA_IN  (data_in_vector_float_multiplier),
-    .DATA_OUT (data_out_vector_float_multiplier)
-  );
 
 endmodule

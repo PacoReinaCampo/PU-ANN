@@ -40,8 +40,8 @@
 
 package peripheral_ahb4_pkg;
 
-  localparam HADDR_SIZE = 64;
-  localparam HDATA_SIZE = 64;
+  localparam HADDR_SIZE = 32;
+  localparam HDATA_SIZE = 32;
 
   // HTRANS
   localparam HTRANS_IDLE = 2'b00;

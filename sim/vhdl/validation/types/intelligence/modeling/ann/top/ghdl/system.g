@@ -1,0 +1,24 @@
+set -eu
+GHDL=${GHDL:-ghdl}
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/pkg/model_arithmetic_vhdl_pkg.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/pkg/model_math_vhdl_pkg.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/pkg/model_ann_controller_vhdl_pkg.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/intelligence/modeling/ann/components/model_masked_multi_head_attention.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/intelligence/modeling/ann/components/model_masked_scaled_dot_product_attention.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/intelligence/modeling/ann/components/model_multi_head_attention.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/intelligence/modeling/ann/components/model_scaled_dot_product_attention.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/intelligence/modeling/ann/functions/model_layer_norm.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/intelligence/modeling/ann/functions/model_positional_encoding.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/intelligence/modeling/ann/inputs/model_inputs_vector.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/intelligence/modeling/ann/inputs/model_keys_vector.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/intelligence/modeling/ann/inputs/model_queries_vector.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/intelligence/modeling/ann/inputs/model_values_vector.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/intelligence/modeling/ann/top/model_controller.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/intelligence/modeling/ann/top/model_decoder.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/intelligence/modeling/ann/top/model_encoder.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/intelligence/modeling/ann/controller/fnn/standard/model_fnn.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../model/vhdl/code/intelligence/modeling/ann/controller/lstm/standard/model_lstm.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../validation/procedures/vhdl/library/ann_model_vectors.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../validation/procedures/vhdl/application/intelligence/ann_model_intelligence_design.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../validation/types/application/intelligence/ann_model_intelligence_types_design.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../validation/types/library/intelligence/ann_model_intelligence_types_testbench.vhd

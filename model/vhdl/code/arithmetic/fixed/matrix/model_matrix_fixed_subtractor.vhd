@@ -44,7 +44,7 @@ use ieee.numeric_std.all;
 
 use work.model_arithmetic_vhdl_pkg.all;
 
-entity model_matrix_fixed_adder is
+entity model_matrix_fixed_subtractor is
   generic (
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
@@ -79,7 +79,7 @@ entity model_matrix_fixed_adder is
     );
 end entity;
 
-architecture model_matrix_fixed_adder_architecture of model_matrix_fixed_adder is
+architecture model_matrix_fixed_subtractor_architecture of model_matrix_fixed_subtractor is
 
   ------------------------------------------------------------------------------
   -- Types
@@ -139,6 +139,8 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      adder_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT     <= ZERO_DATA;
       OVERFLOW_OUT <= '0';

@@ -42,6 +42,28 @@
 //                                                                               //
 ///////////////////////////////////////////////////////////////////////////////////
 
-sv work ../../../../../../../../../verification/classes/application/intelligence/modeling/lstm/standard/accelerator_input_gate_vector/accelerator_design.sv
-
-sv work ../../../../../../../../../verification/classes/library/intelligence/modeling/lstm/standard/accelerator_input_gate_vector/accelerator_testbench.sv
+sv work ../../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_arithmetic_verilog_pkg.sv
+sv work ../../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_math_verilog_pkg.sv
+sv work ../../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_core_verilog_pkg.sv
+sv work ../../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_ann_controller_verilog_pkg.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/components/accelerator_masked_multi_head_attention.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/components/accelerator_masked_scaled_dot_product_attention.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/components/accelerator_multi_head_attention.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/components/accelerator_scaled_dot_product_attention.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/functions/accelerator_layer_norm.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/functions/accelerator_positional_encoding.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/inputs/accelerator_inputs_vector.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/inputs/accelerator_keys_vector.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/inputs/accelerator_queries_vector.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/inputs/accelerator_values_vector.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/top/accelerator_controller.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/top/accelerator_decoder.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/top/accelerator_encoder.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/controller/fnn/standard/accelerator_fnn.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/controller/lstm/standard/accelerator_lstm.sv
+sv work ../../../../../../../../../../rtl/verilog/code/intelligence/modeling/lstm/standard/accelerator_input_gate_vector.sv
+sv work ../../../../../../../../../../verification/tasks/verilog/library/ann_accelerator_vectors.sv
+sv work ../../../../../../../../../../verification/tasks/verilog/application/intelligence/ann_accelerator_intelligence_design.sv
+sv work ../../../../../../../../../../verification/classes/library/ann_accelerator_classes_pkg.sv
+sv work ../../../../../../../../../../verification/classes/application/intelligence/ann_accelerator_intelligence_classes_design.sv
+sv work ../../../../../../../../../../verification/classes/library/intelligence/ann_accelerator_intelligence_classes_testbench.sv

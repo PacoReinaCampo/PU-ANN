@@ -42,10 +42,28 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../../../verification/osvvm/application/intelligence/modeling/lstm/convolutional/accelerator_activation_gate_vector/accelerator_design.vhd
-../../../../../../../../../verification/osvvm/application/intelligence/modeling/lstm/convolutional/accelerator_activation_gate_vector/accelerator_design_pkg.vhd
-
-../../../../../../../../../verification/osvvm/library/intelligence/modeling/lstm/convolutional/accelerator_activation_gate_vector/accelerator_model.vhd
-../../../../../../../../../verification/osvvm/library/intelligence/modeling/lstm/convolutional/accelerator_activation_gate_vector/accelerator_model_pkg.vhd
-
-../../../../../../../../../verification/osvvm/library/intelligence/modeling/lstm/convolutional/accelerator_activation_gate_vector/accelerator_testbench.vhd
+../../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_arithmetic_vhdl_pkg.vhd
+../../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_math_vhdl_pkg.vhd
+../../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_core_vhdl_pkg.vhd
+../../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_ann_controller_vhdl_pkg.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/components/accelerator_masked_multi_head_attention.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/components/accelerator_masked_scaled_dot_product_attention.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/components/accelerator_multi_head_attention.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/components/accelerator_scaled_dot_product_attention.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/functions/accelerator_layer_norm.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/functions/accelerator_positional_encoding.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/inputs/accelerator_inputs_vector.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/inputs/accelerator_keys_vector.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/inputs/accelerator_queries_vector.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/inputs/accelerator_values_vector.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/top/accelerator_controller.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/top/accelerator_decoder.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/top/accelerator_encoder.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/controller/fnn/standard/accelerator_fnn.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/controller/lstm/standard/accelerator_lstm.vhd
+../../../../../../../../../../rtl/vhdl/code/intelligence/modeling/lstm/convolutional/accelerator_activation_gate_vector.vhd
+../../../../../../../../../../verification/procedures/vhdl/library/ann_accelerator_vectors.vhd
+../../../../../../../../../../verification/procedures/vhdl/application/intelligence/ann_accelerator_intelligence_design.vhd
+../../../../../../../../../../verification/osvvm/library/ann_accelerator_coverage_pkg.vhd
+../../../../../../../../../../verification/osvvm/application/intelligence/ann_accelerator_intelligence_osvvm_design.vhd
+../../../../../../../../../../verification/osvvm/library/intelligence/ann_accelerator_intelligence_osvvm_testbench.vhd

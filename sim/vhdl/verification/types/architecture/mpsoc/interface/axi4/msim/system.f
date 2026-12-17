@@ -1,0 +1,16 @@
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_arithmetic_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_math_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_core_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_ann_controller_vhdl_pkg.vhd
+../../../../../../../../../rtl/vhdl/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.vhd
+../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/top/accelerator_controller.vhd
+../../../../../../../../../rtl/vhdl/code/architecture/pu/common/accelerator_pu.vhd
+../../../../../../../../../rtl/vhdl/code/architecture/mpsoc/common/accelerator_mpsoc.vhd
+../../../../../../../../../rtl/vhdl/code/architecture/mpsoc/interface/axi4/accelerator_mpsoc_axi4.vhd
+../../../../../../../../../verification/procedures/vhdl/library/ann_accelerator_vectors.vhd
+../../../../../../../../../verification/procedures/vhdl/application/architecture/mpsoc/common/ann_accelerator_mpsoc_steps.vhd
+../../../../../../../../../verification/procedures/vhdl/application/architecture/mpsoc/interface/axi4/ann_accelerator_mpsoc_axi4_design.vhd
+../../../../../../../../../verification/types/application/architecture/mpsoc/common/ann_accelerator_mpsoc_types_monitor.vhd
+../../../../../../../../../verification/types/application/architecture/mpsoc/interface/axi4/ann_accelerator_mpsoc_axi4_types_design.vhd
+../../../../../../../../../verification/types/library/architecture/mpsoc/common/ann_accelerator_mpsoc_types_clock.vhd
+../../../../../../../../../verification/types/library/architecture/mpsoc/interface/axi4/ann_accelerator_mpsoc_axi4_types_testbench.vhd

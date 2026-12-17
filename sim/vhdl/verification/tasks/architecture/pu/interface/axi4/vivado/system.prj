@@ -1,0 +1,13 @@
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_arithmetic_vhdl_pkg.vhd
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_math_vhdl_pkg.vhd
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_core_vhdl_pkg.vhd
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_ann_controller_vhdl_pkg.vhd
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.vhd
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/top/accelerator_controller.vhd
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/architecture/pu/common/accelerator_pu.vhd
+vhdl2008 work ../../../../../../../../../rtl/vhdl/code/architecture/pu/interface/axi4/accelerator_pu_axi4.vhd
+vhdl2008 work ../../../../../../../../../verification/tasks/vhdl/library/ann_accelerator_vectors.vhd
+vhdl2008 work ../../../../../../../../../verification/tasks/vhdl/application/architecture/pu/common/ann_accelerator_pu_steps.vhd
+vhdl2008 work ../../../../../../../../../verification/tasks/vhdl/application/architecture/pu/interface/axi4/ann_accelerator_pu_axi4_design.vhd
+vhdl2008 work ../../../../../../../../../verification/tasks/vhdl/library/architecture/pu/common/ann_accelerator_pu_tasks_clock.vhd
+vhdl2008 work ../../../../../../../../../verification/tasks/vhdl/library/architecture/pu/interface/axi4/ann_accelerator_pu_axi4_tasks_testbench.vhd

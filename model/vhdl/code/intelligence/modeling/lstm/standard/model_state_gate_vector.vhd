@@ -151,7 +151,11 @@ architecture model_state_gate_vector_urchitecture of model_state_gate_vector is
 
   signal data_in_enable_int : std_logic;
 
+  signal s_out_enable_in_driver, s_out_enable_s_out_driver : std_logic;
+
 begin
+
+  S_OUT_ENABLE <= s_out_enable_in_driver or s_out_enable_s_out_driver;
 
   ------------------------------------------------------------------------------
   -- Body
@@ -165,8 +169,10 @@ begin
   in_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      controller_in_fsm_int <= STARTER_STATE;
+
       -- Control Outputs
-      S_OUT_ENABLE <= '0';
+      s_out_enable_in_driver <= '0';
       I_OUT_ENABLE <= '0';
       F_OUT_ENABLE <= '0';
       A_OUT_ENABLE <= '0';
@@ -187,7 +193,7 @@ begin
         when STARTER_STATE =>           -- STEP 0
           if (START = '1') then
             -- Control Outputs
-            S_OUT_ENABLE <= '1';
+            s_out_enable_in_driver <= '1';
             I_OUT_ENABLE <= '1';
             F_OUT_ENABLE <= '1';
             A_OUT_ENABLE <= '1';
@@ -206,7 +212,7 @@ begin
             controller_in_fsm_int <= INPUT_STATE;
           else
             -- Control Outputs
-            S_OUT_ENABLE <= '0';
+            s_out_enable_in_driver <= '0';
             I_OUT_ENABLE <= '0';
             F_OUT_ENABLE <= '0';
             A_OUT_ENABLE <= '0';
@@ -247,7 +253,7 @@ begin
           end if;
 
           -- Control Outputs
-          S_OUT_ENABLE <= '0';
+          s_out_enable_in_driver <= '0';
           I_OUT_ENABLE <= '0';
           F_OUT_ENABLE <= '0';
           A_OUT_ENABLE <= '0';
@@ -267,7 +273,7 @@ begin
 
           if (unsigned(index_l_in_loop) = unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) then
             -- Control Outputs
-            S_OUT_ENABLE <= '1';
+            s_out_enable_in_driver <= '1';
             I_OUT_ENABLE <= '1';
             F_OUT_ENABLE <= '1';
             A_OUT_ENABLE <= '1';
@@ -282,7 +288,7 @@ begin
           elsif (unsigned(index_l_in_loop) < unsigned(SIZE_L_IN)-unsigned(ONE_CONTROL)) then
             -- Control Outputs
             I_OUT_ENABLE <= '1';
-            S_OUT_ENABLE <= '1';
+            s_out_enable_in_driver <= '1';
             F_OUT_ENABLE <= '1';
             A_OUT_ENABLE <= '1';
 
@@ -303,13 +309,15 @@ begin
   s_out_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      controller_s_out_fsm_int <= STARTER_S_OUT_STATE;
+
       -- Data Outputs
       S_OUT <= ZERO_DATA;
 
       -- Control Outputs
       READY <= '0';
 
-      S_OUT_ENABLE <= '0';
+      s_out_enable_s_out_driver <= '0';
 
       -- Control Internal
       index_l_s_out_loop <= ZERO_CONTROL;
@@ -343,7 +351,7 @@ begin
 
         when CLEAN_S_OUT_L_STATE =>     -- STEP 1
           -- Control Outputs
-          S_OUT_ENABLE <= '0';
+          s_out_enable_s_out_driver <= '0';
 
           -- FSM Control
           controller_s_out_fsm_int <= OUTPUT_S_OUT_L_STATE;
@@ -357,7 +365,7 @@ begin
             -- Control Outputs
             READY <= '1';
 
-            S_OUT_ENABLE <= '1';
+            s_out_enable_s_out_driver <= '1';
 
             -- Control Internal
             index_l_s_out_loop <= ZERO_CONTROL;
@@ -369,7 +377,7 @@ begin
             S_OUT <= vector_s_out_int(to_integer(unsigned(index_l_s_out_loop)));
 
             -- Control Outputs
-            S_OUT_ENABLE <= '1';
+            s_out_enable_s_out_driver <= '1';
 
             -- Control Internal
             index_l_s_out_loop <= std_logic_vector(unsigned(index_l_s_out_loop) + unsigned(ONE_CONTROL));

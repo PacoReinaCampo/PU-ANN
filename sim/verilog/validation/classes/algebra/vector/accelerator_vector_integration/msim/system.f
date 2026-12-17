@@ -42,6 +42,13 @@
 ##                                                                               ##
 ###################################################################################
 
-../../../../../../../../validation/classes/application/math/vector/accelerator_vector_integration/accelerator_design.sv
-
-../../../../../../../../validation/classes/library/math/vector/accelerator_vector_integration/accelerator_testbench.sv
+../../../../../../../../model/verilog/code/pkg/model_arithmetic_verilog_pkg.sv
+../../../../../../../../model/verilog/code/pkg/model_math_verilog_pkg.sv
+../../../../../../../../model/verilog/code/algebra/vector/model_dot_product.sv
+../../../../../../../../model/verilog/code/algebra/matrix/model_matrix_transpose.sv
+../../../../../../../../model/verilog/code/algebra/vector/model_vector_integration.sv
+../../../../../../../../validation/tasks/verilog/library/ann_model_vectors.sv
+../../../../../../../../validation/tasks/verilog/application/algebra/ann_model_algebra_design.sv
+../../../../../../../../validation/classes/library/ann_model_classes_pkg.sv
+../../../../../../../../validation/classes/application/algebra/ann_model_algebra_classes_design.sv
+../../../../../../../../validation/classes/library/algebra/ann_model_algebra_classes_testbench.sv

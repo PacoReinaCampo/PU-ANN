@@ -42,8 +42,31 @@
 ##                                                                               ##
 ###################################################################################
 
-+incdir+../../../../../../../../../verification/uvm/src
-
-../../../../../../../../../verification/uvm/application/intelligence/training/lstm/forget/accelerator_lstm_forget_d_trainer/accelerator_design.sv
-
-../../../../../../../../../verification/uvm/library/intelligence/training/lstm/forget/accelerator_lstm_forget_d_trainer/accelerator_uvm_testbench.sv
++define+UVM_NO_DPI
++incdir+../../../../../../../../../../verification/uvm/src
+../../../../../../../../../../verification/uvm/src/uvm_pkg.sv
+../../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_arithmetic_verilog_pkg.sv
+../../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_math_verilog_pkg.sv
+../../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_core_verilog_pkg.sv
+../../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_ann_controller_verilog_pkg.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/components/accelerator_masked_multi_head_attention.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/components/accelerator_masked_scaled_dot_product_attention.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/components/accelerator_multi_head_attention.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/components/accelerator_scaled_dot_product_attention.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/functions/accelerator_layer_norm.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/functions/accelerator_positional_encoding.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/inputs/accelerator_inputs_vector.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/inputs/accelerator_keys_vector.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/inputs/accelerator_queries_vector.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/inputs/accelerator_values_vector.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/top/accelerator_controller.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/top/accelerator_decoder.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/top/accelerator_encoder.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/controller/fnn/standard/accelerator_fnn.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/controller/lstm/standard/accelerator_lstm.sv
+../../../../../../../../../../rtl/verilog/code/intelligence/training/lstm/accelerator_forget_trainer.sv
+../../../../../../../../../../verification/tasks/verilog/library/ann_accelerator_vectors.sv
+../../../../../../../../../../verification/tasks/verilog/application/intelligence/ann_accelerator_intelligence_design.sv
+../../../../../../../../../../verification/uvm/library/ann_accelerator_uvm_pkg.sv
+../../../../../../../../../../verification/uvm/application/intelligence/ann_accelerator_intelligence_uvm_design.sv
+../../../../../../../../../../verification/uvm/library/intelligence/ann_accelerator_intelligence_uvm_testbench.sv

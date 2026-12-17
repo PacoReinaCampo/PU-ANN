@@ -1,0 +1,10 @@
+sv work ../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_arithmetic_verilog_pkg.sv
+sv work ../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_math_verilog_pkg.sv
+sv work ../../../../../../../rtl/verilog/code/arithmetic/float/scalar/accelerator_scalar_float_adder.sv
+sv work ../../../../../../../rtl/verilog/code/arithmetic/float/scalar/accelerator_scalar_float_divider.sv
+sv work ../../../../../../../rtl/verilog/code/arithmetic/float/scalar/accelerator_scalar_float_multiplier.sv
+sv work ../../../../../../../rtl/verilog/code/math/scalar/accelerator_scalar_cosh_function.sv
+sv work ../../../../../../../rtl/verilog/code/math/scalar/accelerator_scalar_sinh_function.sv
+sv work ../../../../../../../verification/procedures/verilog/library/ann_accelerator_vectors.sv
+sv work ../../../../../../../verification/procedures/verilog/application/math/ann_accelerator_math_design.sv
+sv work ../../../../../../../verification/procedures/verilog/library/math/ann_accelerator_math_procedures_testbench.sv

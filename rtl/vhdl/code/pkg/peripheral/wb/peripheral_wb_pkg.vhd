@@ -42,7 +42,6 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-use ieee.math_real.all;
 
 package peripheral_wb_pkg is
 
@@ -62,4 +61,53 @@ package peripheral_wb_pkg is
   constant BTE_WRAP_8  : std_logic_vector(1 downto 0) := "10";
   constant BTE_WRAP_16 : std_logic_vector(1 downto 0) := "11";
 
+  function get_cycle_type(cti : std_logic_vector(2 downto 0)) return std_logic;
+  function wb_is_last(cti : std_logic_vector(2 downto 0)) return std_logic;
+  function wb_next_adr(adr_i : std_logic_vector(31 downto 0);
+                       cti_i : std_logic_vector(2 downto 0);
+                       bte_i : std_logic_vector(1 downto 0);
+                       dw : integer) return std_logic_vector;
+
 end peripheral_wb_pkg;
+
+package body peripheral_wb_pkg is
+
+  function get_cycle_type(cti : std_logic_vector(2 downto 0)) return std_logic is
+  begin
+    if cti = CTI_CLASSIC then return CLASSIC_CYCLE; end if;
+    return BURST_CYCLE;
+  end function;
+
+  function wb_is_last(cti : std_logic_vector(2 downto 0)) return std_logic is
+  begin
+    if cti = CTI_CLASSIC or cti = CTI_END_OF_BURST then return '1'; end if;
+    return '0';
+  end function;
+
+  function wb_next_adr(adr_i : std_logic_vector(31 downto 0);
+                       cti_i : std_logic_vector(2 downto 0);
+                       bte_i : std_logic_vector(1 downto 0);
+                       dw : integer) return std_logic_vector is
+    variable shift : natural;
+    variable adr : unsigned(31 downto 0);
+  begin
+    case dw is
+      when 64 => shift := 3;
+      when 32 => shift := 2;
+      when 16 => shift := 1;
+      when others => shift := 0;
+    end case;
+    adr := shift_right(unsigned(adr_i), shift);
+    if cti_i = CTI_INC_BURST then
+      case bte_i is
+        when BTE_LINEAR  => adr := adr + 1;
+        when BTE_WRAP_4  => adr(1 downto 0) := adr(1 downto 0) + 1;
+        when BTE_WRAP_8  => adr(2 downto 0) := adr(2 downto 0) + 1;
+        when BTE_WRAP_16 => adr(3 downto 0) := adr(3 downto 0) + 1;
+        when others      => null;
+      end case;
+    end if;
+    return std_logic_vector(shift_left(adr, shift));
+  end function;
+
+end package body;

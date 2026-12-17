@@ -130,6 +130,8 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      inverse_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT <= ZERO_DATA;
 
@@ -180,7 +182,11 @@ begin
             matrix_in_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop))) <= DATA_IN;
 
             -- FSM Control
-            inverse_ctrl_fsm_int <= ENDER_J_STATE;
+            if (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) then
+              inverse_ctrl_fsm_int <= ENDER_I_STATE;
+            else
+              inverse_ctrl_fsm_int <= ENDER_J_STATE;
+            end if;
           end if;
 
           -- Control Outputs
@@ -258,7 +264,11 @@ begin
           DATA_OUT_J_ENABLE <= '0';
 
           -- FSM Control
-          inverse_ctrl_fsm_int <= OPERATION_J_STATE;
+          if (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) then
+            inverse_ctrl_fsm_int <= OPERATION_I_STATE;
+          else
+            inverse_ctrl_fsm_int <= OPERATION_J_STATE;
+          end if;
 
         when CLEAN_J_STATE =>           -- STEP 6
 

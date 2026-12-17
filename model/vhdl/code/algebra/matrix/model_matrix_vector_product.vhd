@@ -138,6 +138,8 @@ begin
   ctrl_fsm : process(CLK, RST)
   begin
     if (RST = '0') then
+      product_ctrl_fsm_int <= STARTER_STATE;
+
       -- Data Outputs
       DATA_OUT <= ZERO_DATA;
 
@@ -218,7 +220,11 @@ begin
             data_b_in_product_int   <= '0';
 
             -- FSM Control
-            product_ctrl_fsm_int <= ENDER_J_STATE;
+            if (unsigned(index_j_loop) = unsigned(SIZE_A_J_IN)-unsigned(ONE_CONTROL)) then
+              product_ctrl_fsm_int <= ENDER_I_STATE;
+            else
+              product_ctrl_fsm_int <= ENDER_J_STATE;
+            end if;
           end if;
 
         when INPUT_J_STATE =>           -- STEP 2
@@ -226,16 +232,6 @@ begin
           if (DATA_A_IN_J_ENABLE = '1') then
             -- Data Inputs
             matrix_a_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop))) <= DATA_A_IN;
-
-            -- Data Internal
-            vector_out_int <= function_matrix_vector_product (
-              SIZE_A_I_IN => SIZE_A_I_IN,
-              SIZE_A_J_IN => SIZE_A_J_IN,
-              SIZE_B_IN   => SIZE_B_IN,
-
-              matrix_a_input => matrix_a_int,
-              vector_b_input => vector_b_int
-              );
 
             -- FSM Control
             if (unsigned(index_j_loop) = unsigned(SIZE_A_J_IN)-unsigned(ONE_CONTROL)) then
@@ -254,6 +250,16 @@ begin
             -- Control Internal
             index_i_loop <= ZERO_CONTROL;
             index_j_loop <= ZERO_CONTROL;
+
+            -- Data Internal
+            vector_out_int <= function_matrix_vector_product (
+              SIZE_A_I_IN => SIZE_A_I_IN,
+              SIZE_A_J_IN => SIZE_A_J_IN,
+              SIZE_B_IN   => SIZE_B_IN,
+
+              matrix_a_input => matrix_a_int,
+              vector_b_input => vector_b_int
+              );
 
             -- FSM Control
             product_ctrl_fsm_int <= CLEAN_I_STATE;
