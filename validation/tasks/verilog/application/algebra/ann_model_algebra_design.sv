@@ -3,7 +3,7 @@
 package ann_model_algebra_data;
   import ann_model_vectors::*;
   // Row-major 2 x 2 matrices, most significant 16-bit element first.
-  // OP=1 checks the three products emitted by model_dot_product for [a,1,a] and [1,b,b].
+  // OP=1 checks the running dot product for [a,1,a] and [1,b,b].
   localparam int COUNT = 14;
   localparam int TOLERANCE = 0;
 
@@ -17,12 +17,12 @@ package ann_model_algebra_data;
       5: return {1'b0, 64'h0000000080000000, 64'h0000000000000000, 64'h0000800000000000, 1'b0};
       6: return {1'b0, 64'h0000800000000000, 64'h0000000000000000, 64'h0000000080000000, 1'b0};
       7: return {1'b0, 64'h7fff8000ffff0000, 64'h0000000000000000, 64'h7fffffff80000000, 1'b0};
-      8: return {1'b1, 64'h3ff0000000000000, 64'h3ff0000000000000, 64'h3ff0000000000000, 1'b0};
+      8: return {1'b1, 64'h3ff0000000000000, 64'h3ff0000000000000, 64'h4008000000000000, 1'b0};
       9: return {1'b1, 64'hbff0000000000000, 64'h3ff0000000000000, 64'hbff0000000000000, 1'b0};
-      10: return {1'b1, 64'h3fe0000000000000, 64'h3fd0000000000000, 64'h3fc0000000000000, 1'b0};
-      11: return {1'b1, 64'hbfd0000000000000, 64'hbfe0000000000000, 64'h3fc0000000000000, 1'b0};
-      12: return {1'b1, 64'h4000000000000000, 64'hbff0000000000000, 64'hc000000000000000, 1'b0};
-      13: return {1'b1, 64'h3ff8000000000000, 64'h3fd0000000000000, 64'h3fd8000000000000, 1'b0};
+      10: return {1'b1, 64'h3fe0000000000000, 64'h3fd0000000000000, 64'h3fec000000000000, 1'b0};
+      11: return {1'b1, 64'hbfd0000000000000, 64'hbfe0000000000000, 64'hbfe4000000000000, 1'b0};
+      12: return {1'b1, 64'h4000000000000000, 64'hbff0000000000000, 64'hbff0000000000000, 1'b0};
+      13: return {1'b1, 64'h3ff8000000000000, 64'h3fd0000000000000, 64'h4001000000000000, 1'b0};
       default: $fatal(1, "Invalid algebra vector %0d", index);
     endcase
   endfunction
@@ -72,8 +72,8 @@ module ann_model_algebra_design (
       if (dot_valid) begin
         if (dot_ready !== (received == 2)) $fatal(1, "Invalid dot product length");
         received <= received + 1;
-        if ((received == 0 && dot_result !== a) || (received == 1 && dot_result !== b))
-          $fatal(1, "Invalid intermediate product");
+        if ((received == 0 && dot_result !== a) || (received == 1 && dot_result !== $realtobits($bitstoreal(a) + $bitstoreal(b))))
+          $fatal(1, "Invalid partial sum");
         result <= dot_result;
         ready <= dot_ready;
       end else if (dot_ready) $fatal(1, "Missing dot product sample");

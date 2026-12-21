@@ -57,21 +57,26 @@ module accelerator_pu_apb4 #(
   output wire pslverr,
   output wire irq
 );
-  wire [31:0] addr, wdata, rdata;
+  reg [31:0] addr;
+  wire [31:0] wdata, rdata;
   wire [3:0] strb;
   wire access_en, wr, error;
   wire rst_n = presetn;
 
-  assign addr = paddr - BASE_ADDR;
+  // Capture the setup address before the zero-wait access phase.
+  always @(posedge pclk or negedge presetn) begin
+    if (!presetn) addr <= 0;
+    else if (psel && !penable) addr <= paddr - BASE_ADDR;
+  end
   assign wdata = pwdata;
   assign wr = pwrite;
   assign strb = pstrb;
   assign pready = rst_n;
   assign access_en = psel && penable && pready;
   assign pslverr = access_en && error;
-  assign prdata = psel && !pwrite && !error ? rdata : 0;
+  assign prdata = access_en && !pwrite && !error ? rdata : 0;
 
-  accelerator_pu_registers #(
+  accelerator_top #(
     .ENABLE_ACCELERATOR_TOP(ENABLE_ACCELERATOR_TOP)
   ) registers (
     .clk(pclk), .rst_n(rst_n), .access_en(access_en), .wr(wr),

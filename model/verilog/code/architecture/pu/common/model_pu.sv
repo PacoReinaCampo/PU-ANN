@@ -136,7 +136,7 @@ endmodule
 // PU register interface. Byte addresses, little-endian lanes, 32-bit words.
 // 00/04  Scalar operands A/B. 10 returns the low 16 bits of A +/- B.
 // 08     Command strobes: bit 0 start, 1 subtract, 2 select ANN, 3 acknowledge, 4 abort.
-// 0C     Status: bit 0 done (IRQ), 1 busy, 2 Y valid. Acknowledge clears done and Y valid.
+// 0C     Status: bit 0 done (IRQ), 1 busy, 2 Y valid. Acknowledge is accepted when idle.
 // 14     X,W,L,R,S,M dimensions in consecutive nibbles, least significant first.
 // 18     Push one sample per selected input. 1C holds pending requests until pushed.
 // 24     Output index (bits 3:0) and number of captured words (bits 11:8).
@@ -253,7 +253,8 @@ module model_pu_registers #(
           32'h00: lhs <= (lhs & ~mask) | data;
           32'h04: rhs <= (rhs & ~mask) | data;
           32'h08: begin
-            if (data[3] || data[4] || data[0]) begin
+            // Completion takes priority over a simultaneous acknowledgement.
+            if ((data[3] && !busy) || data[4] || data[0]) begin
               done <= 0;
               valid <= 0;
             end

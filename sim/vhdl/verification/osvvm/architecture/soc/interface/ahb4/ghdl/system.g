@@ -10,6 +10,7 @@ done
 "$GHDL" -a --std=08 -frelaxed ../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_ann_controller_vhdl_pkg.vhd
 "$GHDL" -a --std=08 -frelaxed ../../../../../../../../../rtl/vhdl/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.vhd
 "$GHDL" -a --std=08 -frelaxed ../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/top/accelerator_controller.vhd
+"$GHDL" -a --std=08 -frelaxed ../../../../../../../../../rtl/vhdl/code/architecture/pu/common/accelerator_top.vhd
 "$GHDL" -a --std=08 -frelaxed ../../../../../../../../../rtl/vhdl/code/architecture/pu/common/accelerator_pu.vhd
 "$GHDL" -a --std=08 -frelaxed ../../../../../../../../../rtl/vhdl/code/architecture/soc/common/accelerator_soc.vhd
 "$GHDL" -a --std=08 -frelaxed ../../../../../../../../../rtl/vhdl/code/architecture/soc/interface/ahb4/accelerator_soc_ahb4.vhd

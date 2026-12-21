@@ -122,7 +122,7 @@ begin
     end if;
   end process;
 
-  registers : entity work.accelerator_pu_registers
+  registers : entity work.accelerator_top
     generic map (
       ENABLE_ACCELERATOR_TOP => ENABLE_ACCELERATOR_TOP
       )

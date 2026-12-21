@@ -170,18 +170,20 @@ package body ann_accelerator_vectors is
   procedure transact(signal clk : in std_logic; signal start : out std_logic;
                      signal ready : in std_logic; signal request : out request_t;
                      constant stimulus : request_t) is
+    -- Bound the wait even for a full 15 x 15 x 15 frame with serialized arithmetic.
+    constant MAX_WAIT_CYCLES : positive := 2**21;
   begin
     assert ready = '0' report "Unexpected READY before START" severity failure;
     request <= stimulus;
     start <= '1';
     wait until falling_edge(clk);
     start <= '0';
-    for cycle in 0 to 1024 loop
+    for cycle in 0 to MAX_WAIT_CYCLES loop
       assert not is_x(ready) report "Unknown READY" severity failure;
       if ready = '1' then
         return;
       end if;
-      exit when cycle = 1024;
+      exit when cycle = MAX_WAIT_CYCLES;
       wait until falling_edge(clk);
     end loop;
     assert false report "Timeout for " & to_hstring(stimulus.a) & "/" & to_hstring(stimulus.b) severity failure;

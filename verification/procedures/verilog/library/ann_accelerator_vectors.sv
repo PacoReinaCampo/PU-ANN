@@ -147,6 +147,9 @@ interface ann_accelerator_if (input logic clk);
     @(negedge clk);
   endtask
 
+  // Bound the wait even for a full 15 x 15 x 15 frame with serialized arithmetic.
+  localparam int MAX_WAIT_CYCLES = 2**21;
+
   task automatic present(input vector_t v);
     if (ready !== 0) $fatal(1, "%m Unexpected READY before START");
     op = v.op;
@@ -155,7 +158,7 @@ interface ann_accelerator_if (input logic clk);
     start = 1;
     @(negedge clk);
     start = 0;
-    for (int cycle = 0; cycle < 1024 && ready === 0; cycle++)
+    for (int cycle = 0; cycle < MAX_WAIT_CYCLES && ready === 0; cycle++)
       @(negedge clk);
     if ($isunknown(ready)) $fatal(1, "%m Unknown READY");
     if (ready !== 1) $fatal(1, "%m timeout for op=%b a=%h b=%h", op, a, b);

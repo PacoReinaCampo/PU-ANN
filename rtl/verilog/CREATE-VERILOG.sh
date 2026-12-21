@@ -28,6 +28,7 @@ touch code/algebra/vector/accelerator_vector_module.sv
 touch code/algebra/vector/accelerator_vector_multiplication.sv
 touch code/algebra/vector/accelerator_vector_softmax.sv
 touch code/algebra/vector/accelerator_vector_summation.sv
+touch code/algebra/vector/accelerator_vector_transpose.sv
 touch code/architecture/mpsoc/common/accelerator_mpsoc.sv
 touch code/architecture/mpsoc/interface/ahb4/accelerator_mpsoc_ahb4.sv
 touch code/architecture/mpsoc/interface/apb4/accelerator_mpsoc_apb4.sv
@@ -36,6 +37,7 @@ touch code/architecture/mpsoc/interface/bb/accelerator_mpsoc_bb.sv
 touch code/architecture/mpsoc/interface/tl/accelerator_mpsoc_tl.sv
 touch code/architecture/mpsoc/interface/wb/accelerator_mpsoc_wb.sv
 touch code/architecture/pu/common/accelerator_pu.sv
+touch code/architecture/pu/common/accelerator_top.sv
 touch code/architecture/pu/interface/ahb4/accelerator_pu_ahb4.sv
 touch code/architecture/pu/interface/apb4/accelerator_pu_apb4.sv
 touch code/architecture/pu/interface/axi4/accelerator_pu_axi4.sv

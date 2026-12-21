@@ -4,6 +4,7 @@ sv work ../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_
 sv work ../../../../../../../../../rtl/verilog/code/pkg/accelerator/accelerator_ann_controller_verilog_pkg.sv
 sv work ../../../../../../../../../rtl/verilog/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.sv
 sv work ../../../../../../../../../rtl/verilog/code/intelligence/modeling/ann/top/accelerator_controller.sv
+sv work ../../../../../../../../../rtl/verilog/code/architecture/pu/common/accelerator_top.sv
 sv work ../../../../../../../../../rtl/verilog/code/architecture/pu/common/accelerator_pu.sv
 sv work ../../../../../../../../../rtl/verilog/code/architecture/soc/common/accelerator_soc.sv
 sv work ../../../../../../../../../rtl/verilog/code/architecture/soc/interface/bb/accelerator_soc_bb.sv

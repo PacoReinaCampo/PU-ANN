@@ -132,7 +132,32 @@ package accelerator_core_verilog_pkg;
   endfunction
 
   function automatic ann_word exp_negative(input ann_word a);
-    return pack_word(0, 1024, decay_q(a));
+    // Range reduction must not shift the significand into fixed-point underflow.
+    ann_word residual, result;
+    integer power;
+    power = 1024;
+    if (exponent(a) >= 1033) begin
+      residual = 0;
+      result = 0;
+    end else begin
+      residual = {fraction(a), 11'b0} >> (1032 - exponent(a));
+      result = UNIT_Q;
+    end
+    for (int i = 10; i >= 0; i--) begin
+      if (residual >= (step_q(1) << i)) begin
+        residual -= step_q(1) << i;
+        power -= 1 << i;
+      end
+    end
+    for (int i = 2; i <= 54; i++) begin
+      for (int j = 0; j < 2; j++) begin
+        if (residual >= step_q(i)) begin
+          residual -= step_q(i);
+          result -= result >> i;
+        end
+      end
+    end
+    return pack_word(0, power, result);
   endfunction
 
   function automatic ann_word logistic(input ann_word a);

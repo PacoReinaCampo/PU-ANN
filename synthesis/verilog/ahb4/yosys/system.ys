@@ -45,28 +45,12 @@
 # read design converted from SystemVerilog by sv2v
 read_verilog -defer system.v
 
-# Map the bus, registers and integer ALU. The demo cell library has no RAM macros for the ANN buffers.
-chparam -set ENABLE_ACCELERATOR_TOP 0 accelerator_pu_ahb4
-
-# elaborate design hierarchy
+# Map the complete PU, including synchronous operand RAMs, to the 7-series target.
+chparam -set ENABLE_ACCELERATOR_TOP 1 accelerator_pu_ahb4
 hierarchy -check -top accelerator_pu_ahb4
-
-# improve design
-proc; opt -full; fsm; opt -full; memory; opt -full
+synth_xilinx -family xc7 -top accelerator_pu_ahb4 -run begin:map_cells
+# Map active-low asynchronous presets before the legacy polarity conversion.
+techmap -map +/xilinx/ff_map.v t:$_DFF_PN1_
+synth_xilinx -family xc7 -run map_cells: -edif system.edif
 check -assert
-
-# map to internal cell library
-techmap; opt
-
-# map flip-flops to cmos_cells.lib
-dfflibmap -liberty cmos_cells.lib
-
-# map logic to cmos_cells.lib
-abc -liberty cmos_cells.lib
-
-# clean
-clean
 stat
-
-# write synthesized design
-write_edif system.edif

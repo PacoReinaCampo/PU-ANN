@@ -42,7 +42,8 @@ package ann_model_pu_wb_data;
       26: return {1'b0, 64'h0000000000000008, 64'h0000000000000000, 64'h0000000000000000, 1'b1};
       27: return {1'b1, 64'h0000000000000010, 64'h000000000000007b, 64'h0000000000000000, 1'b1};
       28: return {1'b0, 64'h0000000000000010, 64'h0000000000000000, 64'h000000000000fffc, 1'b0};
-      29: return {1'b1, 64'h0000000000000008, 64'h0000000000000001, 64'h0000000000000000, 1'b0};
+      // A[36] schedules an acknowledgement on the ALU completion edge.
+      29: return {1'b1, 64'h0000001000000008, 64'h0000000000000001, 64'h0000000000000000, 1'b0};
       30: return {1'b0, 64'h000000000000000c, 64'h0000000000000000, 64'h0000000000000001, 1'b0};
       31: return {1'b1, 64'h0000000000000008, 64'h0000000000000008, 64'h0000000000000000, 1'b0};
       32: return {1'b0, 64'h000000000000000c, 64'h0000000000000000, 64'h0000000000000000, 1'b0};
@@ -85,13 +86,14 @@ module ann_model_pu_wb_design (
   ann_model_launch command (clk, rst_n, start, a[63], irq, launch);
   integer phase;
   wire [3:0] lanes = a[35:32] == 0 ? 4'hf : a[35:32];
-  wire active = phase == 1;
+  wire active = phase == 1 || phase == 4;
+  wire [31:0] write_data = phase == 4 ? 32'h8 : b[31:0];
 
   model_pu_wb dut (
     .clk_i(clk),
     .rst_i(!rst_n),
     .adr_i(a[31:0]),
-    .dat_i(b[31:0]),
+    .dat_i(write_data),
     .sel_i(lanes),
     .we_i(op),
     .cyc_i(active),
@@ -121,6 +123,8 @@ module ann_model_pu_wb_design (
       if ((ack_o && err_o) || (!active && (ack_o || err_o)))
         $fatal(1, "Invalid Wishbone termination");
       if (launch) phase <= 1;
+      else if (phase == 1 && ack_o && a[36]) phase <= 2;
+      else if (phase == 2 || phase == 3) phase <= phase + 1;
       else if (ack_o || err_o) begin
         result <= op ? 0 : dat_o;
         flag <= err_o;

@@ -80,7 +80,7 @@ package model_math_verilog_pkg;
     for (int i = 0; i < LENGTH_IN; i++) begin
       scalar_operation_int = function_scalar_float_multiplier(vector_a_input[i], vector_b_input[i]);
 
-      vector_output[i]     = function_scalar_float_adder(1'b0, scalar_operation_int, vector_output[i]);
+      vector_output[i] = function_scalar_float_adder(1'b0, scalar_operation_int, i == 0 ? ZERO_DATA : vector_output[i-1]);
     end
 
     return vector_output;

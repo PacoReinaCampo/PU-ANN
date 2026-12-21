@@ -101,7 +101,7 @@ module accelerator_pu_ahb4 #(
     end
   end
 
-  accelerator_pu_registers #(
+  accelerator_top #(
     .ENABLE_ACCELERATOR_TOP(ENABLE_ACCELERATOR_TOP)
   ) registers (
     .clk(hclk), .rst_n(rst_n), .access_en(access_en), .wr(wr),

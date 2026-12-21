@@ -4,6 +4,7 @@
 ../../../../../../../../../rtl/vhdl/code/pkg/accelerator/accelerator_ann_controller_vhdl_pkg.vhd
 ../../../../../../../../../rtl/vhdl/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.vhd
 ../../../../../../../../../rtl/vhdl/code/intelligence/modeling/ann/top/accelerator_controller.vhd
+../../../../../../../../../rtl/vhdl/code/architecture/pu/common/accelerator_top.vhd
 ../../../../../../../../../rtl/vhdl/code/architecture/pu/common/accelerator_pu.vhd
 ../../../../../../../../../rtl/vhdl/code/architecture/mpsoc/common/accelerator_mpsoc.vhd
 ../../../../../../../../../rtl/vhdl/code/architecture/mpsoc/interface/apb4/accelerator_mpsoc_apb4.vhd

@@ -51,6 +51,7 @@ SOURCES = ../../../../rtl/verilog/code/pkg/accelerator/accelerator_arithmetic_ve
           ../../../../rtl/verilog/code/pkg/accelerator/accelerator_ann_controller_verilog_pkg.sv \
           ../../../../rtl/verilog/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.sv \
           ../../../../rtl/verilog/code/intelligence/modeling/ann/top/accelerator_controller.sv \
+          ../../../../rtl/verilog/code/architecture/pu/common/accelerator_top.sv \
           ../../../../rtl/verilog/code/architecture/pu/common/accelerator_pu.sv \
           ../../../../rtl/verilog/code/architecture/pu/interface/tl/accelerator_pu_tl.sv
 

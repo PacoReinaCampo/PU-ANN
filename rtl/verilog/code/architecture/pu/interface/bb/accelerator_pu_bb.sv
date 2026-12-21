@@ -65,7 +65,7 @@ module accelerator_pu_bb #(
   assign access_en = rst_n && per_en;
   assign per_dout = access_en && !wr && !error ? (offset[1] ? rdata[31:16] : rdata[15:0]) : 16'b0;
 
-  accelerator_pu_registers #(
+  accelerator_top #(
     .ENABLE_ACCELERATOR_TOP(ENABLE_ACCELERATOR_TOP)
   ) registers (
     .clk(mclk), .rst_n(rst_n), .access_en(access_en), .wr(wr),

@@ -81,7 +81,7 @@ begin
   err_o <= access_en and error;
   dat_o <= rdata when ack_o = '1' and we_i = '0' else (others => '0');
 
-  registers : entity work.accelerator_pu_registers
+  registers : entity work.accelerator_top
     generic map (
       ENABLE_ACCELERATOR_TOP => ENABLE_ACCELERATOR_TOP
       )

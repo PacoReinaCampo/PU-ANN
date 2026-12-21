@@ -29,3 +29,8 @@ simulate: build
 
 clean:
 	rm -f work-obj08.cf osvvm-obj08.cf *.o system.log system.ghw $(TOP)
+
+# Isolate source variants that export the same design unit.
+.PHONY: parity audit
+parity audit:
+	python3 system.py $@

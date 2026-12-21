@@ -70,7 +70,7 @@ module accelerator_pu_wb #(
   assign err_o = access_en && error;
   assign dat_o = ack_o && !we_i ? rdata : 0;
 
-  accelerator_pu_registers #(
+  accelerator_top #(
     .ENABLE_ACCELERATOR_TOP(ENABLE_ACCELERATOR_TOP)
   ) registers (
     .clk(clk_i), .rst_n(rst_n), .access_en(access_en), .wr(wr),

@@ -32,7 +32,8 @@ code
 │       ├── accelerator_vector_module.sv
 │       ├── accelerator_vector_multiplication.sv
 │       ├── accelerator_vector_softmax.sv
-│       └── accelerator_vector_summation.sv
+│       ├── accelerator_vector_summation.sv
+│       └── accelerator_vector_transpose.sv
 ├── architecture
 │   ├── mpsoc
 │   │   ├── common
@@ -52,7 +53,8 @@ code
 │   │           └── accelerator_mpsoc_wb.sv
 │   ├── pu
 │   │   ├── common
-│   │   │   └── accelerator_pu.sv
+│   │   │   ├── accelerator_pu.sv
+│   │   │   └── accelerator_top.sv
 │   │   └── interface
 │   │       ├── ahb4
 │   │       │   └── accelerator_pu_ahb4.sv
@@ -282,4 +284,4 @@ code
         └── wb
             └── peripheral_wb_pkg.sv
 
-91 directories, 191 files
+91 directories, 193 files

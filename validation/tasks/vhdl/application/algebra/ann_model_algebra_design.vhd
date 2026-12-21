@@ -5,7 +5,7 @@ use work.ann_model_vectors.all;
 
 package ann_model_algebra_data is
   -- Row-major 2 x 2 matrices, most significant 16-bit element first.
-  -- OP=1 checks the three products emitted by model_dot_product for [a,1,a] and [1,b,b].
+  -- OP=1 checks the running dot product for [a,1,a] and [1,b,b].
   constant tolerance : natural := 0;
   constant vectors : vector_array_t := (
     (('0', x"0001000200030004", x"0000000000000000"), (x"0001000300020004", '0')),
@@ -16,18 +16,19 @@ package ann_model_algebra_data is
     (('0', x"0000000080000000", x"0000000000000000"), (x"0000800000000000", '0')),
     (('0', x"0000800000000000", x"0000000000000000"), (x"0000000080000000", '0')),
     (('0', x"7FFF8000FFFF0000", x"0000000000000000"), (x"7FFFFFFF80000000", '0')),
-    (('1', x"3FF0000000000000", x"3FF0000000000000"), (x"3FF0000000000000", '0')),
+    (('1', x"3FF0000000000000", x"3FF0000000000000"), (x"4008000000000000", '0')),
     (('1', x"BFF0000000000000", x"3FF0000000000000"), (x"BFF0000000000000", '0')),
-    (('1', x"3FE0000000000000", x"3FD0000000000000"), (x"3FC0000000000000", '0')),
-    (('1', x"BFD0000000000000", x"BFE0000000000000"), (x"3FC0000000000000", '0')),
-    (('1', x"4000000000000000", x"BFF0000000000000"), (x"C000000000000000", '0')),
-    (('1', x"3FF8000000000000", x"3FD0000000000000"), (x"3FD8000000000000", '0'))
+    (('1', x"3FE0000000000000", x"3FD0000000000000"), (x"3FEC000000000000", '0')),
+    (('1', x"BFD0000000000000", x"BFE0000000000000"), (x"BFE4000000000000", '0')),
+    (('1', x"4000000000000000", x"BFF0000000000000"), (x"BFF0000000000000", '0')),
+    (('1', x"3FF8000000000000", x"3FD0000000000000"), (x"4001000000000000", '0'))
   );
 end package;
 
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
+use ieee.float_pkg.all;
 
 entity ann_model_algebra_design is
   port (
@@ -77,8 +78,9 @@ begin
         if dot_valid = '1' then
           assert (dot_ready = '1') = (received = 2) report "Invalid dot product length" severity failure;
           received <= received + 1;
-          assert (received /= 0 or dot_result = a) and (received /= 1 or dot_result = b)
-            report "Invalid intermediate product" severity failure;
+          assert (received /= 0 or dot_result = a) and
+                 (received /= 1 or dot_result = to_slv(to_float(a, 11, 52) + to_float(b, 11, 52)))
+            report "Invalid partial sum" severity failure;
           result <= dot_result;
           ready <= dot_ready;
         else

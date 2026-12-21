@@ -46,3 +46,11 @@
 # Clock Source
 # ----------------------------------------------------------------------------
 create_clock -period 10.000 [get_ports {mclk}]
+
+# Out-of-context interface budget at 100 MHz. Replace with board delays at integration.
+set bus_clock [get_clocks -of_objects [get_ports {mclk}]]
+set bus_inputs [get_ports -filter {DIRECTION == IN && NAME != mclk}]
+set_input_delay -clock $bus_clock -min 1.000 $bus_inputs
+set_input_delay -clock $bus_clock -max 2.000 $bus_inputs
+set_output_delay -clock $bus_clock -min -0.500 [all_outputs]
+set_output_delay -clock $bus_clock -max 2.000 [all_outputs]

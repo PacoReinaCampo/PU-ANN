@@ -37,7 +37,8 @@ package ann_model_pu_wb_data is
     (('0', x"0000000000000008", x"0000000000000000"), (x"0000000000000000", '1')),
     (('1', x"0000000000000010", x"000000000000007B"), (x"0000000000000000", '1')),
     (('0', x"0000000000000010", x"0000000000000000"), (x"000000000000FFFC", '0')),
-    (('1', x"0000000000000008", x"0000000000000001"), (x"0000000000000000", '0')),
+    -- A[36] schedules an acknowledgement on the ALU completion edge.
+    (('1', x"0000001000000008", x"0000000000000001"), (x"0000000000000000", '0')),
     (('0', x"000000000000000C", x"0000000000000000"), (x"0000000000000001", '0')),
     (('1', x"0000000000000008", x"0000000000000008"), (x"0000000000000000", '0')),
     (('0', x"000000000000000C", x"0000000000000000"), (x"0000000000000000", '0')),
@@ -85,6 +86,7 @@ architecture sim of ann_model_pu_wb_design is
   signal irq, launch : std_logic;
   signal phase : natural range 0 to 4 := 0;
   signal active : std_logic;
+  signal write_data : std_logic_vector(31 downto 0);
   signal lanes : std_logic_vector(3 downto 0);
 begin
   -- Observe the settled response while reset is asserted.
@@ -99,14 +101,15 @@ begin
   command : entity work.ann_model_launch
     port map (clk, rst_n, start, a(63), irq, launch);
   lanes <= x"F" when a(35 downto 32) = x"0" else a(35 downto 32);
-  active <= '1' when phase = 1 else '0';
+  active <= '1' when phase = 1 or phase = 4 else '0';
+  write_data <= x"00000008" when phase = 4 else b(31 downto 0);
 
   dut : entity work.model_pu_wb
     port map (
       clk_i => clk,
       rst_i => not rst_n,
       adr_i => a(31 downto 0),
-      dat_i => b(31 downto 0),
+      dat_i => write_data,
       sel_i => lanes,
       we_i => op,
       cyc_i => active,
@@ -133,6 +136,10 @@ begin
           report "Invalid Wishbone termination" severity failure;
         if launch = '1' then
           phase <= 1;
+        elsif phase = 1 and ack_o = '1' and a(36) = '1' then
+          phase <= 2;
+        elsif phase = 2 or phase = 3 then
+          phase <= phase + 1;
         elsif ack_o = '1' or err_o = '1' then
           if op = '1' then
             result <= (others => '0');

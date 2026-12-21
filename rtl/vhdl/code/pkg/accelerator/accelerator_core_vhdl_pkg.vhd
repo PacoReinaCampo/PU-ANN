@@ -538,18 +538,11 @@ package accelerator_core_vhdl_pkg is
       );
   end component;
 
-  function exp_negative(a : ann_word) return ann_word;
-  function logistic(a : ann_word) return ann_word;
-  function fp_tanh(a : ann_word) return ann_word;
-  function oneplus(a : ann_word) return ann_word;
-end package;
-
-package body accelerator_core_vhdl_pkg is
-
   constant unit_q : magnitude := x"0040000000000000";
 
   -- -ln(1 - 2**(-i)) in Q10.54. Each rotation uses one shift and subtraction.
-  type log_table is array (1 to 54) of magnitude;
+  -- Cover the entire six-bit ROM address, including inactive arithmetic phases.
+  type log_table is array (0 to 63) of magnitude;
   constant step_q : log_table := (
      1 => x"002C5C85FDF473DE",
      2 => x"001269621134DB92",
@@ -604,8 +597,17 @@ package body accelerator_core_vhdl_pkg is
     51 => x"0000000000000008",
     52 => x"0000000000000004",
     53 => x"0000000000000002",
-    54 => x"0000000000000001"
+    54 => x"0000000000000001",
+    others => (others => '0')
     );
+
+  function exp_negative(a : ann_word) return ann_word;
+  function logistic(a : ann_word) return ann_word;
+  function fp_tanh(a : ann_word) return ann_word;
+  function oneplus(a : ann_word) return ann_word;
+end package;
+
+package body accelerator_core_vhdl_pkg is
 
   function decay_q(a : ann_word) return magnitude is
     variable residual, result : magnitude;
@@ -635,8 +637,32 @@ package body accelerator_core_vhdl_pkg is
   end function;
 
   function exp_negative(a : ann_word) return ann_word is
+    -- Range reduction must not shift the significand into fixed-point underflow.
+    variable residual, result : magnitude;
+    variable power : integer := 1024;
   begin
-    return pack_word('0', 1024, decay_q(a));
+    if exponent(a) >= 1033 then
+      residual := (others => '0');
+      result := (others => '0');
+    else
+      residual := shift_right(shift_left(resize(fraction(a), 64), 11), 1032 - exponent(a));
+      result := unit_q;
+    end if;
+    for i in 10 downto 0 loop
+      if residual >= shift_left(step_q(1), i) then
+        residual := residual - shift_left(step_q(1), i);
+        power := power - 2**i;
+      end if;
+    end loop;
+    for i in 2 to 54 loop
+      for j in 1 to 2 loop
+        if residual >= step_q(i) then
+          residual := residual - step_q(i);
+          result := result - shift_right(result, i);
+        end if;
+      end loop;
+    end loop;
+    return pack_word('0', power, result);
   end function;
 
   function logistic(a : ann_word) return ann_word is

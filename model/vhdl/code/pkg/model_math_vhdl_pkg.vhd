@@ -2337,6 +2337,7 @@ package body model_math_vhdl_pkg is
 
     variable scalar_operation_int : std_logic_vector(DATA_SIZE-1 downto 0);
 
+    variable total : std_logic_vector(DATA_SIZE-1 downto 0) := ZERO_DATA;
     variable vector_output : vector_buffer;
   begin
     -- Data Inputs
@@ -2348,12 +2349,13 @@ package body model_math_vhdl_pkg is
         scalar_b_input => vector_b_input(i)
         );
 
-      vector_output(i) := function_scalar_float_adder (
+      total := function_scalar_float_adder (
         OPERATION => '0',
 
         scalar_a_input => scalar_operation_int,
-        scalar_b_input => vector_output(i)
+        scalar_b_input => total
         );
+      vector_output(i) := total;
     end loop;
 
     return vector_output;

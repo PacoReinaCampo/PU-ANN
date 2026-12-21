@@ -73,16 +73,26 @@ architecture accelerator_pu_apb4_architecture of accelerator_pu_apb4 is
 begin
   rst_n <= presetn;
 
-  addr <= std_logic_vector(unsigned(paddr) - unsigned(BASE_ADDR));
+  -- Capture the setup address before the zero-wait access phase.
+  setup : process(pclk, presetn)
+  begin
+    if presetn = '0' then
+      addr <= (others => '0');
+    elsif rising_edge(pclk) then
+      if psel = '1' and penable = '0' then
+        addr <= std_logic_vector(unsigned(paddr) - unsigned(BASE_ADDR));
+      end if;
+    end if;
+  end process;
   wdata <= pwdata;
   wr <= pwrite;
   strb <= pstrb;
   pready <= rst_n;
   access_en <= psel and penable and pready;
   pslverr <= access_en and error;
-  prdata <= rdata when psel = '1' and pwrite = '0' and error = '0' else (others => '0');
+  prdata <= rdata when access_en = '1' and pwrite = '0' and error = '0' else (others => '0');
 
-  registers : entity work.accelerator_pu_registers
+  registers : entity work.accelerator_top
     generic map (
       ENABLE_ACCELERATOR_TOP => ENABLE_ACCELERATOR_TOP
       )

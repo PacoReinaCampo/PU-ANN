@@ -32,7 +32,8 @@ code
 │       ├── accelerator_vector_module.vhd
 │       ├── accelerator_vector_multiplication.vhd
 │       ├── accelerator_vector_softmax.vhd
-│       └── accelerator_vector_summation.vhd
+│       ├── accelerator_vector_summation.vhd
+│       └── accelerator_vector_transpose.vhd
 ├── architecture
 │   ├── mpsoc
 │   │   ├── common
@@ -52,7 +53,8 @@ code
 │   │           └── accelerator_mpsoc_wb.vhd
 │   ├── pu
 │   │   ├── common
-│   │   │   └── accelerator_pu.vhd
+│   │   │   ├── accelerator_pu.vhd
+│   │   │   └── accelerator_top.vhd
 │   │   └── interface
 │   │       ├── ahb4
 │   │       │   └── accelerator_pu_ahb4.vhd
@@ -282,4 +284,4 @@ code
         └── wb
             └── peripheral_wb_pkg.vhd
 
-91 directories, 191 files
+91 directories, 193 files

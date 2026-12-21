@@ -9,9 +9,12 @@ OSVVM ?= ../../../../../../../../../../../../Peripheral/MPSoC-NoC/verification/o
 export OSVVM
 OSVVM_FILES := $(addsuffix .vhd,OsvvmScriptSettingsPkg TextUtilPkg ResolutionPkg NamePkg OsvvmGlobalPkg VendorCovApiPkg TranscriptPkg AlertLogPkg NameStorePkg MessageListPkg SortListPkg_int RandomBasePkg RandomPkg RandomProcedurePkg CoveragePkg OsvvmScriptSettingsPkg_default)
 
-.PHONY: all build simulate test check clean
+.PHONY: all build simulate test check clean replay
 all: simulate
 test: simulate
+
+GHDL ?= $(or $(GHDL_OSVVM),$(shell command -v ghdl-llvm || echo ghdl))
+export GHDL
 
 check:
 	@set -eu; set -f; \
@@ -25,15 +28,27 @@ check:
 	@for unit in $(OSVVM_FILES); do test -f "$(OSVVM)/$$unit" || { echo "Missing OSVVM source: $$unit"; exit 1; }; done
 	@echo "OK verification -> rtl $(TOP) (vivado)"
 
+# XSim 2022.2 cannot elaborate OSVVM protected coverage objects.
+# Run the DUT in XSim and check its actual trace with the native OSVVM bench.
 build: check
 	xvhdl --2008 -work osvvm $(addprefix $(OSVVM)/,$(OSVVM_FILES))
 	xvhdl -prj system.prj
-	xelab --timescale 1ns/1ps -s system work.$(TOP)
+	xelab --timescale 1ns/1ps -s system work.$(TOP)_trace
 
 simulate: build
+	rm -f system.trace
 	xsim system -runall -log system.log
-	@grep -q 'PASS ' system.log && ! grep -Eq 'Fatal:|Failure:|FATAL_ERROR|ERROR:|assertion failure|UVM_(FATAL|ERROR) +: +[1-9]' system.log
+	@grep -q 'TRACE COMPLETE ' system.log && ! grep -Eq 'Fatal:|Failure:|FATAL_ERROR|ERROR:|assertion failure' system.log
+	$(MAKE) replay
+
+replay:
+	@test -s system.trace
+	sh ../ghdl/system.g
+	$(GHDL) -e --std=08 -frelaxed $(TOP)
+	$(GHDL) -r --std=08 -frelaxed $(TOP) -gREPLAY=true --assert-level=error --ieee-asserts=disable-at-0 > coverage.log
+	@grep 'PASS ' coverage.log
 
 clean:
+	rm -f system.trace coverage.log work-obj08.cf osvvm-obj08.cf *.o $(TOP)
 	rm -rf xsim.dir .Xil
 	rm -f system.wdb xsim*.jou system.log xsim*.log xvlog*.log xvhdl*.log xelab*.log xvlog.pb xvhdl.pb xelab.pb tr_db.log

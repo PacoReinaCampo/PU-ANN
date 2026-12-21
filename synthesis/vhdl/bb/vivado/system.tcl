@@ -49,23 +49,40 @@ set sources [list \
   ../../../../rtl/vhdl/code/pkg/accelerator/accelerator_ann_controller_vhdl_pkg.vhd \
   ../../../../rtl/vhdl/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.vhd \
   ../../../../rtl/vhdl/code/intelligence/modeling/ann/top/accelerator_controller.vhd \
+  ../../../../rtl/vhdl/code/architecture/pu/common/accelerator_top.vhd \
   ../../../../rtl/vhdl/code/architecture/pu/common/accelerator_pu.vhd \
   ../../../../rtl/vhdl/code/architecture/pu/interface/bb/accelerator_pu_bb.vhd]
 
 read_vhdl -vhdl2008 $sources
 read_xdc system.xdc
 
-# The ANN buffers exceed the XC7Z020 capacity. Implement the bus, registers and integer ALU.
-synth_design -part xc7z020clg484-1 -mode out_of_context -top accelerator_pu_bb -generic ENABLE_ACCELERATOR_TOP=false
+# Use the same neural datapath as the verification testbench.
+synth_design -part xc7z020clg484-1 -mode out_of_context -top accelerator_pu_bb -generic ENABLE_ACCELERATOR_TOP=true
 
 opt_design
-place_design
+# Prioritize the combinational peripheral read path during placement.
+place_design -directive ExtraTimingOpt
+phys_opt_design -directive AggressiveExplore
 route_design
+
+# Optimize only if the routed design misses its setup budget.
+if {[get_property SLACK [get_timing_paths -delay_type max -max_paths 1]] < 0} {
+  phys_opt_design -directive AggressiveExplore
+  route_design
+}
 
 report_utilization -file utilization.rpt
 report_timing_summary -file timing.rpt
 
 write_edif -force system.edif
 write_checkpoint -force system.dcp
+
+# Returning success requires both setup and hold closure.
+foreach delay {max min} {
+  set slack [get_property SLACK [get_timing_paths -delay_type $delay -max_paths 1]]
+  if {$slack eq "" || $slack < 0} {
+    error "Timing check failed ($delay delay, slack $slack ns). See timing.rpt."
+  }
+}
 
 close_project

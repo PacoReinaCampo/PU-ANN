@@ -69,70 +69,26 @@ entity model_scalar_logistic_function is
 end model_scalar_logistic_function;
 
 architecture model_scalar_logistic_function_architecture of model_scalar_logistic_function is
-
-  ------------------------------------------------------------------------------
-  -- Types
-  ------------------------------------------------------------------------------
-
-  type logistic_ctrl_fsm is (
-    STARTER_STATE,
-    ENDER_STATE
-    );
-
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
-
-  ------------------------------------------------------------------------------
-  -- Signals
-  ------------------------------------------------------------------------------
-
-  -- Finite State Machine
-  signal logistic_ctrl_fsm_int : logistic_ctrl_fsm;
-
+  -- Capture the input on START. The result is valid for one READY pulse.
+  signal sample : std_logic_vector(DATA_SIZE-1 downto 0);
+  signal pending : std_logic;
 begin
-
   ctrl_fsm : process (CLK, RST)
   begin
-    if(RST = '0') then
-      logistic_ctrl_fsm_int <= STARTER_STATE;
-
-      -- Data Outputs
-      DATA_OUT <= ZERO_DATA;
-
-      -- Control Outputs
+    if RST = '0' then
+      pending <= '0';
       READY <= '0';
-
+      DATA_OUT <= ZERO_DATA;
     elsif rising_edge(CLK) then
-
-      case logistic_ctrl_fsm_int is
-        when STARTER_STATE =>
-          -- Control Outputs
-          READY <= '0';
-
-          if (START = '1') then
-            -- FSM Control
-            logistic_ctrl_fsm_int <= ENDER_STATE;
-          end if;
-
-        when ENDER_STATE =>
-
-          -- Data Outputs
-          DATA_OUT <= function_scalar_logistic (
-            scalar_input => DATA_IN
-            );
-
-          -- Control Outputs
-          READY <= '1';
-
-          -- FSM Control
-          logistic_ctrl_fsm_int <= STARTER_STATE;
-
-        when others =>
-          -- FSM Control
-          logistic_ctrl_fsm_int <= STARTER_STATE;
-      end case;
+      READY <= pending;
+      if pending = '1' then
+        DATA_OUT <= function_scalar_logistic(sample);
+        pending <= '0';
+      elsif START = '1' then
+        sample <= DATA_IN;
+        pending <= '1';
+      end if;
     end if;
   end process;
 
-end model_scalar_logistic_function_architecture;
+end architecture;

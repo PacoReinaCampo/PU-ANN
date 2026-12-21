@@ -146,7 +146,7 @@ end architecture;
 -- PU register interface. Byte addresses, little-endian lanes, 32-bit words.
 -- 00/04  Scalar operands A/B. 10 returns the low 16 bits of A +/- B.
 -- 08     Command strobes: bit 0 start, 1 subtract, 2 select ANN, 3 acknowledge, 4 abort.
--- 0C     Status: bit 0 done (IRQ), 1 busy, 2 Y valid. Acknowledge clears done and Y valid.
+-- 0C     Status: bit 0 done (IRQ), 1 busy, 2 Y valid. Acknowledge is accepted when idle.
 -- 14     X,W,L,R,S,M dimensions in consecutive nibbles, least significant first.
 -- 18     Push one sample per selected input. 1C holds pending requests until pushed.
 -- 24     Output index (bits 3:0) and number of captured words (bits 11:8).
@@ -295,7 +295,8 @@ begin
           when x"00000000" => lhs <= (lhs and not mask) or data;
           when x"00000004" => rhs <= (rhs and not mask) or data;
           when x"00000008" =>
-            if data(3) = '1' or data(4) = '1' or data(0) = '1' then
+            -- Completion takes priority over a simultaneous acknowledgement.
+            if (data(3) = '1' and busy = '0') or data(4) = '1' or data(0) = '1' then
               done <= '0';
               valid <= '0';
             end if;

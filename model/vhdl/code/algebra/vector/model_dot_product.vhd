@@ -81,35 +81,16 @@ architecture model_dot_product_architecture of model_dot_product is
   -- Types
   ------------------------------------------------------------------------------
 
-  -- Finite State Machine
-  type product_ctrl_fsm is (
-    STARTER_STATE,                      -- STEP 0
-    INPUT_STATE,                        -- STEP 1
-    ENDER_STATE                         -- STEP 2
-    );
-
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
+  type controller_fsm is (STARTER_STATE, INPUT_STATE, ACCUMULATE_STATE, OUTPUT_STATE);
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
-  -- Finite State Machine
-  signal product_ctrl_fsm_int : product_ctrl_fsm;
-
-  -- Buffer
-  signal vector_a_int : vector_buffer;
-  signal vector_b_int : vector_buffer;
-
-  signal vector_out_int : vector_buffer;
-
-  -- Data Internal
-  signal index_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-
-  signal data_a_in_product_int : std_logic;
-  signal data_b_in_product_int : std_logic;
+  signal state : controller_fsm;
+  signal remaining : unsigned(CONTROL_SIZE-1 downto 0);
+  signal have_a, have_b : std_logic;
+  signal sample_a, sample_b, total : std_logic_vector(DATA_SIZE-1 downto 0);
 
 begin
 
@@ -117,111 +98,62 @@ begin
   -- Body
   ------------------------------------------------------------------------------
 
-  -- DATA_OUT = DATA_A_IN · DATA_B_IN
-
-  -- CONTROL
+  -- Cumulative dot product. READY qualifies the final sum.
+  -- Hold each input independently until the pair is complete.
   ctrl_fsm : process(CLK, RST)
   begin
-    if (RST = '0') then
-      product_ctrl_fsm_int <= STARTER_STATE;
-
-      -- Data Outputs
-      DATA_OUT <= ZERO_DATA;
-
-      -- Control Outputs
+    if RST = '0' then
+      state <= STARTER_STATE;
       READY <= '0';
-
+      DATA_OUT <= ZERO_DATA;
       DATA_OUT_ENABLE <= '0';
-
-      -- Control Internal
-      data_a_in_product_int <= '0';
-      data_b_in_product_int <= '0';
-
-      index_loop <= ZERO_CONTROL;
-
-    elsif (rising_edge(CLK)) then
-
-      case product_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
-          -- Control Outputs
-          READY <= '0';
-
-          DATA_OUT_ENABLE <= '0';
-
-          if (START = '1') then
-            -- Control Internal
-            index_loop <= ZERO_CONTROL;
-
-            -- FSM Control
-            product_ctrl_fsm_int <= INPUT_STATE;
+      have_a <= '0';
+      have_b <= '0';
+    elsif rising_edge(CLK) then
+      READY <= '0';
+      DATA_OUT_ENABLE <= '0';
+      case state is
+        when STARTER_STATE =>
+          if START = '1' then
+            remaining <= unsigned(LENGTH_IN);
+            total <= ZERO_DATA;
+            if unsigned(LENGTH_IN) = 0 then
+              DATA_OUT <= ZERO_DATA;
+              READY <= '1';
+            else
+              state <= INPUT_STATE;
+            end if;
           end if;
 
-        when INPUT_STATE =>             -- STEP 1
-
-          if (DATA_A_IN_ENABLE = '1') then
-            -- Data Inputs
-            vector_a_int(to_integer(unsigned(index_loop))) <= DATA_A_IN;
-
-            -- Control Internal
-            data_a_in_product_int <= '1';
+        when INPUT_STATE =>
+          if have_a = '0' and DATA_A_IN_ENABLE = '1' then
+            sample_a <= DATA_A_IN;
+            have_a <= '1';
+          end if;
+          if have_b = '0' and DATA_B_IN_ENABLE = '1' then
+            sample_b <= DATA_B_IN;
+            have_b <= '1';
+          end if;
+          if (have_a or DATA_A_IN_ENABLE) = '1' and (have_b or DATA_B_IN_ENABLE) = '1' then
+            state <= ACCUMULATE_STATE;
           end if;
 
-          if (DATA_B_IN_ENABLE = '1') then
-            -- Data Inputs
-            vector_b_int(to_integer(unsigned(index_loop))) <= DATA_B_IN;
+        when ACCUMULATE_STATE =>
+          have_a <= '0';
+          have_b <= '0';
+          total <= function_scalar_float_adder('0', total, function_scalar_float_multiplier(sample_a, sample_b));
+          state <= OUTPUT_STATE;
 
-            -- Control Internal
-            data_b_in_product_int <= '1';
-          end if;
-
-          if (data_a_in_product_int = '1' and data_b_in_product_int = '1') then
-            -- Control Internal
-            data_a_in_product_int <= '0';
-            data_b_in_product_int <= '0';
-
-            -- Data Internal
-            vector_out_int <= function_dot_product (
-              LENGTH_IN => LENGTH_IN,
-
-              vector_a_input => vector_a_int,
-              vector_b_input => vector_b_int
-              );
-
-            -- FSM Control
-            product_ctrl_fsm_int <= ENDER_STATE;
-          end if;
-
-          -- Control Outputs
-          DATA_OUT_ENABLE <= '0';
-
-        when ENDER_STATE =>             -- STEP 2
-
-          if (unsigned(index_loop) = unsigned(LENGTH_IN)-unsigned(ONE_CONTROL)) then
-            -- Control Internal
-            index_loop <= ZERO_CONTROL;
-
-            -- Control Outputs
-            READY <= '1';
-
-            -- FSM Control
-            product_ctrl_fsm_int <= STARTER_STATE;
-          else
-            -- Control Internal
-            index_loop <= std_logic_vector(unsigned(index_loop)+unsigned(ONE_CONTROL));
-
-            -- FSM Control
-            product_ctrl_fsm_int <= INPUT_STATE;
-          end if;
-
-          -- Data Outputs
-          DATA_OUT <= vector_out_int(to_integer(unsigned(index_loop)));
-
-          -- Control Outputs
+        when OUTPUT_STATE =>
           DATA_OUT_ENABLE <= '1';
-
-        when others =>
-          -- FSM Control
-          product_ctrl_fsm_int <= STARTER_STATE;
+          DATA_OUT <= total;
+          if remaining = 1 then
+            READY <= '1';
+            state <= STARTER_STATE;
+          else
+            remaining <= remaining - 1;
+            state <= INPUT_STATE;
+          end if;
       end case;
     end if;
   end process;

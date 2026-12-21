@@ -200,7 +200,7 @@ module accelerator_pu_axi4 #(
     end
   end
 
-  accelerator_pu_registers #(
+  accelerator_top #(
     .ENABLE_ACCELERATOR_TOP(ENABLE_ACCELERATOR_TOP)
   ) registers (
     .clk(aclk), .rst_n(rst_n), .access_en(access_en), .wr(wr),

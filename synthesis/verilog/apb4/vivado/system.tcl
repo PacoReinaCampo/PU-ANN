@@ -49,23 +49,39 @@ set sources [list \
   ../../../../rtl/verilog/code/pkg/accelerator/accelerator_ann_controller_verilog_pkg.sv \
   ../../../../rtl/verilog/code/arithmetic/integer/scalar/accelerator_scalar_integer_adder.sv \
   ../../../../rtl/verilog/code/intelligence/modeling/ann/top/accelerator_controller.sv \
+  ../../../../rtl/verilog/code/architecture/pu/common/accelerator_top.sv \
   ../../../../rtl/verilog/code/architecture/pu/common/accelerator_pu.sv \
   ../../../../rtl/verilog/code/architecture/pu/interface/apb4/accelerator_pu_apb4.sv]
 
 read_verilog -sv $sources
 read_xdc system.xdc
 
-# The ANN buffers exceed the XC7Z020 capacity. Implement the bus, registers and integer ALU.
-synth_design -part xc7z020clg484-1 -mode out_of_context -top accelerator_pu_apb4 -generic ENABLE_ACCELERATOR_TOP=0
+# Use the same neural datapath as the verification testbench.
+synth_design -part xc7z020clg484-1 -mode out_of_context -top accelerator_pu_apb4 -generic ENABLE_ACCELERATOR_TOP=1
 
 opt_design
-place_design
+place_design -directive ExtraTimingOpt
+phys_opt_design -directive AggressiveExplore
 route_design
+
+# Optimize only if the routed design misses its setup budget.
+if {[get_property SLACK [get_timing_paths -delay_type max -max_paths 1]] < 0} {
+  phys_opt_design -directive AggressiveExplore
+  route_design
+}
 
 report_utilization -file utilization.rpt
 report_timing_summary -file timing.rpt
 
 write_edif -force system.edif
 write_checkpoint -force system.dcp
+
+# Returning success requires both setup and hold closure.
+foreach delay {max min} {
+  set slack [get_property SLACK [get_timing_paths -delay_type $delay -max_paths 1]]
+  if {$slack eq "" || $slack < 0} {
+    error "Timing check failed ($delay delay, slack $slack ns). See timing.rpt."
+  }
+}
 
 close_project

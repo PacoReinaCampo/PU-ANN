@@ -77,7 +77,7 @@ begin
   per_dout <= x"0000" when access_en = '0' or wr = '1' or error = '1' else
               rdata(31 downto 16) when byte_offset(1) = '1' else rdata(15 downto 0);
 
-  registers : entity work.accelerator_pu_registers
+  registers : entity work.accelerator_top
     generic map (
       ENABLE_ACCELERATOR_TOP => ENABLE_ACCELERATOR_TOP
       )

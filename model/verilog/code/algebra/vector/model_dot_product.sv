@@ -68,142 +68,81 @@ module model_dot_product #(
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
-  // Finite State Machine
   typedef enum logic [1:0] {
-    STARTER_STATE,
-    INPUT_STATE,
-    ENDER_STATE
-  } product_ctrl_fsm;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
+    STARTER_STATE, INPUT_STATE, ACCUMULATE_STATE, OUTPUT_STATE
+  } controller_fsm;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  // Finite State Machine
-  product_ctrl_fsm                    product_ctrl_fsm_int;
-
-  // Buffer
-  vector_buffer                       vector_a_int;
-  vector_buffer                       vector_b_int;
-
-  vector_buffer                       vector_out_int;
-
-  // Data Internal
-  reg              [CONTROL_SIZE-1:0] index_loop;
-
-  reg                                 data_a_in_product_int;
-  reg                                 data_b_in_product_int;
+  controller_fsm state;
+  logic [CONTROL_SIZE-1:0] remaining;
+  logic have_a, have_b;
+  logic [DATA_SIZE-1:0] sample_a, sample_b, total;
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  // DATA_OUT = DATA_A_IN · DATA_B_IN
-
-  // CONTROL
+  // Cumulative dot product. READY qualifies the final sum.
+  // Hold each input independently until the pair is complete.
   always @(posedge CLK or negedge RST) begin : ctrl_fsm
-    if (RST == 1'b0) begin
-      product_ctrl_fsm_int <= STARTER_STATE;
-
-      // Data Outputs
-      DATA_OUT              <= ZERO_DATA;
-
-      // Control Outputs
-      READY                 <= 1'b0;
-
-      DATA_OUT_ENABLE       <= 1'b0;
-
-      // Control Internal
-      data_a_in_product_int <= 1'b0;
-      data_b_in_product_int <= 1'b0;
-
-      index_loop            <= ZERO_CONTROL;
-
+    if (!RST) begin
+      state <= STARTER_STATE;
+      READY <= 1'b0;
+      DATA_OUT <= ZERO_DATA;
+      DATA_OUT_ENABLE <= 1'b0;
+      have_a <= 1'b0;
+      have_b <= 1'b0;
     end else begin
-
-      case (product_ctrl_fsm_int)
-        STARTER_STATE: begin  // STEP 0
-          // Control Outputs
-          READY           <= 1'b0;
-
-          DATA_OUT_ENABLE <= 1'b0;
-
-          if (START == 1'b1) begin
-            // Control Internal
-            index_loop           <= ZERO_CONTROL;
-
-            // FSM Control
-            product_ctrl_fsm_int <= INPUT_STATE;
+      READY <= 1'b0;
+      DATA_OUT_ENABLE <= 1'b0;
+      case (state)
+        STARTER_STATE: begin
+          if (START) begin
+            remaining <= LENGTH_IN;
+            total <= ZERO_DATA;
+            if (LENGTH_IN == 0) begin
+              DATA_OUT <= ZERO_DATA;
+              READY <= 1'b1;
+            end else begin
+              state <= INPUT_STATE;
+            end
           end
-
         end
-        INPUT_STATE: begin  // STEP 1
 
-          if (DATA_A_IN_ENABLE == 1'b1) begin
-            // Data Inputs
-            vector_a_int[index_loop] <= DATA_A_IN;
-
-            // Control Internal
-            data_a_in_product_int    <= 1'b1;
+        INPUT_STATE: begin
+          if (!have_a && DATA_A_IN_ENABLE) begin
+            sample_a <= DATA_A_IN;
+            have_a <= 1'b1;
           end
-
-          if (DATA_B_IN_ENABLE == 1'b1) begin
-            // Data Inputs
-            vector_b_int[index_loop] <= DATA_B_IN;
-
-            // Control Internal
-            data_b_in_product_int    <= 1'b1;
+          if (!have_b && DATA_B_IN_ENABLE) begin
+            sample_b <= DATA_B_IN;
+            have_b <= 1'b1;
           end
-
-          if (data_a_in_product_int == 1'b1 && data_b_in_product_int == 1'b1) begin
-            // Control Internal
-            data_a_in_product_int <= 1'b0;
-            data_b_in_product_int <= 1'b0;
-
-            // Data Internal
-            vector_out_int        <= function_dot_product(LENGTH_IN, vector_a_int, vector_b_int);
-
-            // FSM Control
-            product_ctrl_fsm_int  <= ENDER_STATE;
+          if ((have_a || DATA_A_IN_ENABLE) && (have_b || DATA_B_IN_ENABLE)) begin
+            state <= ACCUMULATE_STATE;
           end
-
-          // Control Outputs
-          DATA_OUT_ENABLE <= 1'b0;
-
         end
-        ENDER_STATE: begin  // STEP 2
 
-          if (index_loop == LENGTH_IN - ONE_CONTROL) begin
-            // Control Internal
-            index_loop           <= ZERO_CONTROL;
+        ACCUMULATE_STATE: begin
+          have_a <= 1'b0;
+          have_b <= 1'b0;
+          total <= function_scalar_float_adder(1'b0, total, function_scalar_float_multiplier(sample_a, sample_b));
+          state <= OUTPUT_STATE;
+        end
 
-            // Control Outputs
-            READY                <= 1'b1;
-
-            // FSM Control
-            product_ctrl_fsm_int <= STARTER_STATE;
-          end else begin
-            // Control Internal
-            index_loop           <= index_loop + ONE_CONTROL;
-
-            // FSM Control
-            product_ctrl_fsm_int <= INPUT_STATE;
-          end
-
-          // Data Outputs
-          DATA_OUT        <= vector_out_int[index_loop];
-
-          // Control Outputs
+        OUTPUT_STATE: begin
           DATA_OUT_ENABLE <= 1'b1;
-
-        end
-        default: begin
-          // FSM Control
-          product_ctrl_fsm_int <= STARTER_STATE;
+          DATA_OUT <= total;
+          if (remaining == 1) begin
+            READY <= 1'b1;
+            state <= STARTER_STATE;
+          end else begin
+            remaining <= remaining - 1'b1;
+            state <= INPUT_STATE;
+          end
         end
       endcase
     end

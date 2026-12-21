@@ -57,66 +57,24 @@ module model_scalar_logistic_function #(
   import model_arithmetic_verilog_pkg::*;
   import model_math_verilog_pkg::*;
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Types
-  //////////////////////////////////////////////////////////////////////////////
-
-  typedef enum logic [0:0] {
-    STARTER_STATE,
-    ENDER_STATE
-  } logistic_ctrl_fsm;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Signals
-  //////////////////////////////////////////////////////////////////////////////
-
-  // Finite State Machine
-  logistic_ctrl_fsm logistic_ctrl_fsm_int;
+  // Capture the input on START. The result is valid for one READY pulse.
+  reg [DATA_SIZE-1:0] sample;
+  reg pending;
 
   always @(posedge CLK or negedge RST) begin : ctrl_fsm
-    if (RST == 1'b0) begin
-      logistic_ctrl_fsm_int <= STARTER_STATE;
-
-      // Data Outputs
+    if (!RST) begin
+      pending <= 1'b0;
+      READY <= 1'b0;
       DATA_OUT <= ZERO_DATA;
-
-      // Control Outputs
-      READY    <= 1'b0;
-
     end else begin
-
-      case (logistic_ctrl_fsm_int)
-        STARTER_STATE: begin
-          // Control Outputs
-          READY <= 1'b0;
-
-          if (START == 1'b1) begin
-            // FSM Control
-            logistic_ctrl_fsm_int <= ENDER_STATE;
-          end
-
-        end
-        ENDER_STATE: begin
-
-          // Data Outputs
-          DATA_OUT              <= function_scalar_logistic(DATA_IN);
-
-          // Control Outputs
-          READY                 <= 1'b1;
-
-          // FSM Control
-          logistic_ctrl_fsm_int <= STARTER_STATE;
-
-        end
-        default: begin
-          // FSM Control
-          logistic_ctrl_fsm_int <= STARTER_STATE;
-        end
-      endcase
+      READY <= pending;
+      if (pending) begin
+        DATA_OUT <= function_scalar_logistic(sample);
+        pending <= 1'b0;
+      end else if (START) begin
+        sample <= DATA_IN;
+        pending <= 1'b1;
+      end
     end
   end
 

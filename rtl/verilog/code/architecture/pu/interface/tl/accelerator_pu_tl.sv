@@ -125,7 +125,7 @@ module accelerator_pu_tl #(
     end else if (d_ready) valid <= 0;
   end
 
-  accelerator_pu_registers #(
+  accelerator_top #(
     .ENABLE_ACCELERATOR_TOP(ENABLE_ACCELERATOR_TOP)
   ) registers (
     .clk(clk), .rst_n(rst_n), .access_en(access_en), .wr(wr),
