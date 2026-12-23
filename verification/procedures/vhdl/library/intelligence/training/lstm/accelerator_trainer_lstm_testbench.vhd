@@ -37,13 +37,14 @@
 --------------------------------------------------------------------------------
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.accelerator_arithmetic_vhdl_pkg.all;
+  use work.accelerator_math_vhdl_pkg.all;
+  use work.accelerator_lstm_controller_vhdl_pkg.all;
+  use work.accelerator_trainer_lstm_pkg.all;
 
-use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_math_vhdl_pkg.all;
-use work.accelerator_lstm_controller_vhdl_pkg.all;
-use work.accelerator_trainer_lstm_pkg.all;
+-- Connect the trainer LSTM stimulus to the selected test instances.
 
 entity accelerator_trainer_lstm_testbench is
   generic (
@@ -51,14 +52,16 @@ entity accelerator_trainer_lstm_testbench is
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4;
 
-    X : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- x in 0 to X-1
-    Y : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- y in 0 to Y-1
-    N : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- j in 0 to N-1
-    W : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- k in 0 to W-1
-    L : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- l in 0 to L-1
-    R : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE))  -- i in 0 to R-1
-    );
+    X : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- x in 0 to X-1
+    Y : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- y in 0 to Y-1
+    N : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- j in 0 to N-1
+    W : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- k in 0 to W-1
+    L : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- l in 0 to L-1
+    R : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE))  -- i in 0 to R-1
+  );
 end accelerator_trainer_lstm_testbench;
+
+-- Connect stimulus and response signals for the selected test cases.
 
 architecture accelerator_trainer_lstm_testbench_architecture of accelerator_trainer_lstm_testbench is
 
@@ -67,493 +70,625 @@ architecture accelerator_trainer_lstm_testbench_architecture of accelerator_trai
   ------------------------------------------------------------------------------
 
   -- GLOBAL
-  signal CLK : std_logic;
-  signal RST : std_logic;
+  -- Time the stimulus and reset sequence with the test clock.
+  signal clk : std_logic;
+  signal rst : std_logic;
 
   -- CONTROLLER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_controller : std_logic;
   signal ready_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal w_in_l_enable_controller : std_logic;
   signal w_in_x_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal w_out_l_enable_controller : std_logic;
   signal w_out_x_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal k_in_i_enable_controller : std_logic;
   signal k_in_l_enable_controller : std_logic;
   signal k_in_k_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal k_out_i_enable_controller : std_logic;
   signal k_out_l_enable_controller : std_logic;
   signal k_out_k_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal d_in_i_enable_controller : std_logic;
   signal d_in_l_enable_controller : std_logic;
   signal d_in_m_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal d_out_i_enable_controller : std_logic;
   signal d_out_l_enable_controller : std_logic;
   signal d_out_m_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal u_in_l_enable_controller : std_logic;
   signal u_in_p_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal u_out_l_enable_controller : std_logic;
   signal u_out_p_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal v_in_l_enable_controller : std_logic;
   signal v_in_s_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal v_out_l_enable_controller : std_logic;
   signal v_out_s_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal b_in_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal b_out_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal x_in_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal x_out_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal r_in_i_enable_controller : std_logic;
   signal r_in_k_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal r_out_i_enable_controller : std_logic;
   signal r_out_k_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal rho_in_i_enable_controller : std_logic;
   signal rho_in_m_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal rho_out_i_enable_controller : std_logic;
   signal rho_out_m_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal xi_in_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal xi_out_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal h_in_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal h_out_enable_controller : std_logic;
 
   -- DATA
-  signal size_t_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_x_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_w_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_l_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_r_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_s_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_m_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_t_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_x_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_w_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_l_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_r_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_s_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_m_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
-  signal w_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal d_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal k_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal u_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal v_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal b_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry W samples between the controller and stimulus.
+  signal w_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal d_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal k_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal u_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal v_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal b_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal x_in_controller   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal r_in_controller   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal rho_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal xi_in_controller  : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal h_in_controller   : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry X samples between the controller and stimulus.
+  signal x_in_controller   : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal r_in_controller   : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal rho_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal xi_in_controller  : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal h_in_controller   : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal h_out_controller : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry H samples between the controller and stimulus.
+  signal h_out_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
 
   -- ACTIVATION TRAINER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_activation_trainer : std_logic;
   signal ready_activation_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal x_in_t_enable_activation_trainer : std_logic;
   signal x_in_x_enable_activation_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal x_out_t_enable_activation_trainer : std_logic;
   signal x_out_x_enable_activation_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal r_in_t_enable_activation_trainer : std_logic;
   signal r_in_i_enable_activation_trainer : std_logic;
   signal r_in_k_enable_activation_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal r_out_t_enable_activation_trainer : std_logic;
   signal r_out_i_enable_activation_trainer : std_logic;
   signal r_out_k_enable_activation_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal rho_in_t_enable_activation_trainer : std_logic;
   signal rho_in_i_enable_activation_trainer : std_logic;
   signal rho_in_m_enable_activation_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal rho_out_t_enable_activation_trainer : std_logic;
   signal rho_out_i_enable_activation_trainer : std_logic;
   signal rho_out_m_enable_activation_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal xi_in_t_enable_activation_trainer : std_logic;
   signal xi_in_s_enable_activation_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal xi_out_t_enable_activation_trainer : std_logic;
   signal xi_out_s_enable_activation_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal h_in_t_enable_activation_trainer : std_logic;
   signal h_in_l_enable_activation_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal h_out_t_enable_activation_trainer : std_logic;
   signal h_out_l_enable_activation_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal a_in_t_enable_activation_trainer : std_logic;
   signal a_in_l_enable_activation_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal a_out_t_enable_activation_trainer : std_logic;
   signal a_out_l_enable_activation_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal i_in_t_enable_activation_trainer : std_logic;
   signal i_in_l_enable_activation_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal i_out_t_enable_activation_trainer : std_logic;
   signal i_out_l_enable_activation_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal s_in_t_enable_activation_trainer : std_logic;
   signal s_in_l_enable_activation_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal s_out_t_enable_activation_trainer : std_logic;
   signal s_out_l_enable_activation_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal w_out_l_enable_activation_trainer : std_logic;
   signal w_out_x_enable_activation_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal k_out_i_enable_activation_trainer : std_logic;
   signal k_out_l_enable_activation_trainer : std_logic;
   signal k_out_k_enable_activation_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal d_out_i_enable_activation_trainer : std_logic;
   signal d_out_l_enable_activation_trainer : std_logic;
   signal d_out_m_enable_activation_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal u_out_l_enable_activation_trainer : std_logic;
   signal u_out_p_enable_activation_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal v_out_l_enable_activation_trainer : std_logic;
   signal v_out_s_enable_activation_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal b_out_l_enable_activation_trainer : std_logic;
 
   -- DATA
-  signal size_t_in_activation_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_x_in_activation_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_w_in_activation_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_l_in_activation_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_r_in_activation_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_s_in_activation_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_m_in_activation_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_t_in_activation_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_x_in_activation_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_w_in_activation_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_l_in_activation_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_r_in_activation_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_s_in_activation_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_m_in_activation_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
-  signal x_in_activation_trainer   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal r_in_activation_trainer   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal rho_in_activation_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal xi_in_activation_trainer  : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal h_in_activation_trainer   : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry X samples between the controller and stimulus.
+  signal x_in_activation_trainer   : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal r_in_activation_trainer   : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal rho_in_activation_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal xi_in_activation_trainer  : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal h_in_activation_trainer   : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal a_in_activation_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal i_in_activation_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal s_in_activation_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Supply input samples for the selected processing step.
+  signal a_in_activation_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal i_in_activation_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal s_in_activation_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal w_out_activation_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal d_out_activation_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal k_out_activation_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal u_out_activation_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal v_out_activation_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal b_out_activation_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry W samples between the controller and stimulus.
+  signal w_out_activation_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal d_out_activation_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal k_out_activation_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal u_out_activation_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal v_out_activation_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal b_out_activation_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
 
   -- INPUT TRAINER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_input_trainer : std_logic;
   signal ready_input_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal x_in_t_enable_input_trainer : std_logic;
   signal x_in_x_enable_input_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal x_out_t_enable_input_trainer : std_logic;
   signal x_out_x_enable_input_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal r_in_t_enable_input_trainer : std_logic;
   signal r_in_i_enable_input_trainer : std_logic;
   signal r_in_k_enable_input_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal r_out_t_enable_input_trainer : std_logic;
   signal r_out_i_enable_input_trainer : std_logic;
   signal r_out_k_enable_input_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal rho_in_t_enable_input_trainer : std_logic;
   signal rho_in_i_enable_input_trainer : std_logic;
   signal rho_in_m_enable_input_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal rho_out_t_enable_input_trainer : std_logic;
   signal rho_out_i_enable_input_trainer : std_logic;
   signal rho_out_m_enable_input_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal xi_in_t_enable_input_trainer : std_logic;
   signal xi_in_s_enable_input_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal xi_out_t_enable_input_trainer : std_logic;
   signal xi_out_s_enable_input_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal h_in_t_enable_input_trainer : std_logic;
   signal h_in_l_enable_input_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal h_out_t_enable_input_trainer : std_logic;
   signal h_out_l_enable_input_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal a_in_t_enable_input_trainer : std_logic;
   signal a_in_l_enable_input_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal a_out_t_enable_input_trainer : std_logic;
   signal a_out_l_enable_input_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal i_in_t_enable_input_trainer : std_logic;
   signal i_in_l_enable_input_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal i_out_t_enable_input_trainer : std_logic;
   signal i_out_l_enable_input_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal s_in_t_enable_input_trainer : std_logic;
   signal s_in_l_enable_input_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal s_out_t_enable_input_trainer : std_logic;
   signal s_out_l_enable_input_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal w_out_l_enable_input_trainer : std_logic;
   signal w_out_x_enable_input_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal k_out_i_enable_input_trainer : std_logic;
   signal k_out_l_enable_input_trainer : std_logic;
   signal k_out_k_enable_input_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal d_out_i_enable_input_trainer : std_logic;
   signal d_out_l_enable_input_trainer : std_logic;
   signal d_out_m_enable_input_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal u_out_l_enable_input_trainer : std_logic;
   signal u_out_p_enable_input_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal v_out_l_enable_input_trainer : std_logic;
   signal v_out_s_enable_input_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal b_out_l_enable_input_trainer : std_logic;
 
   -- DATA
-  signal size_t_in_input_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_x_in_input_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_w_in_input_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_l_in_input_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_r_in_input_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_s_in_input_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_m_in_input_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_t_in_input_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_x_in_input_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_w_in_input_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_l_in_input_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_r_in_input_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_s_in_input_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_m_in_input_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
-  signal x_in_input_trainer   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal r_in_input_trainer   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal rho_in_input_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal xi_in_input_trainer  : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal h_in_input_trainer   : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry X samples between the controller and stimulus.
+  signal x_in_input_trainer   : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal r_in_input_trainer   : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal rho_in_input_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal xi_in_input_trainer  : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal h_in_input_trainer   : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal a_in_input_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal i_in_input_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal s_in_input_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Supply input samples for the selected processing step.
+  signal a_in_input_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal i_in_input_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal s_in_input_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal w_out_input_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal d_out_input_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal k_out_input_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal u_out_input_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal v_out_input_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal b_out_input_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry W samples between the controller and stimulus.
+  signal w_out_input_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal d_out_input_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal k_out_input_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal u_out_input_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal v_out_input_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal b_out_input_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
 
   -- OUTPUT TRAINER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_output_trainer : std_logic;
   signal ready_output_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal x_in_t_enable_output_trainer : std_logic;
   signal x_in_x_enable_output_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal x_out_t_enable_output_trainer : std_logic;
   signal x_out_x_enable_output_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal r_in_t_enable_output_trainer : std_logic;
   signal r_in_i_enable_output_trainer : std_logic;
   signal r_in_k_enable_output_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal r_out_t_enable_output_trainer : std_logic;
   signal r_out_i_enable_output_trainer : std_logic;
   signal r_out_k_enable_output_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal rho_in_t_enable_output_trainer : std_logic;
   signal rho_in_i_enable_output_trainer : std_logic;
   signal rho_in_m_enable_output_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal rho_out_t_enable_output_trainer : std_logic;
   signal rho_out_i_enable_output_trainer : std_logic;
   signal rho_out_m_enable_output_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal xi_in_t_enable_output_trainer : std_logic;
   signal xi_in_s_enable_output_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal xi_out_t_enable_output_trainer : std_logic;
   signal xi_out_s_enable_output_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal h_in_t_enable_output_trainer : std_logic;
   signal h_in_l_enable_output_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal h_out_t_enable_output_trainer : std_logic;
   signal h_out_l_enable_output_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal a_in_t_enable_output_trainer : std_logic;
   signal a_in_l_enable_output_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal a_out_t_enable_output_trainer : std_logic;
   signal a_out_l_enable_output_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal o_in_t_enable_output_trainer : std_logic;
   signal o_in_l_enable_output_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal o_out_t_enable_output_trainer : std_logic;
   signal o_out_l_enable_output_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal w_out_l_enable_output_trainer : std_logic;
   signal w_out_x_enable_output_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal k_out_i_enable_output_trainer : std_logic;
   signal k_out_l_enable_output_trainer : std_logic;
   signal k_out_k_enable_output_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal d_out_i_enable_output_trainer : std_logic;
   signal d_out_l_enable_output_trainer : std_logic;
   signal d_out_m_enable_output_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal u_out_l_enable_output_trainer : std_logic;
   signal u_out_p_enable_output_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal v_out_l_enable_output_trainer : std_logic;
   signal v_out_s_enable_output_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal b_out_l_enable_output_trainer : std_logic;
 
   -- DATA
-  signal size_t_in_output_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_x_in_output_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_w_in_output_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_l_in_output_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_r_in_output_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_s_in_output_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_m_in_output_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_t_in_output_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_x_in_output_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_w_in_output_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_l_in_output_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_r_in_output_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_s_in_output_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_m_in_output_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
-  signal x_in_output_trainer   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal r_in_output_trainer   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal rho_in_output_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal xi_in_output_trainer  : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal h_in_output_trainer   : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry X samples between the controller and stimulus.
+  signal x_in_output_trainer   : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal r_in_output_trainer   : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal rho_in_output_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal xi_in_output_trainer  : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal h_in_output_trainer   : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal a_in_output_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal o_in_output_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Observe the output samples returned by the selected path.
+  signal a_in_output_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal o_in_output_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal w_out_output_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal d_out_output_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal k_out_output_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal u_out_output_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal v_out_output_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal b_out_output_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry W samples between the controller and stimulus.
+  signal w_out_output_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal d_out_output_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal k_out_output_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal u_out_output_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal v_out_output_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal b_out_output_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
 
   -- FORGET TRAINER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_forget_trainer : std_logic;
   signal ready_forget_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal x_in_t_enable_forget_trainer : std_logic;
   signal x_in_x_enable_forget_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal x_out_t_enable_forget_trainer : std_logic;
   signal x_out_x_enable_forget_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal r_in_t_enable_forget_trainer : std_logic;
   signal r_in_i_enable_forget_trainer : std_logic;
   signal r_in_k_enable_forget_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal r_out_t_enable_forget_trainer : std_logic;
   signal r_out_i_enable_forget_trainer : std_logic;
   signal r_out_k_enable_forget_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal rho_in_t_enable_forget_trainer : std_logic;
   signal rho_in_i_enable_forget_trainer : std_logic;
   signal rho_in_m_enable_forget_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal rho_out_t_enable_forget_trainer : std_logic;
   signal rho_out_i_enable_forget_trainer : std_logic;
   signal rho_out_m_enable_forget_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal xi_in_t_enable_forget_trainer : std_logic;
   signal xi_in_s_enable_forget_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal xi_out_t_enable_forget_trainer : std_logic;
   signal xi_out_s_enable_forget_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal h_in_t_enable_forget_trainer : std_logic;
   signal h_in_l_enable_forget_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal h_out_t_enable_forget_trainer : std_logic;
   signal h_out_l_enable_forget_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal f_in_t_enable_forget_trainer : std_logic;
   signal f_in_l_enable_forget_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal f_out_t_enable_forget_trainer : std_logic;
   signal f_out_l_enable_forget_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal s_in_t_enable_forget_trainer : std_logic;
   signal s_in_l_enable_forget_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal s_out_t_enable_forget_trainer : std_logic;
   signal s_out_l_enable_forget_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal w_out_l_enable_forget_trainer : std_logic;
   signal w_out_x_enable_forget_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal k_out_i_enable_forget_trainer : std_logic;
   signal k_out_l_enable_forget_trainer : std_logic;
   signal k_out_k_enable_forget_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal d_out_i_enable_forget_trainer : std_logic;
   signal d_out_l_enable_forget_trainer : std_logic;
   signal d_out_m_enable_forget_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal u_out_l_enable_forget_trainer : std_logic;
   signal u_out_p_enable_forget_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal v_out_l_enable_forget_trainer : std_logic;
   signal v_out_s_enable_forget_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal b_out_l_enable_forget_trainer : std_logic;
 
   -- DATA
-  signal size_t_in_forget_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_x_in_forget_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_w_in_forget_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_l_in_forget_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_r_in_forget_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_s_in_forget_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_m_in_forget_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_t_in_forget_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_x_in_forget_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_w_in_forget_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_l_in_forget_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_r_in_forget_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_s_in_forget_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_m_in_forget_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
-  signal x_in_forget_trainer   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal r_in_forget_trainer   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal rho_in_forget_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal xi_in_forget_trainer  : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal h_in_forget_trainer   : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry X samples between the controller and stimulus.
+  signal x_in_forget_trainer   : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal r_in_forget_trainer   : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal rho_in_forget_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal xi_in_forget_trainer  : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal h_in_forget_trainer   : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal f_in_forget_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal s_in_forget_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Supply input samples for the selected processing step.
+  signal f_in_forget_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal s_in_forget_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal w_out_forget_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal d_out_forget_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal k_out_forget_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal u_out_forget_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal v_out_forget_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal b_out_forget_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry W samples between the controller and stimulus.
+  signal w_out_forget_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal d_out_forget_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal k_out_forget_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal u_out_forget_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal v_out_forget_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal b_out_forget_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
 
 begin
 
@@ -562,7 +697,8 @@ begin
   ------------------------------------------------------------------------------
 
   -- STIMULUS
-  accelerator_trainer_lstm_stimulus_i : accelerator_trainer_lstm_stimulus
+  -- Drive the trainer LSTM cases through the shared test signals.
+  u_accelerator_trainer_lstm_stimulus : accelerator_trainer_lstm_stimulus
     generic map (
       -- SYSTEM-SIZE
       DATA_SIZE    => DATA_SIZE,
@@ -574,178 +710,179 @@ begin
       W => W,
       L => L,
       R => R
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       -- CONTROL
-      ACCELERATOR_TRAINER_LSTM_START => start_controller,
-      ACCELERATOR_TRAINER_LSTM_READY => ready_controller,
+      accelerator_trainer_lstm_start => start_controller,
+      accelerator_trainer_lstm_ready => ready_controller,
 
-      ACCELERATOR_TRAINER_LSTM_W_IN_L_ENABLE => w_in_l_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_W_IN_X_ENABLE => w_in_x_enable_controller,
+      accelerator_trainer_lstm_w_in_l_enable => w_in_l_enable_controller,
+      accelerator_trainer_lstm_w_in_x_enable => w_in_x_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_W_OUT_L_ENABLE => w_out_l_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_W_OUT_X_ENABLE => w_out_x_enable_controller,
+      accelerator_trainer_lstm_w_out_l_enable => w_out_l_enable_controller,
+      accelerator_trainer_lstm_w_out_x_enable => w_out_x_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_K_IN_I_ENABLE => k_in_i_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_K_IN_L_ENABLE => k_in_l_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_K_IN_K_ENABLE => k_in_k_enable_controller,
+      accelerator_trainer_lstm_k_in_i_enable => k_in_i_enable_controller,
+      accelerator_trainer_lstm_k_in_l_enable => k_in_l_enable_controller,
+      accelerator_trainer_lstm_k_in_k_enable => k_in_k_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_K_OUT_I_ENABLE => k_out_i_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_K_OUT_L_ENABLE => k_out_l_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_K_OUT_K_ENABLE => k_out_k_enable_controller,
+      accelerator_trainer_lstm_k_out_i_enable => k_out_i_enable_controller,
+      accelerator_trainer_lstm_k_out_l_enable => k_out_l_enable_controller,
+      accelerator_trainer_lstm_k_out_k_enable => k_out_k_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_D_IN_I_ENABLE => d_in_i_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_D_IN_L_ENABLE => d_in_l_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_D_IN_M_ENABLE => d_in_m_enable_controller,
+      accelerator_trainer_lstm_d_in_i_enable => d_in_i_enable_controller,
+      accelerator_trainer_lstm_d_in_l_enable => d_in_l_enable_controller,
+      accelerator_trainer_lstm_d_in_m_enable => d_in_m_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_D_OUT_I_ENABLE => d_out_i_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_D_OUT_L_ENABLE => d_out_l_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_D_OUT_M_ENABLE => d_out_m_enable_controller,
+      accelerator_trainer_lstm_d_out_i_enable => d_out_i_enable_controller,
+      accelerator_trainer_lstm_d_out_l_enable => d_out_l_enable_controller,
+      accelerator_trainer_lstm_d_out_m_enable => d_out_m_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_U_IN_L_ENABLE => u_in_l_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_U_IN_P_ENABLE => u_in_p_enable_controller,
+      accelerator_trainer_lstm_u_in_l_enable => u_in_l_enable_controller,
+      accelerator_trainer_lstm_u_in_p_enable => u_in_p_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_U_OUT_L_ENABLE => u_out_l_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_U_OUT_P_ENABLE => u_out_p_enable_controller,
+      accelerator_trainer_lstm_u_out_l_enable => u_out_l_enable_controller,
+      accelerator_trainer_lstm_u_out_p_enable => u_out_p_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_V_IN_L_ENABLE => v_in_l_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_V_IN_S_ENABLE => v_in_s_enable_controller,
+      accelerator_trainer_lstm_v_in_l_enable => v_in_l_enable_controller,
+      accelerator_trainer_lstm_v_in_s_enable => v_in_s_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_V_OUT_L_ENABLE => v_out_l_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_V_OUT_S_ENABLE => v_out_s_enable_controller,
+      accelerator_trainer_lstm_v_out_l_enable => v_out_l_enable_controller,
+      accelerator_trainer_lstm_v_out_s_enable => v_out_s_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_B_IN_ENABLE => b_in_enable_controller,
+      accelerator_trainer_lstm_b_in_enable => b_in_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_B_OUT_ENABLE => b_out_enable_controller,
+      accelerator_trainer_lstm_b_out_enable => b_out_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_X_IN_ENABLE => x_in_enable_controller,
+      accelerator_trainer_lstm_x_in_enable => x_in_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_X_OUT_ENABLE => x_out_enable_controller,
+      accelerator_trainer_lstm_x_out_enable => x_out_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_R_IN_I_ENABLE => r_in_i_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_R_IN_K_ENABLE => r_in_k_enable_controller,
+      accelerator_trainer_lstm_r_in_i_enable => r_in_i_enable_controller,
+      accelerator_trainer_lstm_r_in_k_enable => r_in_k_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_R_OUT_I_ENABLE => r_out_i_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_R_OUT_K_ENABLE => r_out_k_enable_controller,
+      accelerator_trainer_lstm_r_out_i_enable => r_out_i_enable_controller,
+      accelerator_trainer_lstm_r_out_k_enable => r_out_k_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_RHO_IN_I_ENABLE => rho_in_i_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_RHO_IN_M_ENABLE => rho_in_m_enable_controller,
+      accelerator_trainer_lstm_rho_in_i_enable => rho_in_i_enable_controller,
+      accelerator_trainer_lstm_rho_in_m_enable => rho_in_m_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_RHO_OUT_I_ENABLE => rho_out_i_enable_controller,
-      ACCELERATOR_TRAINER_LSTM_RHO_OUT_M_ENABLE => rho_out_m_enable_controller,
+      accelerator_trainer_lstm_rho_out_i_enable => rho_out_i_enable_controller,
+      accelerator_trainer_lstm_rho_out_m_enable => rho_out_m_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_XI_IN_ENABLE => xi_in_enable_controller,
+      accelerator_trainer_lstm_xi_in_enable => xi_in_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_XI_OUT_ENABLE => xi_out_enable_controller,
+      accelerator_trainer_lstm_xi_out_enable => xi_out_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_H_IN_ENABLE => h_in_enable_controller,
+      accelerator_trainer_lstm_h_in_enable => h_in_enable_controller,
 
-      ACCELERATOR_TRAINER_LSTM_H_OUT_ENABLE => h_out_enable_controller,
+      accelerator_trainer_lstm_h_out_enable => h_out_enable_controller,
 
       -- DATA
-      ACCELERATOR_TRAINER_LSTM_SIZE_X_IN => size_x_in_controller,
-      ACCELERATOR_TRAINER_LSTM_SIZE_W_IN => size_w_in_controller,
-      ACCELERATOR_TRAINER_LSTM_SIZE_L_IN => size_l_in_controller,
-      ACCELERATOR_TRAINER_LSTM_SIZE_R_IN => size_r_in_controller,
-      ACCELERATOR_TRAINER_LSTM_SIZE_S_IN => size_s_in_controller,
-      ACCELERATOR_TRAINER_LSTM_SIZE_M_IN => size_m_in_controller,
+      accelerator_trainer_lstm_size_x_in => size_x_in_controller,
+      accelerator_trainer_lstm_size_w_in => size_w_in_controller,
+      accelerator_trainer_lstm_size_l_in => size_l_in_controller,
+      accelerator_trainer_lstm_size_r_in => size_r_in_controller,
+      accelerator_trainer_lstm_size_s_in => size_s_in_controller,
+      accelerator_trainer_lstm_size_m_in => size_m_in_controller,
 
-      ACCELERATOR_TRAINER_LSTM_W_IN => w_in_controller,
-      ACCELERATOR_TRAINER_LSTM_D_IN => d_in_controller,
-      ACCELERATOR_TRAINER_LSTM_K_IN => k_in_controller,
-      ACCELERATOR_TRAINER_LSTM_U_IN => u_in_controller,
-      ACCELERATOR_TRAINER_LSTM_V_IN => v_in_controller,
-      ACCELERATOR_TRAINER_LSTM_B_IN => b_in_controller,
+      accelerator_trainer_lstm_w_in => w_in_controller,
+      accelerator_trainer_lstm_d_in => d_in_controller,
+      accelerator_trainer_lstm_k_in => k_in_controller,
+      accelerator_trainer_lstm_u_in => u_in_controller,
+      accelerator_trainer_lstm_v_in => v_in_controller,
+      accelerator_trainer_lstm_b_in => b_in_controller,
 
-      ACCELERATOR_TRAINER_LSTM_X_IN   => x_in_controller,
-      ACCELERATOR_TRAINER_LSTM_R_IN   => r_in_controller,
-      ACCELERATOR_TRAINER_LSTM_RHO_IN => rho_in_controller,
-      ACCELERATOR_TRAINER_LSTM_XI_IN  => xi_in_controller,
-      ACCELERATOR_TRAINER_LSTM_H_IN   => h_in_controller,
+      accelerator_trainer_lstm_x_in   => x_in_controller,
+      accelerator_trainer_lstm_r_in   => r_in_controller,
+      accelerator_trainer_lstm_rho_in => rho_in_controller,
+      accelerator_trainer_lstm_xi_in  => xi_in_controller,
+      accelerator_trainer_lstm_h_in   => h_in_controller,
 
-      ACCELERATOR_TRAINER_LSTM_H_OUT => h_out_controller
-      );
+      accelerator_trainer_lstm_h_out => h_out_controller
+    );
 
   -- CONTROLLER
-  controller : accelerator_controller
+  -- Connect the controller path to its stimulus and response signals.
+  u_controller : accelerator_controller
     generic map (
       DATA_SIZE    => DATA_SIZE,
       CONTROL_SIZE => CONTROL_SIZE
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       -- CONTROL
-      START => start_controller,
-      READY => ready_controller,
+      start => start_controller,
+      ready => ready_controller,
 
-      W_IN_L_ENABLE => w_in_l_enable_controller,
-      W_IN_X_ENABLE => w_in_x_enable_controller,
+      w_in_l_enable => w_in_l_enable_controller,
+      w_in_x_enable => w_in_x_enable_controller,
 
-      W_OUT_L_ENABLE => w_out_l_enable_controller,
-      W_OUT_X_ENABLE => w_out_x_enable_controller,
+      w_out_l_enable => w_out_l_enable_controller,
+      w_out_x_enable => w_out_x_enable_controller,
 
-      K_IN_I_ENABLE => k_in_i_enable_controller,
-      K_IN_L_ENABLE => k_in_l_enable_controller,
-      K_IN_K_ENABLE => k_in_k_enable_controller,
+      k_in_i_enable => k_in_i_enable_controller,
+      k_in_l_enable => k_in_l_enable_controller,
+      k_in_k_enable => k_in_k_enable_controller,
 
-      K_OUT_I_ENABLE => k_out_i_enable_controller,
-      K_OUT_L_ENABLE => k_out_l_enable_controller,
-      K_OUT_K_ENABLE => k_out_k_enable_controller,
+      k_out_i_enable => k_out_i_enable_controller,
+      k_out_l_enable => k_out_l_enable_controller,
+      k_out_k_enable => k_out_k_enable_controller,
 
-      D_IN_I_ENABLE => d_in_i_enable_controller,
-      D_IN_L_ENABLE => d_in_l_enable_controller,
-      D_IN_M_ENABLE => d_in_m_enable_controller,
+      d_in_i_enable => d_in_i_enable_controller,
+      d_in_l_enable => d_in_l_enable_controller,
+      d_in_m_enable => d_in_m_enable_controller,
 
-      D_OUT_I_ENABLE => d_out_i_enable_controller,
-      D_OUT_L_ENABLE => d_out_l_enable_controller,
-      D_OUT_M_ENABLE => d_out_m_enable_controller,
+      d_out_i_enable => d_out_i_enable_controller,
+      d_out_l_enable => d_out_l_enable_controller,
+      d_out_m_enable => d_out_m_enable_controller,
 
-      U_IN_L_ENABLE => u_in_l_enable_controller,
-      U_IN_P_ENABLE => u_in_p_enable_controller,
+      u_in_l_enable => u_in_l_enable_controller,
+      u_in_p_enable => u_in_p_enable_controller,
 
-      U_OUT_L_ENABLE => u_out_l_enable_controller,
-      U_OUT_P_ENABLE => u_out_p_enable_controller,
+      u_out_l_enable => u_out_l_enable_controller,
+      u_out_p_enable => u_out_p_enable_controller,
 
-      V_IN_L_ENABLE => v_in_l_enable_controller,
-      V_IN_S_ENABLE => v_in_s_enable_controller,
+      v_in_l_enable => v_in_l_enable_controller,
+      v_in_s_enable => v_in_s_enable_controller,
 
-      V_OUT_L_ENABLE => v_out_l_enable_controller,
-      V_OUT_S_ENABLE => v_out_s_enable_controller,
+      v_out_l_enable => v_out_l_enable_controller,
+      v_out_s_enable => v_out_s_enable_controller,
 
-      B_IN_ENABLE => b_in_enable_controller,
+      b_in_enable => b_in_enable_controller,
 
-      B_OUT_ENABLE => b_out_enable_controller,
+      b_out_enable => b_out_enable_controller,
 
-      X_IN_ENABLE => x_in_enable_controller,
+      x_in_enable => x_in_enable_controller,
 
-      X_OUT_ENABLE => x_out_enable_controller,
+      x_out_enable => x_out_enable_controller,
 
-      R_IN_I_ENABLE => r_in_i_enable_controller,
-      R_IN_K_ENABLE => r_in_k_enable_controller,
+      r_in_i_enable => r_in_i_enable_controller,
+      r_in_k_enable => r_in_k_enable_controller,
 
-      R_OUT_I_ENABLE => r_out_i_enable_controller,
-      R_OUT_K_ENABLE => r_out_k_enable_controller,
+      r_out_i_enable => r_out_i_enable_controller,
+      r_out_k_enable => r_out_k_enable_controller,
 
-      RHO_IN_I_ENABLE => rho_in_i_enable_controller,
-      RHO_IN_M_ENABLE => rho_in_m_enable_controller,
+      rho_in_i_enable => rho_in_i_enable_controller,
+      rho_in_m_enable => rho_in_m_enable_controller,
 
-      RHO_OUT_I_ENABLE => rho_out_i_enable_controller,
-      RHO_OUT_M_ENABLE => rho_out_m_enable_controller,
+      rho_out_i_enable => rho_out_i_enable_controller,
+      rho_out_m_enable => rho_out_m_enable_controller,
 
-      XI_IN_ENABLE => xi_in_enable_controller,
+      xi_in_enable => xi_in_enable_controller,
 
-      XI_OUT_ENABLE => xi_out_enable_controller,
+      xi_out_enable => xi_out_enable_controller,
 
-      H_IN_ENABLE => h_in_enable_controller,
+      h_in_enable => h_in_enable_controller,
 
-      H_OUT_ENABLE => h_out_enable_controller,
+      h_out_enable => h_out_enable_controller,
 
       -- DATA
       SIZE_X_IN => size_x_in_controller,
@@ -755,107 +892,107 @@ begin
       SIZE_S_IN => size_s_in_controller,
       SIZE_M_IN => size_m_in_controller,
 
-      W_IN => w_in_controller,
-      D_IN => d_in_controller,
-      K_IN => k_in_controller,
-      U_IN => u_in_controller,
-      V_IN => v_in_controller,
-      B_IN => b_in_controller,
+      w_in => w_in_controller,
+      d_in => d_in_controller,
+      k_in => k_in_controller,
+      u_in => u_in_controller,
+      v_in => v_in_controller,
+      b_in => b_in_controller,
 
-      X_IN   => x_in_controller,
-      R_IN   => r_in_controller,
-      RHO_IN => rho_in_controller,
-      XI_IN  => xi_in_controller,
-      H_IN   => h_in_controller,
+      x_in   => x_in_controller,
+      r_in   => r_in_controller,
+      rho_in => rho_in_controller,
+      xi_in  => xi_in_controller,
+      h_in   => h_in_controller,
 
-      H_OUT => h_out_controller
-      );
+      h_out => h_out_controller
+    );
 
   -- ACTIVATION TRAINER
-  activation_trainer : accelerator_activation_trainer
+  u_activation_trainer : accelerator_activation_trainer
     generic map (
       DATA_SIZE    => DATA_SIZE,
       CONTROL_SIZE => CONTROL_SIZE
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       -- CONTROL
-      START => start_activation_trainer,
-      READY => ready_activation_trainer,
+      start => start_activation_trainer,
+      ready => ready_activation_trainer,
 
-      X_IN_T_ENABLE => x_in_t_enable_activation_trainer,
-      X_IN_X_ENABLE => x_in_x_enable_activation_trainer,
+      x_in_t_enable => x_in_t_enable_activation_trainer,
+      x_in_x_enable => x_in_x_enable_activation_trainer,
 
-      X_OUT_T_ENABLE => x_out_t_enable_activation_trainer,
-      X_OUT_X_ENABLE => x_out_x_enable_activation_trainer,
+      x_out_t_enable => x_out_t_enable_activation_trainer,
+      x_out_x_enable => x_out_x_enable_activation_trainer,
 
-      R_IN_T_ENABLE => r_in_t_enable_activation_trainer,
-      R_IN_I_ENABLE => r_in_i_enable_activation_trainer,
-      R_IN_K_ENABLE => r_in_k_enable_activation_trainer,
+      r_in_t_enable => r_in_t_enable_activation_trainer,
+      r_in_i_enable => r_in_i_enable_activation_trainer,
+      r_in_k_enable => r_in_k_enable_activation_trainer,
 
-      R_OUT_T_ENABLE => r_out_t_enable_activation_trainer,
-      R_OUT_I_ENABLE => r_out_i_enable_activation_trainer,
-      R_OUT_K_ENABLE => r_out_k_enable_activation_trainer,
+      r_out_t_enable => r_out_t_enable_activation_trainer,
+      r_out_i_enable => r_out_i_enable_activation_trainer,
+      r_out_k_enable => r_out_k_enable_activation_trainer,
 
-      RHO_IN_T_ENABLE => rho_in_t_enable_activation_trainer,
-      RHO_IN_I_ENABLE => rho_in_i_enable_activation_trainer,
-      RHO_IN_M_ENABLE => rho_in_m_enable_activation_trainer,
+      rho_in_t_enable => rho_in_t_enable_activation_trainer,
+      rho_in_i_enable => rho_in_i_enable_activation_trainer,
+      rho_in_m_enable => rho_in_m_enable_activation_trainer,
 
-      RHO_OUT_T_ENABLE => rho_out_t_enable_activation_trainer,
-      RHO_OUT_I_ENABLE => rho_out_i_enable_activation_trainer,
-      RHO_OUT_M_ENABLE => rho_out_m_enable_activation_trainer,
+      rho_out_t_enable => rho_out_t_enable_activation_trainer,
+      rho_out_i_enable => rho_out_i_enable_activation_trainer,
+      rho_out_m_enable => rho_out_m_enable_activation_trainer,
 
-      XI_IN_T_ENABLE => xi_in_t_enable_activation_trainer,
-      XI_IN_S_ENABLE => xi_in_s_enable_activation_trainer,
+      xi_in_t_enable => xi_in_t_enable_activation_trainer,
+      xi_in_s_enable => xi_in_s_enable_activation_trainer,
 
-      XI_OUT_T_ENABLE => xi_out_t_enable_activation_trainer,
-      XI_OUT_S_ENABLE => xi_out_s_enable_activation_trainer,
+      xi_out_t_enable => xi_out_t_enable_activation_trainer,
+      xi_out_s_enable => xi_out_s_enable_activation_trainer,
 
-      H_IN_T_ENABLE => h_in_t_enable_activation_trainer,
-      H_IN_L_ENABLE => h_in_l_enable_activation_trainer,
+      h_in_t_enable => h_in_t_enable_activation_trainer,
+      h_in_l_enable => h_in_l_enable_activation_trainer,
 
-      H_OUT_T_ENABLE => h_out_t_enable_activation_trainer,
-      H_OUT_L_ENABLE => h_out_l_enable_activation_trainer,
+      h_out_t_enable => h_out_t_enable_activation_trainer,
+      h_out_l_enable => h_out_l_enable_activation_trainer,
 
-      A_IN_T_ENABLE => a_in_t_enable_activation_trainer,
-      A_IN_L_ENABLE => a_in_l_enable_activation_trainer,
+      a_in_t_enable => a_in_t_enable_activation_trainer,
+      a_in_l_enable => a_in_l_enable_activation_trainer,
 
-      A_OUT_T_ENABLE => a_out_t_enable_activation_trainer,
-      A_OUT_L_ENABLE => a_out_l_enable_activation_trainer,
+      a_out_t_enable => a_out_t_enable_activation_trainer,
+      a_out_l_enable => a_out_l_enable_activation_trainer,
 
-      I_IN_T_ENABLE => i_in_t_enable_activation_trainer,
-      I_IN_L_ENABLE => i_in_l_enable_activation_trainer,
+      i_in_t_enable => i_in_t_enable_activation_trainer,
+      i_in_l_enable => i_in_l_enable_activation_trainer,
 
-      I_OUT_T_ENABLE => i_out_t_enable_activation_trainer,
-      I_OUT_L_ENABLE => i_out_l_enable_activation_trainer,
+      i_out_t_enable => i_out_t_enable_activation_trainer,
+      i_out_l_enable => i_out_l_enable_activation_trainer,
 
-      S_IN_T_ENABLE => s_in_t_enable_activation_trainer,
-      S_IN_L_ENABLE => s_in_l_enable_activation_trainer,
+      s_in_t_enable => s_in_t_enable_activation_trainer,
+      s_in_l_enable => s_in_l_enable_activation_trainer,
 
-      S_OUT_T_ENABLE => s_out_t_enable_activation_trainer,
-      S_OUT_L_ENABLE => s_out_l_enable_activation_trainer,
+      s_out_t_enable => s_out_t_enable_activation_trainer,
+      s_out_l_enable => s_out_l_enable_activation_trainer,
 
-      W_OUT_L_ENABLE => w_out_l_enable_activation_trainer,
-      W_OUT_X_ENABLE => w_out_x_enable_activation_trainer,
+      w_out_l_enable => w_out_l_enable_activation_trainer,
+      w_out_x_enable => w_out_x_enable_activation_trainer,
 
-      K_OUT_I_ENABLE => k_out_i_enable_activation_trainer,
-      K_OUT_L_ENABLE => k_out_l_enable_activation_trainer,
-      K_OUT_K_ENABLE => k_out_k_enable_activation_trainer,
+      k_out_i_enable => k_out_i_enable_activation_trainer,
+      k_out_l_enable => k_out_l_enable_activation_trainer,
+      k_out_k_enable => k_out_k_enable_activation_trainer,
 
-      D_OUT_I_ENABLE => d_out_i_enable_activation_trainer,
-      D_OUT_L_ENABLE => d_out_l_enable_activation_trainer,
-      D_OUT_M_ENABLE => d_out_m_enable_activation_trainer,
+      d_out_i_enable => d_out_i_enable_activation_trainer,
+      d_out_l_enable => d_out_l_enable_activation_trainer,
+      d_out_m_enable => d_out_m_enable_activation_trainer,
 
-      U_OUT_L_ENABLE => u_out_l_enable_activation_trainer,
-      U_OUT_P_ENABLE => u_out_p_enable_activation_trainer,
+      u_out_l_enable => u_out_l_enable_activation_trainer,
+      u_out_p_enable => u_out_p_enable_activation_trainer,
 
-      V_OUT_L_ENABLE => v_out_l_enable_activation_trainer,
-      V_OUT_S_ENABLE => v_out_s_enable_activation_trainer,
+      v_out_l_enable => v_out_l_enable_activation_trainer,
+      v_out_s_enable => v_out_s_enable_activation_trainer,
 
-      B_OUT_L_ENABLE => b_out_l_enable_activation_trainer,
+      b_out_l_enable => b_out_l_enable_activation_trainer,
 
       -- DATA
       SIZE_T_IN => size_t_in_activation_trainer,
@@ -866,109 +1003,109 @@ begin
       SIZE_S_IN => size_s_in_activation_trainer,
       SIZE_M_IN => size_m_in_activation_trainer,
 
-      X_IN   => x_in_activation_trainer,
-      R_IN   => r_in_activation_trainer,
-      RHO_IN => rho_in_activation_trainer,
-      XI_IN  => xi_in_activation_trainer,
-      H_IN   => h_in_activation_trainer,
+      x_in   => x_in_activation_trainer,
+      r_in   => r_in_activation_trainer,
+      rho_in => rho_in_activation_trainer,
+      xi_in  => xi_in_activation_trainer,
+      h_in   => h_in_activation_trainer,
 
-      A_IN => a_in_activation_trainer,
-      I_IN => i_in_activation_trainer,
-      S_IN => s_in_activation_trainer,
+      a_in => a_in_activation_trainer,
+      i_in => i_in_activation_trainer,
+      s_in => s_in_activation_trainer,
 
-      W_OUT => w_out_activation_trainer,
-      D_OUT => d_out_activation_trainer,
-      K_OUT => k_out_activation_trainer,
-      U_OUT => u_out_activation_trainer,
-      V_OUT => v_out_activation_trainer,
-      B_OUT => b_out_activation_trainer
-      );
+      w_out => w_out_activation_trainer,
+      d_out => d_out_activation_trainer,
+      k_out => k_out_activation_trainer,
+      u_out => u_out_activation_trainer,
+      v_out => v_out_activation_trainer,
+      b_out => b_out_activation_trainer
+    );
 
   -- INPUT TRAINER
-  input_trainer : accelerator_input_trainer
+  u_input_trainer : accelerator_input_trainer
     generic map (
       DATA_SIZE    => DATA_SIZE,
       CONTROL_SIZE => CONTROL_SIZE
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       -- CONTROL
-      START => start_input_trainer,
-      READY => ready_input_trainer,
+      start => start_input_trainer,
+      ready => ready_input_trainer,
 
-      X_IN_T_ENABLE => x_in_t_enable_input_trainer,
-      X_IN_X_ENABLE => x_in_x_enable_input_trainer,
+      x_in_t_enable => x_in_t_enable_input_trainer,
+      x_in_x_enable => x_in_x_enable_input_trainer,
 
-      X_OUT_T_ENABLE => x_out_t_enable_input_trainer,
-      X_OUT_X_ENABLE => x_out_x_enable_input_trainer,
+      x_out_t_enable => x_out_t_enable_input_trainer,
+      x_out_x_enable => x_out_x_enable_input_trainer,
 
-      R_IN_T_ENABLE => r_in_t_enable_input_trainer,
-      R_IN_I_ENABLE => r_in_i_enable_input_trainer,
-      R_IN_K_ENABLE => r_in_k_enable_input_trainer,
+      r_in_t_enable => r_in_t_enable_input_trainer,
+      r_in_i_enable => r_in_i_enable_input_trainer,
+      r_in_k_enable => r_in_k_enable_input_trainer,
 
-      R_OUT_T_ENABLE => r_out_t_enable_input_trainer,
-      R_OUT_I_ENABLE => r_out_i_enable_input_trainer,
-      R_OUT_K_ENABLE => r_out_k_enable_input_trainer,
+      r_out_t_enable => r_out_t_enable_input_trainer,
+      r_out_i_enable => r_out_i_enable_input_trainer,
+      r_out_k_enable => r_out_k_enable_input_trainer,
 
-      RHO_IN_T_ENABLE => rho_in_t_enable_input_trainer,
-      RHO_IN_I_ENABLE => rho_in_i_enable_input_trainer,
-      RHO_IN_M_ENABLE => rho_in_m_enable_input_trainer,
+      rho_in_t_enable => rho_in_t_enable_input_trainer,
+      rho_in_i_enable => rho_in_i_enable_input_trainer,
+      rho_in_m_enable => rho_in_m_enable_input_trainer,
 
-      RHO_OUT_T_ENABLE => rho_out_t_enable_input_trainer,
-      RHO_OUT_I_ENABLE => rho_out_i_enable_input_trainer,
-      RHO_OUT_M_ENABLE => rho_out_m_enable_input_trainer,
+      rho_out_t_enable => rho_out_t_enable_input_trainer,
+      rho_out_i_enable => rho_out_i_enable_input_trainer,
+      rho_out_m_enable => rho_out_m_enable_input_trainer,
 
-      XI_IN_T_ENABLE => xi_in_t_enable_input_trainer,
-      XI_IN_S_ENABLE => xi_in_s_enable_input_trainer,
+      xi_in_t_enable => xi_in_t_enable_input_trainer,
+      xi_in_s_enable => xi_in_s_enable_input_trainer,
 
-      XI_OUT_T_ENABLE => xi_out_t_enable_input_trainer,
-      XI_OUT_S_ENABLE => xi_out_s_enable_input_trainer,
+      xi_out_t_enable => xi_out_t_enable_input_trainer,
+      xi_out_s_enable => xi_out_s_enable_input_trainer,
 
-      H_IN_T_ENABLE => h_in_t_enable_input_trainer,
-      H_IN_L_ENABLE => h_in_l_enable_input_trainer,
+      h_in_t_enable => h_in_t_enable_input_trainer,
+      h_in_l_enable => h_in_l_enable_input_trainer,
 
-      H_OUT_T_ENABLE => h_out_t_enable_input_trainer,
-      H_OUT_L_ENABLE => h_out_l_enable_input_trainer,
+      h_out_t_enable => h_out_t_enable_input_trainer,
+      h_out_l_enable => h_out_l_enable_input_trainer,
 
-      A_IN_T_ENABLE => a_in_t_enable_input_trainer,
-      A_IN_L_ENABLE => a_in_l_enable_input_trainer,
+      a_in_t_enable => a_in_t_enable_input_trainer,
+      a_in_l_enable => a_in_l_enable_input_trainer,
 
-      A_OUT_T_ENABLE => a_out_t_enable_input_trainer,
-      A_OUT_L_ENABLE => a_out_l_enable_input_trainer,
+      a_out_t_enable => a_out_t_enable_input_trainer,
+      a_out_l_enable => a_out_l_enable_input_trainer,
 
-      I_IN_T_ENABLE => i_in_t_enable_input_trainer,
-      I_IN_L_ENABLE => i_in_l_enable_input_trainer,
+      i_in_t_enable => i_in_t_enable_input_trainer,
+      i_in_l_enable => i_in_l_enable_input_trainer,
 
-      I_OUT_T_ENABLE => i_out_t_enable_input_trainer,
-      I_OUT_L_ENABLE => i_out_l_enable_input_trainer,
+      i_out_t_enable => i_out_t_enable_input_trainer,
+      i_out_l_enable => i_out_l_enable_input_trainer,
 
-      S_IN_T_ENABLE => s_in_t_enable_input_trainer,
-      S_IN_L_ENABLE => s_in_l_enable_input_trainer,
+      s_in_t_enable => s_in_t_enable_input_trainer,
+      s_in_l_enable => s_in_l_enable_input_trainer,
 
-      S_OUT_T_ENABLE => s_out_t_enable_input_trainer,
-      S_OUT_L_ENABLE => s_out_l_enable_input_trainer,
+      s_out_t_enable => s_out_t_enable_input_trainer,
+      s_out_l_enable => s_out_l_enable_input_trainer,
 
-      W_OUT_L_ENABLE => w_out_l_enable_input_trainer,
-      W_OUT_X_ENABLE => w_out_x_enable_input_trainer,
+      w_out_l_enable => w_out_l_enable_input_trainer,
+      w_out_x_enable => w_out_x_enable_input_trainer,
 
-      K_OUT_I_ENABLE => k_out_i_enable_input_trainer,
-      K_OUT_L_ENABLE => k_out_l_enable_input_trainer,
-      K_OUT_K_ENABLE => k_out_k_enable_input_trainer,
+      k_out_i_enable => k_out_i_enable_input_trainer,
+      k_out_l_enable => k_out_l_enable_input_trainer,
+      k_out_k_enable => k_out_k_enable_input_trainer,
 
-      D_OUT_I_ENABLE => d_out_i_enable_input_trainer,
-      D_OUT_L_ENABLE => d_out_l_enable_input_trainer,
-      D_OUT_M_ENABLE => d_out_m_enable_input_trainer,
+      d_out_i_enable => d_out_i_enable_input_trainer,
+      d_out_l_enable => d_out_l_enable_input_trainer,
+      d_out_m_enable => d_out_m_enable_input_trainer,
 
-      U_OUT_L_ENABLE => u_out_l_enable_input_trainer,
-      U_OUT_P_ENABLE => u_out_p_enable_input_trainer,
+      u_out_l_enable => u_out_l_enable_input_trainer,
+      u_out_p_enable => u_out_p_enable_input_trainer,
 
-      V_OUT_L_ENABLE => v_out_l_enable_input_trainer,
-      V_OUT_S_ENABLE => v_out_s_enable_input_trainer,
+      v_out_l_enable => v_out_l_enable_input_trainer,
+      v_out_s_enable => v_out_s_enable_input_trainer,
 
-      B_OUT_L_ENABLE => b_out_l_enable_input_trainer,
+      b_out_l_enable => b_out_l_enable_input_trainer,
 
       -- DATA
       SIZE_T_IN => size_t_in_input_trainer,
@@ -979,103 +1116,103 @@ begin
       SIZE_S_IN => size_s_in_input_trainer,
       SIZE_M_IN => size_m_in_input_trainer,
 
-      X_IN   => x_in_input_trainer,
-      R_IN   => r_in_input_trainer,
-      RHO_IN => rho_in_input_trainer,
-      XI_IN  => xi_in_input_trainer,
-      H_IN   => h_in_input_trainer,
+      x_in   => x_in_input_trainer,
+      r_in   => r_in_input_trainer,
+      rho_in => rho_in_input_trainer,
+      xi_in  => xi_in_input_trainer,
+      h_in   => h_in_input_trainer,
 
-      A_IN => a_in_input_trainer,
-      I_IN => i_in_input_trainer,
-      S_IN => s_in_input_trainer,
+      a_in => a_in_input_trainer,
+      i_in => i_in_input_trainer,
+      s_in => s_in_input_trainer,
 
-      W_OUT => w_out_input_trainer,
-      D_OUT => d_out_input_trainer,
-      K_OUT => k_out_input_trainer,
-      U_OUT => u_out_input_trainer,
-      V_OUT => v_out_input_trainer,
-      B_OUT => b_out_input_trainer
-      );
+      w_out => w_out_input_trainer,
+      d_out => d_out_input_trainer,
+      k_out => k_out_input_trainer,
+      u_out => u_out_input_trainer,
+      v_out => v_out_input_trainer,
+      b_out => b_out_input_trainer
+    );
 
   -- OUTPUT TRAINER
-  output_trainer : accelerator_output_trainer
+  u_output_trainer : accelerator_output_trainer
     generic map (
       DATA_SIZE    => DATA_SIZE,
       CONTROL_SIZE => CONTROL_SIZE
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       -- CONTROL
-      START => start_output_trainer,
-      READY => ready_output_trainer,
+      start => start_output_trainer,
+      ready => ready_output_trainer,
 
-      X_IN_T_ENABLE => x_in_t_enable_output_trainer,
-      X_IN_X_ENABLE => x_in_x_enable_output_trainer,
+      x_in_t_enable => x_in_t_enable_output_trainer,
+      x_in_x_enable => x_in_x_enable_output_trainer,
 
-      X_OUT_T_ENABLE => x_out_t_enable_output_trainer,
-      X_OUT_X_ENABLE => x_out_x_enable_output_trainer,
+      x_out_t_enable => x_out_t_enable_output_trainer,
+      x_out_x_enable => x_out_x_enable_output_trainer,
 
-      R_IN_T_ENABLE => r_in_t_enable_output_trainer,
-      R_IN_I_ENABLE => r_in_i_enable_output_trainer,
-      R_IN_K_ENABLE => r_in_k_enable_output_trainer,
+      r_in_t_enable => r_in_t_enable_output_trainer,
+      r_in_i_enable => r_in_i_enable_output_trainer,
+      r_in_k_enable => r_in_k_enable_output_trainer,
 
-      R_OUT_T_ENABLE => r_out_t_enable_output_trainer,
-      R_OUT_I_ENABLE => r_out_i_enable_output_trainer,
-      R_OUT_K_ENABLE => r_out_k_enable_output_trainer,
+      r_out_t_enable => r_out_t_enable_output_trainer,
+      r_out_i_enable => r_out_i_enable_output_trainer,
+      r_out_k_enable => r_out_k_enable_output_trainer,
 
-      RHO_IN_T_ENABLE => rho_in_t_enable_output_trainer,
-      RHO_IN_I_ENABLE => rho_in_i_enable_output_trainer,
-      RHO_IN_M_ENABLE => rho_in_m_enable_output_trainer,
+      rho_in_t_enable => rho_in_t_enable_output_trainer,
+      rho_in_i_enable => rho_in_i_enable_output_trainer,
+      rho_in_m_enable => rho_in_m_enable_output_trainer,
 
-      RHO_OUT_T_ENABLE => rho_out_t_enable_output_trainer,
-      RHO_OUT_I_ENABLE => rho_out_i_enable_output_trainer,
-      RHO_OUT_M_ENABLE => rho_out_m_enable_output_trainer,
+      rho_out_t_enable => rho_out_t_enable_output_trainer,
+      rho_out_i_enable => rho_out_i_enable_output_trainer,
+      rho_out_m_enable => rho_out_m_enable_output_trainer,
 
-      XI_IN_T_ENABLE => xi_in_t_enable_output_trainer,
-      XI_IN_S_ENABLE => xi_in_s_enable_output_trainer,
+      xi_in_t_enable => xi_in_t_enable_output_trainer,
+      xi_in_s_enable => xi_in_s_enable_output_trainer,
 
-      XI_OUT_T_ENABLE => xi_out_t_enable_output_trainer,
-      XI_OUT_S_ENABLE => xi_out_s_enable_output_trainer,
+      xi_out_t_enable => xi_out_t_enable_output_trainer,
+      xi_out_s_enable => xi_out_s_enable_output_trainer,
 
-      H_IN_T_ENABLE => h_in_t_enable_output_trainer,
-      H_IN_L_ENABLE => h_in_l_enable_output_trainer,
+      h_in_t_enable => h_in_t_enable_output_trainer,
+      h_in_l_enable => h_in_l_enable_output_trainer,
 
-      H_OUT_T_ENABLE => h_out_t_enable_output_trainer,
-      H_OUT_L_ENABLE => h_out_l_enable_output_trainer,
+      h_out_t_enable => h_out_t_enable_output_trainer,
+      h_out_l_enable => h_out_l_enable_output_trainer,
 
-      A_IN_T_ENABLE => a_in_t_enable_output_trainer,
-      A_IN_L_ENABLE => a_in_l_enable_output_trainer,
+      a_in_t_enable => a_in_t_enable_output_trainer,
+      a_in_l_enable => a_in_l_enable_output_trainer,
 
-      A_OUT_T_ENABLE => a_out_t_enable_output_trainer,
-      A_OUT_L_ENABLE => a_out_l_enable_output_trainer,
+      a_out_t_enable => a_out_t_enable_output_trainer,
+      a_out_l_enable => a_out_l_enable_output_trainer,
 
-      O_IN_T_ENABLE => o_in_t_enable_output_trainer,
-      O_IN_L_ENABLE => o_in_l_enable_output_trainer,
+      o_in_t_enable => o_in_t_enable_output_trainer,
+      o_in_l_enable => o_in_l_enable_output_trainer,
 
-      O_OUT_T_ENABLE => o_out_t_enable_output_trainer,
-      O_OUT_L_ENABLE => o_out_l_enable_output_trainer,
+      o_out_t_enable => o_out_t_enable_output_trainer,
+      o_out_l_enable => o_out_l_enable_output_trainer,
 
-      W_OUT_L_ENABLE => w_out_l_enable_output_trainer,
-      W_OUT_X_ENABLE => w_out_x_enable_output_trainer,
+      w_out_l_enable => w_out_l_enable_output_trainer,
+      w_out_x_enable => w_out_x_enable_output_trainer,
 
-      K_OUT_I_ENABLE => k_out_i_enable_output_trainer,
-      K_OUT_L_ENABLE => k_out_l_enable_output_trainer,
-      K_OUT_K_ENABLE => k_out_k_enable_output_trainer,
+      k_out_i_enable => k_out_i_enable_output_trainer,
+      k_out_l_enable => k_out_l_enable_output_trainer,
+      k_out_k_enable => k_out_k_enable_output_trainer,
 
-      D_OUT_I_ENABLE => d_out_i_enable_output_trainer,
-      D_OUT_L_ENABLE => d_out_l_enable_output_trainer,
-      D_OUT_M_ENABLE => d_out_m_enable_output_trainer,
+      d_out_i_enable => d_out_i_enable_output_trainer,
+      d_out_l_enable => d_out_l_enable_output_trainer,
+      d_out_m_enable => d_out_m_enable_output_trainer,
 
-      U_OUT_L_ENABLE => u_out_l_enable_output_trainer,
-      U_OUT_P_ENABLE => u_out_p_enable_output_trainer,
+      u_out_l_enable => u_out_l_enable_output_trainer,
+      u_out_p_enable => u_out_p_enable_output_trainer,
 
-      V_OUT_L_ENABLE => v_out_l_enable_output_trainer,
-      V_OUT_S_ENABLE => v_out_s_enable_output_trainer,
+      v_out_l_enable => v_out_l_enable_output_trainer,
+      v_out_s_enable => v_out_s_enable_output_trainer,
 
-      B_OUT_L_ENABLE => b_out_l_enable_output_trainer,
+      b_out_l_enable => b_out_l_enable_output_trainer,
 
       -- DATA
       SIZE_T_IN => size_t_in_output_trainer,
@@ -1086,102 +1223,102 @@ begin
       SIZE_S_IN => size_s_in_output_trainer,
       SIZE_M_IN => size_m_in_output_trainer,
 
-      X_IN   => x_in_output_trainer,
-      R_IN   => r_in_output_trainer,
-      RHO_IN => rho_in_output_trainer,
-      XI_IN  => xi_in_output_trainer,
-      H_IN   => h_in_output_trainer,
+      x_in   => x_in_output_trainer,
+      r_in   => r_in_output_trainer,
+      rho_in => rho_in_output_trainer,
+      xi_in  => xi_in_output_trainer,
+      h_in   => h_in_output_trainer,
 
-      A_IN => a_in_output_trainer,
-      O_IN => o_in_output_trainer,
+      a_in => a_in_output_trainer,
+      o_in => o_in_output_trainer,
 
-      W_OUT => w_out_output_trainer,
-      D_OUT => d_out_output_trainer,
-      K_OUT => k_out_output_trainer,
-      U_OUT => u_out_output_trainer,
-      V_OUT => v_out_output_trainer,
-      B_OUT => b_out_output_trainer
-      );
+      w_out => w_out_output_trainer,
+      d_out => d_out_output_trainer,
+      k_out => k_out_output_trainer,
+      u_out => u_out_output_trainer,
+      v_out => v_out_output_trainer,
+      b_out => b_out_output_trainer
+    );
 
   -- -- FORGET TRAINER
-  forget_trainer : accelerator_forget_trainer
+  u_forget_trainer : accelerator_forget_trainer
     generic map (
       DATA_SIZE    => DATA_SIZE,
       CONTROL_SIZE => CONTROL_SIZE
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       -- CONTROL
-      START => start_forget_trainer,
-      READY => ready_forget_trainer,
+      start => start_forget_trainer,
+      ready => ready_forget_trainer,
 
-      X_IN_T_ENABLE => x_in_t_enable_forget_trainer,
-      X_IN_X_ENABLE => x_in_x_enable_forget_trainer,
+      x_in_t_enable => x_in_t_enable_forget_trainer,
+      x_in_x_enable => x_in_x_enable_forget_trainer,
 
-      X_OUT_T_ENABLE => x_out_t_enable_forget_trainer,
-      X_OUT_X_ENABLE => x_out_x_enable_forget_trainer,
+      x_out_t_enable => x_out_t_enable_forget_trainer,
+      x_out_x_enable => x_out_x_enable_forget_trainer,
 
-      R_IN_T_ENABLE => r_in_t_enable_forget_trainer,
-      R_IN_I_ENABLE => r_in_i_enable_forget_trainer,
-      R_IN_K_ENABLE => r_in_k_enable_forget_trainer,
+      r_in_t_enable => r_in_t_enable_forget_trainer,
+      r_in_i_enable => r_in_i_enable_forget_trainer,
+      r_in_k_enable => r_in_k_enable_forget_trainer,
 
-      R_OUT_T_ENABLE => r_out_t_enable_forget_trainer,
-      R_OUT_I_ENABLE => r_out_i_enable_forget_trainer,
-      R_OUT_K_ENABLE => r_out_k_enable_forget_trainer,
+      r_out_t_enable => r_out_t_enable_forget_trainer,
+      r_out_i_enable => r_out_i_enable_forget_trainer,
+      r_out_k_enable => r_out_k_enable_forget_trainer,
 
-      RHO_IN_T_ENABLE => rho_in_t_enable_forget_trainer,
-      RHO_IN_I_ENABLE => rho_in_i_enable_forget_trainer,
-      RHO_IN_M_ENABLE => rho_in_m_enable_forget_trainer,
+      rho_in_t_enable => rho_in_t_enable_forget_trainer,
+      rho_in_i_enable => rho_in_i_enable_forget_trainer,
+      rho_in_m_enable => rho_in_m_enable_forget_trainer,
 
-      RHO_OUT_T_ENABLE => rho_out_t_enable_forget_trainer,
-      RHO_OUT_I_ENABLE => rho_out_i_enable_forget_trainer,
-      RHO_OUT_M_ENABLE => rho_out_m_enable_forget_trainer,
+      rho_out_t_enable => rho_out_t_enable_forget_trainer,
+      rho_out_i_enable => rho_out_i_enable_forget_trainer,
+      rho_out_m_enable => rho_out_m_enable_forget_trainer,
 
-      XI_IN_T_ENABLE => xi_in_t_enable_forget_trainer,
-      XI_IN_S_ENABLE => xi_in_s_enable_forget_trainer,
+      xi_in_t_enable => xi_in_t_enable_forget_trainer,
+      xi_in_s_enable => xi_in_s_enable_forget_trainer,
 
-      XI_OUT_T_ENABLE => xi_out_t_enable_forget_trainer,
-      XI_OUT_S_ENABLE => xi_out_s_enable_forget_trainer,
+      xi_out_t_enable => xi_out_t_enable_forget_trainer,
+      xi_out_s_enable => xi_out_s_enable_forget_trainer,
 
-      H_IN_T_ENABLE => h_in_t_enable_forget_trainer,
-      H_IN_L_ENABLE => h_in_l_enable_forget_trainer,
+      h_in_t_enable => h_in_t_enable_forget_trainer,
+      h_in_l_enable => h_in_l_enable_forget_trainer,
 
-      H_OUT_T_ENABLE => h_out_t_enable_forget_trainer,
-      H_OUT_L_ENABLE => h_out_l_enable_forget_trainer,
+      h_out_t_enable => h_out_t_enable_forget_trainer,
+      h_out_l_enable => h_out_l_enable_forget_trainer,
 
-      F_IN_T_ENABLE => f_in_t_enable_forget_trainer,
-      F_IN_L_ENABLE => f_in_l_enable_forget_trainer,
+      f_in_t_enable => f_in_t_enable_forget_trainer,
+      f_in_l_enable => f_in_l_enable_forget_trainer,
 
-      F_OUT_T_ENABLE => f_out_t_enable_forget_trainer,
-      F_OUT_L_ENABLE => f_out_l_enable_forget_trainer,
+      f_out_t_enable => f_out_t_enable_forget_trainer,
+      f_out_l_enable => f_out_l_enable_forget_trainer,
 
-      S_IN_T_ENABLE => s_in_t_enable_forget_trainer,
-      S_IN_L_ENABLE => s_in_l_enable_forget_trainer,
+      s_in_t_enable => s_in_t_enable_forget_trainer,
+      s_in_l_enable => s_in_l_enable_forget_trainer,
 
-      S_OUT_T_ENABLE => s_out_t_enable_forget_trainer,
-      S_OUT_L_ENABLE => s_out_l_enable_forget_trainer,
+      s_out_t_enable => s_out_t_enable_forget_trainer,
+      s_out_l_enable => s_out_l_enable_forget_trainer,
 
-      W_OUT_L_ENABLE => w_out_l_enable_forget_trainer,
-      W_OUT_X_ENABLE => w_out_x_enable_forget_trainer,
+      w_out_l_enable => w_out_l_enable_forget_trainer,
+      w_out_x_enable => w_out_x_enable_forget_trainer,
 
-      K_OUT_I_ENABLE => k_out_i_enable_forget_trainer,
-      K_OUT_L_ENABLE => k_out_l_enable_forget_trainer,
-      K_OUT_K_ENABLE => k_out_k_enable_forget_trainer,
+      k_out_i_enable => k_out_i_enable_forget_trainer,
+      k_out_l_enable => k_out_l_enable_forget_trainer,
+      k_out_k_enable => k_out_k_enable_forget_trainer,
 
-      D_OUT_I_ENABLE => d_out_i_enable_forget_trainer,
-      D_OUT_L_ENABLE => d_out_l_enable_forget_trainer,
-      D_OUT_M_ENABLE => d_out_m_enable_forget_trainer,
+      d_out_i_enable => d_out_i_enable_forget_trainer,
+      d_out_l_enable => d_out_l_enable_forget_trainer,
+      d_out_m_enable => d_out_m_enable_forget_trainer,
 
-      U_OUT_L_ENABLE => u_out_l_enable_forget_trainer,
-      U_OUT_P_ENABLE => u_out_p_enable_forget_trainer,
+      u_out_l_enable => u_out_l_enable_forget_trainer,
+      u_out_p_enable => u_out_p_enable_forget_trainer,
 
-      V_OUT_L_ENABLE => v_out_l_enable_forget_trainer,
-      V_OUT_S_ENABLE => v_out_s_enable_forget_trainer,
+      v_out_l_enable => v_out_l_enable_forget_trainer,
+      v_out_s_enable => v_out_s_enable_forget_trainer,
 
-      B_OUT_L_ENABLE => b_out_l_enable_forget_trainer,
+      b_out_l_enable => b_out_l_enable_forget_trainer,
 
       -- DATA
       SIZE_T_IN => size_t_in_forget_trainer,
@@ -1192,21 +1329,21 @@ begin
       SIZE_S_IN => size_s_in_forget_trainer,
       SIZE_M_IN => size_m_in_forget_trainer,
 
-      X_IN   => x_in_forget_trainer,
-      R_IN   => r_in_forget_trainer,
-      RHO_IN => rho_in_forget_trainer,
-      XI_IN  => xi_in_forget_trainer,
-      H_IN   => h_in_forget_trainer,
+      x_in   => x_in_forget_trainer,
+      r_in   => r_in_forget_trainer,
+      rho_in => rho_in_forget_trainer,
+      xi_in  => xi_in_forget_trainer,
+      h_in   => h_in_forget_trainer,
 
-      F_IN => f_in_forget_trainer,
-      S_IN => s_in_forget_trainer,
+      f_in => f_in_forget_trainer,
+      s_in => s_in_forget_trainer,
 
-      W_OUT => w_out_forget_trainer,
-      D_OUT => d_out_forget_trainer,
-      K_OUT => k_out_forget_trainer,
-      U_OUT => u_out_forget_trainer,
-      V_OUT => v_out_forget_trainer,
-      B_OUT => b_out_forget_trainer
-      );
+      w_out => w_out_forget_trainer,
+      d_out => d_out_forget_trainer,
+      k_out => k_out_forget_trainer,
+      u_out => u_out_forget_trainer,
+      v_out => v_out_forget_trainer,
+      b_out => b_out_forget_trainer
+    );
 
 end accelerator_trainer_lstm_testbench_architecture;

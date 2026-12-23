@@ -37,48 +37,45 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Register the bitwise AND operation.
 module and_gate #(
+  // Width of each sample word in bits.
   parameter DATA_SIZE = 64
 ) (
-  // GLOBAL
-  input CLK,
-  input RST,
+  // Clock and reset for the current test.
+  input clk,
+  input rst,
 
-  // DATA
-  input [DATA_SIZE-1:0] DATA_A_IN,
-  input [DATA_SIZE-1:0] DATA_B_IN,
+  // Input operand words for this transaction.
+  input [DATA_SIZE-1:0] data_a_in,
+  input [DATA_SIZE-1:0] data_b_in,
 
-  output reg [DATA_SIZE-1:0] DATA_OUT
+  // Response words produced by the design.
+  output reg [DATA_SIZE-1:0] data_out
 );
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Types
-  //////////////////////////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////////////////////////
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
+  // Encoded data constants for the stimulus patterns.
   parameter ZERO_DATA = 0;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Signals
-  //////////////////////////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  // DATA_OUT = DATA_A_IN and DATA_B_IN
+  // data_out = data_a_in and data_b_in
 
   // CONTROL
-  always @(posedge CLK or posedge RST) begin
-    if (RST == 1'b0) begin
+  // The original sensitivity includes reset release. Preserve the low-level reset test.
+  always @(posedge clk or posedge rst) begin : p_register_result
+    if (rst == 1'b0) begin
       // Data Outputs
-      DATA_OUT <= ZERO_DATA;
+      data_out <= ZERO_DATA;
     end else begin
       // Data Outputs
-      DATA_OUT <= DATA_A_IN & DATA_B_IN;
+      data_out <= data_a_in & data_b_in;
     end
   end
 

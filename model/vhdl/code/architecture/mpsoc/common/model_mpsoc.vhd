@@ -39,48 +39,81 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
 
 -- MIMD: each processor has its own command, input stream, status and results.
 -- IRQ remains asserted until all pending completions have been acknowledged.
 -- Byte address bit 8 selects the bank (0x000 or 0x100). Keep upper bits for range checks.
+-- Route each transaction to the selected MIMD lane and combine pending interrupts.
+
 entity model_mpsoc is
   generic (
+    -- Select the accelerator datapath at elaboration.
     ENABLE_ACCELERATOR_TOP : boolean := true
-    );
+  );
   port (
-    clk, rst_n, access_en, wr : in std_logic;
-    addr, wdata : in std_logic_vector(31 downto 0);
-    strb : in std_logic_vector(3 downto 0);
-    rdata : out std_logic_vector(31 downto 0);
-    error, irq : out std_logic
-    );
-end entity;
+    -- Register access and interrupt signaling.
+    clk       : in    std_logic;
+    rst_n     : in    std_logic;
+    access_en : in    std_logic;
+    wr        : in    std_logic;
+    addr      : in    std_logic_vector(31 downto 0);
+    wdata     : in    std_logic_vector(31 downto 0);
+    strb      : in    std_logic_vector(3 downto 0);
+    rdata     : out   std_logic_vector(31 downto 0);
+    error     : out   std_logic;
+    irq       : out   std_logic
+  );
+end entity model_mpsoc;
+
+-- Route each access to one of two independently controlled lanes.
 
 architecture model_mpsoc_architecture of model_mpsoc is
-  type words_t is array (0 to 1) of std_logic_vector(31 downto 0);
-  signal data : words_t;
-  signal offset : std_logic_vector(31 downto 0);
-  signal fault, done, enable : std_logic_vector(1 downto 0);
-  signal bank : natural range 0 to 1;
-begin
-  offset <= addr and x"FFFFFEFF";
-  bank <= 1 when addr(8) = '1' else 0;
-  rdata <= data(bank);
-  error <= fault(bank);
-  irq <= done(0) or done(1);
 
-  lanes : for i in 0 to 1 generate
+  -- One 32-bit read response per processing lane.
+
+  type words_t is array(0 to 1) of std_logic_vector(31 downto 0);
+
+  -- Per-lane responses, access enables and address selection.
+  signal data   : words_t;
+  signal offset : std_logic_vector(31 downto 0);
+  signal fault  : std_logic_vector(1 downto 0);
+  signal done   : std_logic_vector(1 downto 0);
+  signal enable : std_logic_vector(1 downto 0);
+  signal bank   : natural range 0 to 1;
+
+begin
+
+  offset <= addr and x"FFFFFEFF";
+  bank   <= 1 when addr(8) = '1' else 0;
+  rdata  <= data(bank);
+  error  <= fault(bank);
+  irq    <= done(0) or done(1);
+
+  -- Provide a separate register bank and processing unit for each lane.
+
+  gen_lanes : for i in 0 to 1 generate
     enable(i) <= access_en when bank = i else '0';
-    registers : entity work.model_pu_registers
+
+    -- Route accepted accesses to the register bank.
+    u_registers : entity work.model_pu_registers
       generic map (
         ENABLE_ACCELERATOR_TOP => ENABLE_ACCELERATOR_TOP
-        )
+      )
       port map (
-        clk => clk, rst_n => rst_n, access_en => enable(i), wr => wr,
-        addr => offset, wdata => wdata, strb => strb,
-        rdata => data(i), error => fault(i), irq => done(i)
-        );
-  end generate;
-end architecture;
+        clk       => clk,
+        rst_n     => rst_n,
+        access_en => enable(i),
+        wr        => wr,
+        addr      => offset,
+        wdata     => wdata,
+        strb      => strb,
+        rdata     => data(i),
+        error     => fault(i),
+        irq       => done(i)
+      );
+
+  end generate gen_lanes;
+
+end architecture model_mpsoc_architecture;

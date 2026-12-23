@@ -4,30 +4,34 @@ import uvm_pkg::*;
 `include "design_if.sv"
 `include "peripheral_test.sv"
 
+// Publish the detector interface to UVM before starting the sample test.
 module peripheral_testbench;
   // Clock declaration
   reg clk;
 
   // Clock Generation
-  always #10 clk = ~clk;
+  always begin : p_clock
+    #10 clk = ~clk;
+  end
 
   // Virtual interface
-  design_if _if (clk);
+  design_if u_interface (.clk(clk));
 
   // DUT instantiation
-  fsm dut (
+  fsm u_detector (
     .clk(clk),
-    .rst(_if.rst),
+    .rst(u_interface.rst),
 
-    .in (_if.in),
-    .out(_if.out)
+    .in (u_interface.in),
+    .out(u_interface.out)
   );
 
-  initial begin
+  // Start the test sequence and coordinate simulation completion.
+  initial begin : p_run_test
     clk <= 0;
 
-    // Passing the interface handle to lower heirarchy using set method
-    uvm_config_db#(virtual design_if)::set(null, "uvm_test_top", "design_if", _if);
+    // Publish the virtual interface before UVM builds the test hierarchy.
+    uvm_config_db#(virtual design_if)::set(null, "uvm_test_top", "design_if", u_interface);
 
     // Calling TestCase
     run_test("peripheral_sample");

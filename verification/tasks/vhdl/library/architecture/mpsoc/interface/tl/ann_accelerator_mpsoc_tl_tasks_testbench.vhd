@@ -1,42 +1,76 @@
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.ann_accelerator_vectors.all;
-use work.ann_accelerator_mpsoc_tl_data.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.ann_accelerator_vectors_pkg.all;
+  use work.ann_accelerator_mpsoc_tl_data_pkg.all;
+
+-- Check MPSoC TL tasks responses in vector order after releasing reset.
 
 entity ann_accelerator_mpsoc_tl_tasks_testbench is
-end entity;
+end entity ann_accelerator_mpsoc_tl_tasks_testbench;
+
+-- Drive requests in vector order and compare the completed transactions.
 
 architecture sim of ann_accelerator_mpsoc_tl_tasks_testbench is
-  signal clk, rst_n, start : std_logic := '0';
-  signal ready : std_logic;
-  signal request : request_t := idle;
-  signal actual : sample_t;
-  signal finished : boolean := false;
+
+  -- Synchronize requests and responses with the fixture clock.
+  signal clk      : std_logic := '0';
+  signal rst_n    : std_logic := '0';
+  signal start    : std_logic := '0';
+  signal ready    : std_logic;
+  signal request  : request_t := IDLE;
+  signal actual   : sample_t;
+  signal finished : boolean   := false;
+
 begin
-  clock_i : entity work.ann_accelerator_mpsoc_tasks_clock port map (finished, clk);
-  fixture : entity work.ann_accelerator_mpsoc_tl_design
+
+  -- Stop generating clock edges when the stimulus finishes.
+  u_clock : entity work.ann_accelerator_mpsoc_tasks_clock port map (finished, clk);
+
+  -- Connect the transaction driver to the design under test.
+  u_fixture : entity work.ann_accelerator_mpsoc_tl_design
     port map (clk, rst_n, start, request.op, request.a, request.b, ready, actual.result, actual.flag);
 
-  stimulus : process
-    procedure run_vector(i : natural) is
+  -- Apply the test sequence and sample the response for comparison.
+  p_stimulus : process
+
+    -- Submit one indexed request and check its response.
+
+    procedure run_vector (
+      -- Index into the ordered table of stimulus and expected samples.
+      i : natural
+    ) is
     begin
-      transact(clk, start, ready, request, vectors(i).request);
-      check_sample(i, vectors(i).expected, actual, tolerance);
+
+      transact(clk, start, ready, request, VECTORS(i).request);
+      check_sample(i, VECTORS(i).expected, actual, TOLERANCE);
+
     end procedure;
+
   begin
+
     for cycle in 1 to 3 loop
+
       wait until falling_edge(clk);
+
     end loop;
-    assert ready = '0' report "READY during reset" severity failure;
+
+    -- Reject a completion while reset is asserted.
+    a_ready_during_reset : assert ready = '0' report "READY during reset" severity failure;
     rst_n <= '1';
     wait until falling_edge(clk);
-    for i in vectors'range loop
+
+    for i in VECTORS'range loop
+
       run_vector(i);
       retire(clk, ready);
+
     end loop;
-    report "PASS ann_accelerator_mpsoc_tl_tasks " & integer'image(vectors'length) & " vectors";
+
+    report "PASS ann_accelerator_mpsoc_tl_tasks " & integer'image(VECTORS'length) & " vectors";
     finished <= true;
     wait;
-  end process;
-end architecture;
+
+  end process p_stimulus;
+
+end architecture sim;

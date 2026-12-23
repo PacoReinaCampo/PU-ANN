@@ -37,11 +37,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Constrain both unsigned operands before sending a request to the driver.
 class accelerator_transaction;
-  rand bit [7:0] ip1;
-  rand bit [7:0] ip2;
+  rand bit [7:0] ip1;  // First randomized input byte.
+  rand bit [7:0] ip2;  // Second randomized input byte.
 
-  bit      [8:0] out;
+  // Output samples from the design under test.
+  bit [8:0] out;
 
   constraint ip_c {
     ip1 < 100;

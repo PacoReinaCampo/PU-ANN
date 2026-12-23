@@ -37,26 +37,28 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the sequence driver and observation path to the same virtual interface.
 class accelerator_uvm_agent extends uvm_agent;
   // Utility declaration
   `uvm_component_utils(accelerator_uvm_agent)
 
   // Driver method instantiation
-  accelerator_uvm_driver    driver;
+  accelerator_uvm_driver driver;
 
   // Sequencer method instantiation
   accelerator_uvm_sequencer sequencer;
 
   // Monitor method instantiation
-  accelerator_uvm_monitor   monitor;
+  accelerator_uvm_monitor monitor;
 
   // Constructor
-  function new(string name = "accelerator_uvm_agent", uvm_component parent = null);
+  function new(input string name = "accelerator_uvm_agent",  // Instance name in the UVM hierarchy.
+               input uvm_component parent = null);
     super.new(name, parent);
   endfunction
 
   // Build phase
-  function void build_phase(uvm_phase phase);
+  function void build_phase(  /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
 
     // Create driver and sequencer methods only for active agent
@@ -70,7 +72,7 @@ class accelerator_uvm_agent extends uvm_agent;
   endfunction
 
   // Connect phase
-  function void connect_phase(uvm_phase phase);
+  function void connect_phase(  /* Current UVM phase. */ uvm_phase phase);
     // Connecting the driver and sequencer port
     if (get_is_active == UVM_ACTIVE) begin
       driver.seq_item_port.connect(sequencer.seq_item_export);

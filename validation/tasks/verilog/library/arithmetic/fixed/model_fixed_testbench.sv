@@ -37,11 +37,8 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the fixed stimulus to the selected test instances.
 module model_fixed_testbench;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Types
-  //////////////////////////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////////////////////////
   // Constants
@@ -51,6 +48,7 @@ module model_fixed_testbench;
   parameter DATA_SIZE = 64;
   parameter CONTROL_SIZE = 4;
 
+  // Dimension limits used to construct the stimulus sequences.
   parameter X = 64;
   parameter Y = 64;
   parameter N = 64;
@@ -63,10 +61,12 @@ module model_fixed_testbench;
   parameter STIMULUS_ACCELERATOR_SCALAR_MULTIPLIER_TEST = 0;
   parameter STIMULUS_ACCELERATOR_SCALAR_DIVIDER_TEST = 0;
 
+  // Enable case 0 for the scalar test operations.
   parameter STIMULUS_ACCELERATOR_SCALAR_ADDER_CASE_0 = 0;
   parameter STIMULUS_ACCELERATOR_SCALAR_MULTIPLIER_CASE_0 = 0;
   parameter STIMULUS_ACCELERATOR_SCALAR_DIVIDER_CASE_0 = 0;
 
+  // Enable case 1 for the scalar test operations.
   parameter STIMULUS_ACCELERATOR_SCALAR_ADDER_CASE_1 = 0;
   parameter STIMULUS_ACCELERATOR_SCALAR_MULTIPLIER_CASE_1 = 0;
   parameter STIMULUS_ACCELERATOR_SCALAR_DIVIDER_CASE_1 = 0;
@@ -76,10 +76,12 @@ module model_fixed_testbench;
   parameter STIMULUS_ACCELERATOR_VECTOR_MULTIPLIER_TEST = 0;
   parameter STIMULUS_ACCELERATOR_VECTOR_DIVIDER_TEST = 0;
 
+  // Enable case 0 for the vector test operations.
   parameter STIMULUS_ACCELERATOR_VECTOR_ADDER_CASE_0 = 0;
   parameter STIMULUS_ACCELERATOR_VECTOR_MULTIPLIER_CASE_0 = 0;
   parameter STIMULUS_ACCELERATOR_VECTOR_DIVIDER_CASE_0 = 0;
 
+  // Enable case 1 for the vector test operations.
   parameter STIMULUS_ACCELERATOR_VECTOR_ADDER_CASE_1 = 0;
   parameter STIMULUS_ACCELERATOR_VECTOR_MULTIPLIER_CASE_1 = 0;
   parameter STIMULUS_ACCELERATOR_VECTOR_DIVIDER_CASE_1 = 0;
@@ -89,10 +91,12 @@ module model_fixed_testbench;
   parameter STIMULUS_ACCELERATOR_MATRIX_MULTIPLIER_TEST = 0;
   parameter STIMULUS_ACCELERATOR_MATRIX_DIVIDER_TEST = 0;
 
+  // Enable case 0 for the matrix test operations.
   parameter STIMULUS_ACCELERATOR_MATRIX_ADDER_CASE_0 = 0;
   parameter STIMULUS_ACCELERATOR_MATRIX_MULTIPLIER_CASE_0 = 0;
   parameter STIMULUS_ACCELERATOR_MATRIX_DIVIDER_CASE_0 = 0;
 
+  // Enable case 1 for the matrix test operations.
   parameter STIMULUS_ACCELERATOR_MATRIX_ADDER_CASE_1 = 0;
   parameter STIMULUS_ACCELERATOR_MATRIX_MULTIPLIER_CASE_1 = 0;
   parameter STIMULUS_ACCELERATOR_MATRIX_DIVIDER_CASE_1 = 0;
@@ -101,42 +105,43 @@ module model_fixed_testbench;
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  // GLOBAL
-  wire                 CLK;
-  wire                 RST;
+  // Clock and reset for the current test.
+  wire clk;
+  wire rst;
 
   //////////////////////////////////////////////////////////////////////////////
   // SCALAR
   //////////////////////////////////////////////////////////////////////////////
 
   // SCALAR ADDER
-  // CONTROL
-  wire                 start_scalar_fixed_adder;
-  wire                 ready_scalar_fixed_adder;
+  // Start and completion handshake for the scalar fixed-point adder test.
+  wire start_scalar_fixed_adder;
+  wire ready_scalar_fixed_adder;
 
-  wire                 operation_scalar_fixed_adder;
+  // Select addition or subtraction for the current test case.
+  wire operation_scalar_fixed_adder;
 
-  // DATA
+  // Operands and result words for the test transaction.
   wire [DATA_SIZE-1:0] data_a_in_scalar_fixed_adder;
   wire [DATA_SIZE-1:0] data_b_in_scalar_fixed_adder;
   wire [DATA_SIZE-1:0] data_out_scalar_fixed_adder;
 
   // SCALAR MULTIPLIER
-  // CONTROL
-  wire                 start_scalar_fixed_multiplier;
-  wire                 ready_scalar_fixed_multiplier;
+  // Start and completion handshake for the scalar fixed-point multiplier test.
+  wire start_scalar_fixed_multiplier;
+  wire ready_scalar_fixed_multiplier;
 
-  // DATA
+  // Operands and result words for the test transaction.
   wire [DATA_SIZE-1:0] data_a_in_scalar_fixed_multiplier;
   wire [DATA_SIZE-1:0] data_b_in_scalar_fixed_multiplier;
   wire [DATA_SIZE-1:0] data_out_scalar_fixed_multiplier;
 
   // SCALAR DIVIDER
-  // CONTROL
-  wire                 start_scalar_fixed_divider;
-  wire                 ready_scalar_fixed_divider;
+  // Start and completion handshake for the scalar fixed-point divider test.
+  wire start_scalar_fixed_divider;
+  wire ready_scalar_fixed_divider;
 
-  // DATA
+  // Operands and result words for the test transaction.
   wire [DATA_SIZE-1:0] data_a_in_scalar_fixed_divider;
   wire [DATA_SIZE-1:0] data_b_in_scalar_fixed_divider;
   wire [DATA_SIZE-1:0] data_out_scalar_fixed_divider;
@@ -146,47 +151,51 @@ module model_fixed_testbench;
   //////////////////////////////////////////////////////////////////////////////
 
   // VECTOR ADDER
-  // CONTROL
-  wire                 start_vector_fixed_adder;
-  wire                 ready_vector_fixed_adder;
+  // Start and completion handshake for the vector fixed-point adder test.
+  wire start_vector_fixed_adder;
+  wire ready_vector_fixed_adder;
 
-  wire                 operation_vector_fixed_adder;
+  // Select addition or subtraction for the current test case.
+  wire operation_vector_fixed_adder;
 
-  wire                 data_a_in_enable_vector_fixed_adder;
-  wire                 data_b_in_enable_vector_fixed_adder;
-  wire                 data_out_enable_vector_fixed_adder;
+  // Qualify incoming samples on the A stream.
+  wire data_a_in_enable_vector_fixed_adder;
+  wire data_b_in_enable_vector_fixed_adder;
+  wire data_out_enable_vector_fixed_adder;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] size_in_vector_fixed_adder;
   wire [DATA_SIZE-1:0] data_a_in_vector_fixed_adder;
   wire [DATA_SIZE-1:0] data_b_in_vector_fixed_adder;
   wire [DATA_SIZE-1:0] data_out_vector_fixed_adder;
 
   // VECTOR MULTIPLIER
-  // CONTROL
-  wire                 start_vector_fixed_multiplier;
-  wire                 ready_vector_fixed_multiplier;
+  // Start and completion handshake for the vector fixed-point multiplier test.
+  wire start_vector_fixed_multiplier;
+  wire ready_vector_fixed_multiplier;
 
-  wire                 data_a_in_enable_vector_fixed_multiplier;
-  wire                 data_b_in_enable_vector_fixed_multiplier;
-  wire                 data_out_enable_vector_fixed_multiplier;
+  // Qualify incoming samples on the A stream.
+  wire data_a_in_enable_vector_fixed_multiplier;
+  wire data_b_in_enable_vector_fixed_multiplier;
+  wire data_out_enable_vector_fixed_multiplier;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] size_in_vector_fixed_multiplier;
   wire [DATA_SIZE-1:0] data_a_in_vector_fixed_multiplier;
   wire [DATA_SIZE-1:0] data_b_in_vector_fixed_multiplier;
   wire [DATA_SIZE-1:0] data_out_vector_fixed_multiplier;
 
   // VECTOR DIVIDER
-  // CONTROL
-  wire                 start_vector_fixed_divider;
-  wire                 ready_vector_fixed_divider;
+  // Start and completion handshake for the vector fixed-point divider test.
+  wire start_vector_fixed_divider;
+  wire ready_vector_fixed_divider;
 
-  wire                 data_a_in_enable_vector_fixed_divider;
-  wire                 data_b_in_enable_vector_fixed_divider;
-  wire                 data_out_enable_vector_fixed_divider;
+  // Qualify incoming samples on the A stream.
+  wire data_a_in_enable_vector_fixed_divider;
+  wire data_b_in_enable_vector_fixed_divider;
+  wire data_out_enable_vector_fixed_divider;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] size_in_vector_fixed_divider;
   wire [DATA_SIZE-1:0] data_a_in_vector_fixed_divider;
   wire [DATA_SIZE-1:0] data_b_in_vector_fixed_divider;
@@ -197,20 +206,22 @@ module model_fixed_testbench;
   //////////////////////////////////////////////////////////////////////////////
 
   // MATRIX ADDER
-  // CONTROL
-  wire                 start_matrix_fixed_adder;
-  wire                 ready_matrix_fixed_adder;
+  // Start and completion handshake for the matrix fixed-point adder test.
+  wire start_matrix_fixed_adder;
+  wire ready_matrix_fixed_adder;
 
-  wire                 operation_matrix_fixed_adder;
+  // Select addition or subtraction for the current test case.
+  wire operation_matrix_fixed_adder;
 
-  wire                 data_a_in_i_enable_matrix_fixed_adder;
-  wire                 data_a_in_j_enable_matrix_fixed_adder;
-  wire                 data_b_in_i_enable_matrix_fixed_adder;
-  wire                 data_b_in_j_enable_matrix_fixed_adder;
-  wire                 data_out_i_enable_matrix_fixed_adder;
-  wire                 data_out_j_enable_matrix_fixed_adder;
+  // Qualify incoming samples on the A stream.
+  wire data_a_in_i_enable_matrix_fixed_adder;
+  wire data_a_in_j_enable_matrix_fixed_adder;
+  wire data_b_in_i_enable_matrix_fixed_adder;
+  wire data_b_in_j_enable_matrix_fixed_adder;
+  wire data_out_i_enable_matrix_fixed_adder;
+  wire data_out_j_enable_matrix_fixed_adder;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] size_i_in_matrix_fixed_adder;
   wire [DATA_SIZE-1:0] size_j_in_matrix_fixed_adder;
   wire [DATA_SIZE-1:0] data_a_in_matrix_fixed_adder;
@@ -218,18 +229,19 @@ module model_fixed_testbench;
   wire [DATA_SIZE-1:0] data_out_matrix_fixed_adder;
 
   // MATRIX MULTIPLIER
-  // CONTROL
-  wire                 start_matrix_fixed_multiplier;
-  wire                 ready_matrix_fixed_multiplier;
+  // Start and completion handshake for the matrix fixed-point multiplier test.
+  wire start_matrix_fixed_multiplier;
+  wire ready_matrix_fixed_multiplier;
 
-  wire                 data_a_in_i_enable_matrix_fixed_multiplier;
-  wire                 data_a_in_j_enable_matrix_fixed_multiplier;
-  wire                 data_b_in_i_enable_matrix_fixed_multiplier;
-  wire                 data_b_in_j_enable_matrix_fixed_multiplier;
-  wire                 data_out_i_enable_matrix_fixed_multiplier;
-  wire                 data_out_j_enable_matrix_fixed_multiplier;
+  // Qualify incoming samples on the A stream.
+  wire data_a_in_i_enable_matrix_fixed_multiplier;
+  wire data_a_in_j_enable_matrix_fixed_multiplier;
+  wire data_b_in_i_enable_matrix_fixed_multiplier;
+  wire data_b_in_j_enable_matrix_fixed_multiplier;
+  wire data_out_i_enable_matrix_fixed_multiplier;
+  wire data_out_j_enable_matrix_fixed_multiplier;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] size_i_in_matrix_fixed_multiplier;
   wire [DATA_SIZE-1:0] size_j_in_matrix_fixed_multiplier;
   wire [DATA_SIZE-1:0] data_a_in_matrix_fixed_multiplier;
@@ -237,18 +249,19 @@ module model_fixed_testbench;
   wire [DATA_SIZE-1:0] data_out_matrix_fixed_multiplier;
 
   // MATRIX DIVIDER
-  // CONTROL
-  wire                 start_matrix_fixed_divider;
-  wire                 ready_matrix_fixed_divider;
+  // Start and completion handshake for the matrix fixed-point divider test.
+  wire start_matrix_fixed_divider;
+  wire ready_matrix_fixed_divider;
 
-  wire                 data_a_in_i_enable_matrix_fixed_divider;
-  wire                 data_a_in_j_enable_matrix_fixed_divider;
-  wire                 data_b_in_i_enable_matrix_fixed_divider;
-  wire                 data_b_in_j_enable_matrix_fixed_divider;
-  wire                 data_out_i_enable_matrix_fixed_divider;
-  wire                 data_out_j_enable_matrix_fixed_divider;
+  // Qualify incoming samples on the A stream.
+  wire data_a_in_i_enable_matrix_fixed_divider;
+  wire data_a_in_j_enable_matrix_fixed_divider;
+  wire data_b_in_i_enable_matrix_fixed_divider;
+  wire data_b_in_j_enable_matrix_fixed_divider;
+  wire data_out_i_enable_matrix_fixed_divider;
+  wire data_out_j_enable_matrix_fixed_divider;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] size_i_in_matrix_fixed_divider;
   wire [DATA_SIZE-1:0] size_j_in_matrix_fixed_divider;
   wire [DATA_SIZE-1:0] data_a_in_matrix_fixed_divider;
@@ -259,6 +272,7 @@ module model_fixed_testbench;
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
+  // Generate fixed test vectors and coordinate their transfer.
   model_fixed_stimulus #(
     // SYSTEM-SIZE
     .DATA_SIZE   (DATA_SIZE),
@@ -303,10 +317,10 @@ module model_fixed_testbench;
     .STIMULUS_ACCELERATOR_MATRIX_ADDER_CASE_1     (STIMULUS_ACCELERATOR_MATRIX_ADDER_CASE_1),
     .STIMULUS_ACCELERATOR_MATRIX_MULTIPLIER_CASE_1(STIMULUS_ACCELERATOR_MATRIX_MULTIPLIER_CASE_1),
     .STIMULUS_ACCELERATOR_MATRIX_DIVIDER_CASE_1   (STIMULUS_ACCELERATOR_MATRIX_DIVIDER_CASE_1)
-  )fixed_stimulus (
+  ) u_fixed_stimulus (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .clk(clk),
+    .rst(rst),
 
     //////////////////////////////////////////////////////////////////////////////
     // STIMULUS SCALAR
@@ -314,35 +328,35 @@ module model_fixed_testbench;
 
     // SCALAR ADDER
     // CONTROL
-    .SCALAR_ADDER_START(start_scalar_fixed_adder),
-    .SCALAR_ADDER_READY(ready_scalar_fixed_adder),
+    .scalar_adder_start(start_scalar_fixed_adder),
+    .scalar_adder_ready(ready_scalar_fixed_adder),
 
-    .SCALAR_ADDER_OPERATION(operation_scalar_fixed_adder),
+    .scalar_adder_operation(operation_scalar_fixed_adder),
 
     // DATA
-    .SCALAR_ADDER_DATA_A_IN(data_a_in_scalar_fixed_adder),
-    .SCALAR_ADDER_DATA_B_IN(data_b_in_scalar_fixed_adder),
-    .SCALAR_ADDER_DATA_OUT (data_out_scalar_fixed_adder),
+    .scalar_adder_data_a_in(data_a_in_scalar_fixed_adder),
+    .scalar_adder_data_b_in(data_b_in_scalar_fixed_adder),
+    .scalar_adder_data_out (data_out_scalar_fixed_adder),
 
     // SCALAR MULTIPLIER
     // CONTROL
-    .SCALAR_MULTIPLIER_START(start_scalar_fixed_multiplier),
-    .SCALAR_MULTIPLIER_READY(ready_scalar_fixed_multiplier),
+    .scalar_multiplier_start(start_scalar_fixed_multiplier),
+    .scalar_multiplier_ready(ready_scalar_fixed_multiplier),
 
     // DATA
-    .SCALAR_MULTIPLIER_DATA_A_IN(data_a_in_scalar_fixed_multiplier),
-    .SCALAR_MULTIPLIER_DATA_B_IN(data_b_in_scalar_fixed_multiplier),
-    .SCALAR_MULTIPLIER_DATA_OUT (data_out_scalar_fixed_multiplier),
+    .scalar_multiplier_data_a_in(data_a_in_scalar_fixed_multiplier),
+    .scalar_multiplier_data_b_in(data_b_in_scalar_fixed_multiplier),
+    .scalar_multiplier_data_out (data_out_scalar_fixed_multiplier),
 
     // SCALAR DIVIDER
     // CONTROL
-    .SCALAR_DIVIDER_START(start_scalar_fixed_divider),
-    .SCALAR_DIVIDER_READY(ready_scalar_fixed_divider),
+    .scalar_divider_start(start_scalar_fixed_divider),
+    .scalar_divider_ready(ready_scalar_fixed_divider),
 
     // DATA
-    .SCALAR_DIVIDER_DATA_A_IN(data_a_in_scalar_fixed_divider),
-    .SCALAR_DIVIDER_DATA_B_IN(data_b_in_scalar_fixed_divider),
-    .SCALAR_DIVIDER_DATA_OUT (data_out_scalar_fixed_divider),
+    .scalar_divider_data_a_in(data_a_in_scalar_fixed_divider),
+    .scalar_divider_data_b_in(data_b_in_scalar_fixed_divider),
+    .scalar_divider_data_out (data_out_scalar_fixed_divider),
 
     //////////////////////////////////////////////////////////////////////////////
     // STIMULUS VECTOR
@@ -350,50 +364,50 @@ module model_fixed_testbench;
 
     // VECTOR ADDER
     // CONTROL
-    .VECTOR_ADDER_START(start_vector_fixed_adder),
-    .VECTOR_ADDER_READY(ready_vector_fixed_adder),
+    .vector_adder_start(start_vector_fixed_adder),
+    .vector_adder_ready(ready_vector_fixed_adder),
 
-    .VECTOR_ADDER_OPERATION(operation_vector_fixed_adder),
+    .vector_adder_operation(operation_vector_fixed_adder),
 
-    .VECTOR_ADDER_DATA_A_IN_ENABLE(data_a_in_enable_vector_fixed_adder),
-    .VECTOR_ADDER_DATA_B_IN_ENABLE(data_b_in_enable_vector_fixed_adder),
-    .VECTOR_ADDER_DATA_OUT_ENABLE (data_out_enable_vector_fixed_adder),
+    .vector_adder_data_a_in_enable(data_a_in_enable_vector_fixed_adder),
+    .vector_adder_data_b_in_enable(data_b_in_enable_vector_fixed_adder),
+    .vector_adder_data_out_enable (data_out_enable_vector_fixed_adder),
 
     // DATA
-    .VECTOR_ADDER_SIZE_IN  (size_in_vector_fixed_adder),
-    .VECTOR_ADDER_DATA_A_IN(data_a_in_vector_fixed_adder),
-    .VECTOR_ADDER_DATA_B_IN(data_b_in_vector_fixed_adder),
-    .VECTOR_ADDER_DATA_OUT (data_out_vector_fixed_adder),
+    .vector_adder_size_in  (size_in_vector_fixed_adder),
+    .vector_adder_data_a_in(data_a_in_vector_fixed_adder),
+    .vector_adder_data_b_in(data_b_in_vector_fixed_adder),
+    .vector_adder_data_out (data_out_vector_fixed_adder),
 
     // VECTOR MULTIPLIER
     // CONTROL
-    .VECTOR_MULTIPLIER_START(start_vector_fixed_multiplier),
-    .VECTOR_MULTIPLIER_READY(ready_vector_fixed_multiplier),
+    .vector_multiplier_start(start_vector_fixed_multiplier),
+    .vector_multiplier_ready(ready_vector_fixed_multiplier),
 
-    .VECTOR_MULTIPLIER_DATA_A_IN_ENABLE(data_a_in_enable_vector_fixed_multiplier),
-    .VECTOR_MULTIPLIER_DATA_B_IN_ENABLE(data_b_in_enable_vector_fixed_multiplier),
-    .VECTOR_MULTIPLIER_DATA_OUT_ENABLE (data_out_enable_vector_fixed_multiplier),
+    .vector_multiplier_data_a_in_enable(data_a_in_enable_vector_fixed_multiplier),
+    .vector_multiplier_data_b_in_enable(data_b_in_enable_vector_fixed_multiplier),
+    .vector_multiplier_data_out_enable (data_out_enable_vector_fixed_multiplier),
 
     // DATA
-    .VECTOR_MULTIPLIER_SIZE_IN  (size_in_vector_fixed_multiplier),
-    .VECTOR_MULTIPLIER_DATA_A_IN(data_a_in_vector_fixed_multiplier),
-    .VECTOR_MULTIPLIER_DATA_B_IN(data_b_in_vector_fixed_multiplier),
-    .VECTOR_MULTIPLIER_DATA_OUT (data_out_vector_fixed_multiplier),
+    .vector_multiplier_size_in  (size_in_vector_fixed_multiplier),
+    .vector_multiplier_data_a_in(data_a_in_vector_fixed_multiplier),
+    .vector_multiplier_data_b_in(data_b_in_vector_fixed_multiplier),
+    .vector_multiplier_data_out (data_out_vector_fixed_multiplier),
 
     // VECTOR DIVIDER
     // CONTROL
-    .VECTOR_DIVIDER_START(start_vector_fixed_divider),
-    .VECTOR_DIVIDER_READY(ready_vector_fixed_divider),
+    .vector_divider_start(start_vector_fixed_divider),
+    .vector_divider_ready(ready_vector_fixed_divider),
 
-    .VECTOR_DIVIDER_DATA_A_IN_ENABLE(data_a_in_enable_vector_fixed_divider),
-    .VECTOR_DIVIDER_DATA_B_IN_ENABLE(data_b_in_enable_vector_fixed_divider),
-    .VECTOR_DIVIDER_DATA_OUT_ENABLE (data_out_enable_vector_fixed_divider),
+    .vector_divider_data_a_in_enable(data_a_in_enable_vector_fixed_divider),
+    .vector_divider_data_b_in_enable(data_b_in_enable_vector_fixed_divider),
+    .vector_divider_data_out_enable (data_out_enable_vector_fixed_divider),
 
     // DATA
-    .VECTOR_DIVIDER_SIZE_IN  (size_in_vector_fixed_divider),
-    .VECTOR_DIVIDER_DATA_A_IN(data_a_in_vector_fixed_divider),
-    .VECTOR_DIVIDER_DATA_B_IN(data_b_in_vector_fixed_divider),
-    .VECTOR_DIVIDER_DATA_OUT (data_out_vector_fixed_divider),
+    .vector_divider_size_in  (size_in_vector_fixed_divider),
+    .vector_divider_data_a_in(data_a_in_vector_fixed_divider),
+    .vector_divider_data_b_in(data_b_in_vector_fixed_divider),
+    .vector_divider_data_out (data_out_vector_fixed_divider),
 
     //////////////////////////////////////////////////////////////////////////////
     // STIMULUS MATRIX
@@ -401,62 +415,62 @@ module model_fixed_testbench;
 
     // MATRIX ADDER
     // CONTROL
-    .MATRIX_ADDER_START(start_matrix_fixed_adder),
-    .MATRIX_ADDER_READY(ready_matrix_fixed_adder),
+    .matrix_adder_start(start_matrix_fixed_adder),
+    .matrix_adder_ready(ready_matrix_fixed_adder),
 
-    .MATRIX_ADDER_OPERATION(operation_matrix_fixed_adder),
+    .matrix_adder_operation(operation_matrix_fixed_adder),
 
-    .MATRIX_ADDER_DATA_A_IN_I_ENABLE(data_a_in_i_enable_matrix_fixed_adder),
-    .MATRIX_ADDER_DATA_A_IN_J_ENABLE(data_a_in_j_enable_matrix_fixed_adder),
-    .MATRIX_ADDER_DATA_B_IN_I_ENABLE(data_b_in_i_enable_matrix_fixed_adder),
-    .MATRIX_ADDER_DATA_B_IN_J_ENABLE(data_b_in_j_enable_matrix_fixed_adder),
-    .MATRIX_ADDER_DATA_OUT_I_ENABLE (data_out_i_enable_matrix_fixed_adder),
-    .MATRIX_ADDER_DATA_OUT_J_ENABLE (data_out_j_enable_matrix_fixed_adder),
+    .matrix_adder_data_a_in_i_enable(data_a_in_i_enable_matrix_fixed_adder),
+    .matrix_adder_data_a_in_j_enable(data_a_in_j_enable_matrix_fixed_adder),
+    .matrix_adder_data_b_in_i_enable(data_b_in_i_enable_matrix_fixed_adder),
+    .matrix_adder_data_b_in_j_enable(data_b_in_j_enable_matrix_fixed_adder),
+    .matrix_adder_data_out_i_enable (data_out_i_enable_matrix_fixed_adder),
+    .matrix_adder_data_out_j_enable (data_out_j_enable_matrix_fixed_adder),
 
     // DATA
-    .MATRIX_ADDER_SIZE_I_IN(size_i_in_matrix_fixed_adder),
-    .MATRIX_ADDER_SIZE_J_IN(size_j_in_matrix_fixed_adder),
-    .MATRIX_ADDER_DATA_A_IN(data_a_in_matrix_fixed_adder),
-    .MATRIX_ADDER_DATA_B_IN(data_b_in_matrix_fixed_adder),
-    .MATRIX_ADDER_DATA_OUT (data_out_matrix_fixed_adder),
+    .matrix_adder_size_i_in(size_i_in_matrix_fixed_adder),
+    .matrix_adder_size_j_in(size_j_in_matrix_fixed_adder),
+    .matrix_adder_data_a_in(data_a_in_matrix_fixed_adder),
+    .matrix_adder_data_b_in(data_b_in_matrix_fixed_adder),
+    .matrix_adder_data_out (data_out_matrix_fixed_adder),
 
     // MATRIX MULTIPLIER
     // CONTROL
-    .MATRIX_MULTIPLIER_START(start_matrix_fixed_multiplier),
-    .MATRIX_MULTIPLIER_READY(ready_matrix_fixed_multiplier),
+    .matrix_multiplier_start(start_matrix_fixed_multiplier),
+    .matrix_multiplier_ready(ready_matrix_fixed_multiplier),
 
-    .MATRIX_MULTIPLIER_DATA_A_IN_I_ENABLE(data_a_in_i_enable_matrix_fixed_multiplier),
-    .MATRIX_MULTIPLIER_DATA_A_IN_J_ENABLE(data_a_in_j_enable_matrix_fixed_multiplier),
-    .MATRIX_MULTIPLIER_DATA_B_IN_I_ENABLE(data_b_in_i_enable_matrix_fixed_multiplier),
-    .MATRIX_MULTIPLIER_DATA_B_IN_J_ENABLE(data_b_in_j_enable_matrix_fixed_multiplier),
-    .MATRIX_MULTIPLIER_DATA_OUT_I_ENABLE (data_out_i_enable_matrix_fixed_multiplier),
-    .MATRIX_MULTIPLIER_DATA_OUT_J_ENABLE (data_out_j_enable_matrix_fixed_multiplier),
+    .matrix_multiplier_data_a_in_i_enable(data_a_in_i_enable_matrix_fixed_multiplier),
+    .matrix_multiplier_data_a_in_j_enable(data_a_in_j_enable_matrix_fixed_multiplier),
+    .matrix_multiplier_data_b_in_i_enable(data_b_in_i_enable_matrix_fixed_multiplier),
+    .matrix_multiplier_data_b_in_j_enable(data_b_in_j_enable_matrix_fixed_multiplier),
+    .matrix_multiplier_data_out_i_enable (data_out_i_enable_matrix_fixed_multiplier),
+    .matrix_multiplier_data_out_j_enable (data_out_j_enable_matrix_fixed_multiplier),
 
     // DATA
-    .MATRIX_MULTIPLIER_SIZE_I_IN(size_i_in_matrix_fixed_multiplier),
-    .MATRIX_MULTIPLIER_SIZE_J_IN(size_j_in_matrix_fixed_multiplier),
-    .MATRIX_MULTIPLIER_DATA_A_IN(data_a_in_matrix_fixed_multiplier),
-    .MATRIX_MULTIPLIER_DATA_B_IN(data_b_in_matrix_fixed_multiplier),
-    .MATRIX_MULTIPLIER_DATA_OUT (data_out_matrix_fixed_multiplier),
+    .matrix_multiplier_size_i_in(size_i_in_matrix_fixed_multiplier),
+    .matrix_multiplier_size_j_in(size_j_in_matrix_fixed_multiplier),
+    .matrix_multiplier_data_a_in(data_a_in_matrix_fixed_multiplier),
+    .matrix_multiplier_data_b_in(data_b_in_matrix_fixed_multiplier),
+    .matrix_multiplier_data_out (data_out_matrix_fixed_multiplier),
 
     // MATRIX DIVIDER
     // CONTROL
-    .MATRIX_DIVIDER_START(start_matrix_fixed_divider),
-    .MATRIX_DIVIDER_READY(ready_matrix_fixed_divider),
+    .matrix_divider_start(start_matrix_fixed_divider),
+    .matrix_divider_ready(ready_matrix_fixed_divider),
 
-    .MATRIX_DIVIDER_DATA_A_IN_I_ENABLE(data_a_in_i_enable_matrix_fixed_divider),
-    .MATRIX_DIVIDER_DATA_A_IN_J_ENABLE(data_a_in_j_enable_matrix_fixed_divider),
-    .MATRIX_DIVIDER_DATA_B_IN_I_ENABLE(data_b_in_i_enable_matrix_fixed_divider),
-    .MATRIX_DIVIDER_DATA_B_IN_J_ENABLE(data_b_in_j_enable_matrix_fixed_divider),
-    .MATRIX_DIVIDER_DATA_OUT_I_ENABLE (data_out_i_enable_matrix_fixed_divider),
-    .MATRIX_DIVIDER_DATA_OUT_J_ENABLE (data_out_j_enable_matrix_fixed_divider),
+    .matrix_divider_data_a_in_i_enable(data_a_in_i_enable_matrix_fixed_divider),
+    .matrix_divider_data_a_in_j_enable(data_a_in_j_enable_matrix_fixed_divider),
+    .matrix_divider_data_b_in_i_enable(data_b_in_i_enable_matrix_fixed_divider),
+    .matrix_divider_data_b_in_j_enable(data_b_in_j_enable_matrix_fixed_divider),
+    .matrix_divider_data_out_i_enable (data_out_i_enable_matrix_fixed_divider),
+    .matrix_divider_data_out_j_enable (data_out_j_enable_matrix_fixed_divider),
 
     // DATA
-    .MATRIX_DIVIDER_SIZE_I_IN(size_i_in_matrix_fixed_divider),
-    .MATRIX_DIVIDER_SIZE_J_IN(size_j_in_matrix_fixed_divider),
-    .MATRIX_DIVIDER_DATA_A_IN(data_a_in_matrix_fixed_divider),
-    .MATRIX_DIVIDER_DATA_B_IN(data_b_in_matrix_fixed_divider),
-    .MATRIX_DIVIDER_DATA_OUT (data_out_matrix_fixed_divider)
+    .matrix_divider_size_i_in(size_i_in_matrix_fixed_divider),
+    .matrix_divider_size_j_in(size_j_in_matrix_fixed_divider),
+    .matrix_divider_data_a_in(data_a_in_matrix_fixed_divider),
+    .matrix_divider_data_b_in(data_b_in_matrix_fixed_divider),
+    .matrix_divider_data_out (data_out_matrix_fixed_divider)
   );
 
   //////////////////////////////////////////////////////////////////////////////
@@ -467,10 +481,10 @@ module model_fixed_testbench;
   model_scalar_fixed_adder #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) scalar_fixed_adder (
+  ) u_scalar_fixed_adder (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_scalar_fixed_adder),
@@ -488,10 +502,10 @@ module model_fixed_testbench;
   model_scalar_fixed_multiplier #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) scalar_fixed_multiplier (
+  ) u_scalar_fixed_multiplier (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_scalar_fixed_multiplier),
@@ -507,10 +521,10 @@ module model_fixed_testbench;
   model_scalar_fixed_divider #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) scalar_fixed_divider (
+  ) u_scalar_fixed_divider (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_scalar_fixed_divider),
@@ -530,10 +544,10 @@ module model_fixed_testbench;
   model_vector_fixed_adder #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) vector_fixed_adder (
+  ) u_vector_fixed_adder (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_vector_fixed_adder),
@@ -556,10 +570,10 @@ module model_fixed_testbench;
   model_vector_fixed_multiplier #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) vector_fixed_multiplier (
+  ) u_vector_fixed_multiplier (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_vector_fixed_multiplier),
@@ -580,10 +594,10 @@ module model_fixed_testbench;
   model_vector_fixed_divider #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) vector_fixed_divider (
+  ) u_vector_fixed_divider (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_vector_fixed_divider),
@@ -608,10 +622,10 @@ module model_fixed_testbench;
   model_matrix_fixed_adder #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) matrix_fixed_adder (
+  ) u_matrix_fixed_adder (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_matrix_fixed_adder),
@@ -638,10 +652,10 @@ module model_fixed_testbench;
   model_matrix_fixed_multiplier #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) matrix_fixed_multiplier (
+  ) u_matrix_fixed_multiplier (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_matrix_fixed_multiplier),
@@ -666,10 +680,10 @@ module model_fixed_testbench;
   model_matrix_fixed_divider #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) matrix_fixed_divider (
+  ) u_matrix_fixed_divider (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_matrix_fixed_divider),

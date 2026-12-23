@@ -1,17 +1,19 @@
+// Transfer sequencer requests to the detector through its virtual interface.
 class peripheral_driver extends uvm_driver #(peripheral_sequence_item);
   // Utility declaration
   `uvm_component_utils(peripheral_driver)
 
-  // Constructor
-  function new(string name = "peripheral_driver", uvm_component parent = null);
-    super.new(name, parent);
-  endfunction
-
   // Virtual Interface
   virtual design_if vif;
 
+  // Constructor
+  function new(input string name = "peripheral_driver",  // Instance name in the UVM hierarchy.
+               input uvm_component parent = null);
+    super.new(name, parent);
+  endfunction
+
   // Build phase
-  virtual function void build_phase(uvm_phase phase);
+  virtual function void build_phase(  /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
     if (!uvm_config_db#(virtual design_if)::get(this, "", "design_if", vif)) begin
       `uvm_fatal("DRIVER", "Could not get vif")
@@ -33,8 +35,9 @@ class peripheral_driver extends uvm_driver #(peripheral_sequence_item);
     end
   endtask
 
+  // Drive the sampled request through the clocking block.
   virtual task drive_item(peripheral_sequence_item m_item);
     @(vif.cb);
     vif.cb.in <= m_item.in;
   endtask
-endclass
+endclass  // Clocked pattern driver.

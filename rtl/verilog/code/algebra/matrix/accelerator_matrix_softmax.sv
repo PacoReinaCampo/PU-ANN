@@ -37,15 +37,19 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Sequence the input and result transfers for matrix softmax.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
+// CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 module accelerator_matrix_softmax #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
-  input  wire  CLK,
-  input  wire  RST,
+  // Rising-edge clock and active-low reset.
+  input wire CLK,
+  input wire RST,
 
-  // CONTROL
+  // START and READY frame the operation. Enable signals coordinate individual transfers.
   input  wire  START,
   output logic READY,
   input  wire  DATA_IN_I_ENABLE,
@@ -55,11 +59,11 @@ module accelerator_matrix_softmax #(
   output logic DATA_OUT_I_ENABLE,
   output logic DATA_OUT_J_ENABLE,
 
-  // DATA
+  // Dimension limits and data words for the active streams.
   input  wire  [CONTROL_SIZE-1:0] SIZE_I_IN,
   input  wire  [CONTROL_SIZE-1:0] SIZE_J_IN,
-  input  wire  [DATA_SIZE-1:0] DATA_IN,
-  output logic [DATA_SIZE-1:0] DATA_OUT
+  input  wire  [   DATA_SIZE-1:0] DATA_IN,
+  output logic [   DATA_SIZE-1:0] DATA_OUT
 );
 
   import accelerator_arithmetic_verilog_pkg::*;
@@ -76,62 +80,68 @@ module accelerator_matrix_softmax #(
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
-  localparam integer MAX_DIM = 2**CONTROL_SIZE-1;
+  // Largest dimension representable by the control inputs.
+  localparam integer MAX_DIM = 2 ** CONTROL_SIZE - 1;
+  // State encoding for the operation sequence.
   typedef enum logic [2:0] {
-    STARTER_STATE,
-    INPUT_STATE,
-    ROW_INIT_STATE,
-    ROW_MAX_STATE,
-    ROW_EXP_STATE,
-    ROW_SUM_STATE,
-    ROW_OUTPUT_STATE,
-    ROW_NEXT_STATE
-  } controller_fsm;
+    STATE_STARTER,
+    STATE_INPUT,
+    STATE_ROW_INIT,
+    STATE_ROW_MAX,
+    STATE_ROW_EXP,
+    STATE_ROW_SUM,
+    STATE_ROW_OUTPUT,
+    STATE_ROW_NEXT
+  } controller_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  controller_fsm state;
-  logic [$clog2(MAX_DIM+1)-1:0] len_i;
-  logic [$clog2(MAX_DIM+1)-1:0] len_j;
-  logic [$clog2(MAX_DIM+1)-1:0] idx_i;
-  logic [$clog2(MAX_DIM+1)-1:0] idx_j;
-  logic [$clog2(MAX_DIM*MAX_DIM+1)-1:0] count_data;
-  logic [$clog2(MAX_DIM+1)-1:0] pos_data_1;
+  // Current phase of the operation.
+  controller_fsm_t                                 state;
+  // Latched dimensions and counters for traversing the active samples.
+  logic            [        $clog2(MAX_DIM+1)-1:0] len_i;
+  logic            [        $clog2(MAX_DIM+1)-1:0] len_j;
+  logic            [        $clog2(MAX_DIM+1)-1:0] idx_i;
+  logic            [        $clog2(MAX_DIM+1)-1:0] idx_j;
+  logic            [$clog2(MAX_DIM*MAX_DIM+1)-1:0] count_data;
+  logic            [        $clog2(MAX_DIM+1)-1:0] pos_data_1;
 
-  ann_word row_max;
-  ann_word row_sum;
-  ann_word data_buf [0:MAX_DIM*MAX_DIM-1];
+  // Row maximum and running sum for exponential normalization.
+  ann_word_t row_max;
+  ann_word_t row_sum;
+  ann_word_t data_buf[0:MAX_DIM*MAX_DIM-1];
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  // Advance the operation state and coordinate data transfers on each clock edge.
+  always @(posedge CLK or negedge RST) begin : p_control
     if (RST == 1'b0) begin
-      state <= STARTER_STATE;
-      READY <= 1'b0;
-      DATA_I_ENABLE <= 1'b0;
-      DATA_J_ENABLE <= 1'b0;
+      state             <= STATE_STARTER;
+      READY             <= 1'b0;
+      DATA_I_ENABLE     <= 1'b0;
+      DATA_J_ENABLE     <= 1'b0;
       DATA_OUT_I_ENABLE <= 1'b0;
       DATA_OUT_J_ENABLE <= 1'b0;
-      DATA_OUT <= ZERO_DATA;
-      idx_i <= 0;
-      idx_j <= 0;
-      len_i <= 0;
-      len_j <= 0;
-      count_data <= 0;
-      pos_data_1 <= 0;
+      DATA_OUT          <= ZERO_DATA;
+      idx_i             <= 0;
+      idx_j             <= 0;
+      len_i             <= 0;
+      len_j             <= 0;
+      count_data        <= 0;
+      pos_data_1        <= 0;
     end else begin
-      READY <= 1'b0;
-      DATA_I_ENABLE <= 1'b0;
-      DATA_J_ENABLE <= 1'b0;
+      READY             <= 1'b0;
+      DATA_I_ENABLE     <= 1'b0;
+      DATA_J_ENABLE     <= 1'b0;
       DATA_OUT_I_ENABLE <= 1'b0;
       DATA_OUT_J_ENABLE <= 1'b0;
       case (state)
 
-        STARTER_STATE: begin
+        STATE_STARTER: begin
           if (START == 1'b1) begin
             len_i <= SIZE_I_IN;
             len_j <= SIZE_J_IN;
@@ -140,20 +150,21 @@ module accelerator_matrix_softmax #(
             if (SIZE_I_IN == 0 || SIZE_J_IN == 0) begin
               READY <= 1'b1;
             end else begin
-              count_data <= 0;
-              pos_data_1 <= 0;
+              count_data    <= 0;
+              pos_data_1    <= 0;
               DATA_I_ENABLE <= 1'b1;
               DATA_J_ENABLE <= 1'b1;
-              state <= INPUT_STATE;
+              state         <= STATE_INPUT;
             end
           end
         end
 
-        INPUT_STATE: begin
-          if (count_data < len_i*len_j && DATA_IN_J_ENABLE == 1'b1 && (DATA_IN_I_ENABLE == 1'b1 || pos_data_1 != 0)) begin
+        STATE_INPUT: begin
+          if (count_data < len_i * len_j && DATA_IN_J_ENABLE == 1'b1 &&
+              (DATA_IN_I_ENABLE == 1'b1 || pos_data_1 != 0)) begin
             data_buf[count_data] <= DATA_IN;
-            count_data <= count_data + 1;
-            if (count_data + 1 < len_i*len_j) begin
+            count_data           <= count_data + 1;
+            if (count_data + 1 < len_i * len_j) begin
               if (pos_data_1 + 1 == len_j) begin
                 DATA_I_ENABLE <= 1'b1;
               end
@@ -165,77 +176,79 @@ module accelerator_matrix_softmax #(
               pos_data_1 <= pos_data_1 + 1;
             end
           end
-          if (count_data == len_i*len_j) begin
-            state <= ROW_INIT_STATE;
+          if (count_data == len_i * len_j) begin
+            state <= STATE_ROW_INIT;
           end
         end
 
-        ROW_INIT_STATE: begin
+        STATE_ROW_INIT: begin
           row_sum <= ZERO_DATA;
-          row_max <= data_buf[(int'(idx_i)*int'(len_j) + 0)];
-          state <= ROW_MAX_STATE;
+          row_max <= data_buf[(int'(idx_i)*int'(len_j)+0)];
+          state   <= STATE_ROW_MAX;
         end
 
-        ROW_MAX_STATE: begin
-          if (fp_less(row_max, data_buf[(int'(idx_i)*int'(len_j) + int'(idx_j))])) begin
-            row_max <= data_buf[(int'(idx_i)*int'(len_j) + int'(idx_j))];
+        STATE_ROW_MAX: begin
+          if (fp_less(row_max, data_buf[(int'(idx_i)*int'(len_j)+int'(idx_j))])) begin
+            row_max <= data_buf[(int'(idx_i)*int'(len_j)+int'(idx_j))];
           end
           if (idx_j + 1 == len_j) begin
             idx_j <= 0;
-            state <= ROW_EXP_STATE;
+            state <= STATE_ROW_EXP;
           end else begin
             idx_j <= idx_j + 1;
           end
         end
 
-        ROW_EXP_STATE: begin
-          data_buf[(int'(idx_i)*int'(len_j) + int'(idx_j))] <= exp_negative(fp_sub(row_max, data_buf[(int'(idx_i)*int'(len_j) + int'(idx_j))]));
+        STATE_ROW_EXP: begin
+          data_buf[(int'(idx_i)*int'(len_j)+int'(idx_j))] <= exp_negative(
+            fp_sub(row_max, data_buf[(int'(idx_i)*int'(len_j)+int'(idx_j))])
+          );
           if (idx_j + 1 == len_j) begin
             idx_j <= 0;
-            state <= ROW_SUM_STATE;
+            state <= STATE_ROW_SUM;
           end else begin
             idx_j <= idx_j + 1;
           end
         end
 
-        ROW_SUM_STATE: begin
-          row_sum <= fp_add(row_sum, data_buf[(int'(idx_i)*int'(len_j) + int'(idx_j))]);
+        STATE_ROW_SUM: begin
+          row_sum <= fp_add(row_sum, data_buf[(int'(idx_i)*int'(len_j)+int'(idx_j))]);
           if (idx_j + 1 == len_j) begin
             idx_j <= 0;
-            state <= ROW_OUTPUT_STATE;
+            state <= STATE_ROW_OUTPUT;
           end else begin
             idx_j <= idx_j + 1;
           end
         end
 
-        ROW_OUTPUT_STATE: begin
-          DATA_OUT <= fp_div(data_buf[(int'(idx_i)*int'(len_j) + int'(idx_j))], row_sum);
+        STATE_ROW_OUTPUT: begin
+          DATA_OUT <= fp_div(data_buf[(int'(idx_i)*int'(len_j)+int'(idx_j))], row_sum);
           if (idx_j == 0) begin
             DATA_OUT_I_ENABLE <= 1'b1;
           end
           DATA_OUT_J_ENABLE <= 1'b1;
           if (idx_j + 1 == len_j) begin
             idx_j <= 0;
-            state <= ROW_NEXT_STATE;
+            state <= STATE_ROW_NEXT;
           end else begin
             idx_j <= idx_j + 1;
           end
         end
 
-        ROW_NEXT_STATE: begin
+        STATE_ROW_NEXT: begin
           if (idx_i + 1 == len_i) begin
             idx_i <= 0;
-            state <= STARTER_STATE;
+            state <= STATE_STARTER;
             READY <= 1'b1;
           end else begin
             idx_i <= idx_i + 1;
-            state <= ROW_INIT_STATE;
+            state <= STATE_ROW_INIT;
           end
         end
 
-        default: state <= STARTER_STATE;
+        default: state <= STATE_STARTER;
       endcase
     end
   end
 
-endmodule
+endmodule : accelerator_matrix_softmax

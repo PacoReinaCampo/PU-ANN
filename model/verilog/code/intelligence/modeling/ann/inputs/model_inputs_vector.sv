@@ -37,15 +37,19 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Coordinate sample transfers for the attention network inputs vector.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
+// CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 module model_inputs_vector #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
-  input  wire  CLK,
-  input  wire  RST,
+  // Rising-edge clock and active-low reset.
+  input wire CLK,
+  input wire RST,
 
-  // CONTROL
+  // START and READY frame the operation. Enable signals coordinate individual transfers.
   input  wire  START,
   output logic READY,
   input  wire  W_IN_L_ENABLE,
@@ -89,31 +93,31 @@ module model_inputs_vector #(
   input  wire  H_IN_ENABLE,
   output logic H_OUT_ENABLE,
 
-  // DATA
+  // Dimension limits and data words for the active streams.
   input  wire  [CONTROL_SIZE-1:0] SIZE_X_IN,
   input  wire  [CONTROL_SIZE-1:0] SIZE_W_IN,
   input  wire  [CONTROL_SIZE-1:0] SIZE_L_IN,
   input  wire  [CONTROL_SIZE-1:0] SIZE_R_IN,
   input  wire  [CONTROL_SIZE-1:0] SIZE_S_IN,
   input  wire  [CONTROL_SIZE-1:0] SIZE_M_IN,
-  input  wire  [DATA_SIZE-1:0] W_IN,
-  input  wire  [DATA_SIZE-1:0] D_IN,
-  input  wire  [DATA_SIZE-1:0] K_IN,
-  input  wire  [DATA_SIZE-1:0] U_IN,
-  input  wire  [DATA_SIZE-1:0] V_IN,
-  input  wire  [DATA_SIZE-1:0] B_IN,
-  input  wire  [DATA_SIZE-1:0] X_IN,
-  input  wire  [DATA_SIZE-1:0] R_IN,
-  input  wire  [DATA_SIZE-1:0] RHO_IN,
-  input  wire  [DATA_SIZE-1:0] XI_IN,
-  input  wire  [DATA_SIZE-1:0] H_IN,
-  output logic [DATA_SIZE-1:0] W_OUT,
-  output logic [DATA_SIZE-1:0] D_OUT,
-  output logic [DATA_SIZE-1:0] K_OUT,
-  output logic [DATA_SIZE-1:0] U_OUT,
-  output logic [DATA_SIZE-1:0] V_OUT,
-  output logic [DATA_SIZE-1:0] B_OUT,
-  output logic [DATA_SIZE-1:0] H_OUT
+  input  wire  [   DATA_SIZE-1:0] W_IN,
+  input  wire  [   DATA_SIZE-1:0] D_IN,
+  input  wire  [   DATA_SIZE-1:0] K_IN,
+  input  wire  [   DATA_SIZE-1:0] U_IN,
+  input  wire  [   DATA_SIZE-1:0] V_IN,
+  input  wire  [   DATA_SIZE-1:0] B_IN,
+  input  wire  [   DATA_SIZE-1:0] X_IN,
+  input  wire  [   DATA_SIZE-1:0] R_IN,
+  input  wire  [   DATA_SIZE-1:0] RHO_IN,
+  input  wire  [   DATA_SIZE-1:0] XI_IN,
+  input  wire  [   DATA_SIZE-1:0] H_IN,
+  output logic [   DATA_SIZE-1:0] W_OUT,
+  output logic [   DATA_SIZE-1:0] D_OUT,
+  output logic [   DATA_SIZE-1:0] K_OUT,
+  output logic [   DATA_SIZE-1:0] U_OUT,
+  output logic [   DATA_SIZE-1:0] V_OUT,
+  output logic [   DATA_SIZE-1:0] B_OUT,
+  output logic [   DATA_SIZE-1:0] H_OUT
 );
 
   import model_arithmetic_verilog_pkg::*;
@@ -130,33 +134,38 @@ module model_inputs_vector #(
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
-  localparam integer MAX_DIM = 2**CONTROL_SIZE-1;
+  // Largest dimension representable by the control inputs.
+  localparam integer MAX_DIM = 2 ** CONTROL_SIZE - 1;
+  // State encoding for the operation sequence.
   typedef enum logic [2:0] {
-    STARTER_STATE,
-    INPUT_STATE,
-    EMBED_START_STATE,
-    EMBED_SUM_STATE,
-    EMBED_STORE_STATE
-  } controller_fsm;
+    STATE_STARTER,
+    STATE_INPUT,
+    STATE_EMBED_START,
+    STATE_EMBED_SUM,
+    STATE_EMBED_STORE
+  } controller_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  controller_fsm state;
-  logic [$clog2(MAX_DIM+1)-1:0] len_x;
-  logic [$clog2(MAX_DIM+1)-1:0] len_l;
-  logic [$clog2(MAX_DIM+1)-1:0] idx_j;
-  logic [$clog2(MAX_DIM+1)-1:0] idx_l;
-  logic [$clog2(MAX_DIM*MAX_DIM+1)-1:0] count_w;
-  logic [$clog2(MAX_DIM+1)-1:0] pos_w_1;
-  logic [$clog2(MAX_DIM+1)-1:0] count_x;
-  logic [$clog2(MAX_DIM+1)-1:0] count_b;
+  // Current phase of the operation.
+  controller_fsm_t                                 state;
+  // Latched dimensions and counters for traversing the active samples.
+  logic            [        $clog2(MAX_DIM+1)-1:0] len_x;
+  logic            [        $clog2(MAX_DIM+1)-1:0] len_l;
+  logic            [        $clog2(MAX_DIM+1)-1:0] idx_j;
+  logic            [        $clog2(MAX_DIM+1)-1:0] idx_l;
+  logic            [$clog2(MAX_DIM*MAX_DIM+1)-1:0] count_w;
+  logic            [        $clog2(MAX_DIM+1)-1:0] pos_w_1;
+  logic            [        $clog2(MAX_DIM+1)-1:0] count_x;
+  logic            [        $clog2(MAX_DIM+1)-1:0] count_b;
 
-  ann_word acc_embed;
-  ann_word w_buf [0:MAX_DIM*MAX_DIM-1];
-  ann_word x_buf [0:MAX_DIM-1];
-  ann_word b_buf [0:MAX_DIM-1];
+  // Accumulate weighted input features for the embedding.
+  ann_word_t acc_embed;
+  ann_word_t w_buf     [0:MAX_DIM*MAX_DIM-1];
+  ann_word_t x_buf     [        0:MAX_DIM-1];
+  ann_word_t b_buf     [        0:MAX_DIM-1];
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
@@ -168,66 +177,67 @@ module model_inputs_vector #(
   assign U_OUT = '0;
   assign V_OUT = '0;
 
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  // Advance the operation state and coordinate data transfers on each clock edge.
+  always @(posedge CLK or negedge RST) begin : p_control
     if (RST == 1'b0) begin
-      state <= STARTER_STATE;
-      READY <= 1'b0;
-      W_OUT_L_ENABLE <= 1'b0;
-      W_OUT_X_ENABLE <= 1'b0;
-      K_OUT_I_ENABLE <= 1'b0;
-      K_OUT_L_ENABLE <= 1'b0;
-      K_OUT_K_ENABLE <= 1'b0;
-      D_OUT_I_ENABLE <= 1'b0;
-      D_OUT_L_ENABLE <= 1'b0;
-      D_OUT_M_ENABLE <= 1'b0;
-      U_OUT_L_ENABLE <= 1'b0;
-      U_OUT_P_ENABLE <= 1'b0;
-      V_OUT_L_ENABLE <= 1'b0;
-      V_OUT_S_ENABLE <= 1'b0;
-      B_OUT_ENABLE <= 1'b0;
-      X_OUT_ENABLE <= 1'b0;
-      R_OUT_I_ENABLE <= 1'b0;
-      R_OUT_K_ENABLE <= 1'b0;
+      state            <= STATE_STARTER;
+      READY            <= 1'b0;
+      W_OUT_L_ENABLE   <= 1'b0;
+      W_OUT_X_ENABLE   <= 1'b0;
+      K_OUT_I_ENABLE   <= 1'b0;
+      K_OUT_L_ENABLE   <= 1'b0;
+      K_OUT_K_ENABLE   <= 1'b0;
+      D_OUT_I_ENABLE   <= 1'b0;
+      D_OUT_L_ENABLE   <= 1'b0;
+      D_OUT_M_ENABLE   <= 1'b0;
+      U_OUT_L_ENABLE   <= 1'b0;
+      U_OUT_P_ENABLE   <= 1'b0;
+      V_OUT_L_ENABLE   <= 1'b0;
+      V_OUT_S_ENABLE   <= 1'b0;
+      B_OUT_ENABLE     <= 1'b0;
+      X_OUT_ENABLE     <= 1'b0;
+      R_OUT_I_ENABLE   <= 1'b0;
+      R_OUT_K_ENABLE   <= 1'b0;
       RHO_OUT_I_ENABLE <= 1'b0;
       RHO_OUT_M_ENABLE <= 1'b0;
-      XI_OUT_ENABLE <= 1'b0;
-      H_OUT_ENABLE <= 1'b0;
-      W_OUT <= ZERO_DATA;
-      B_OUT <= ZERO_DATA;
-      H_OUT <= ZERO_DATA;
-      idx_j <= 0;
-      idx_l <= 0;
-      len_x <= 0;
-      len_l <= 0;
-      count_w <= 0;
-      pos_w_1 <= 0;
-      count_x <= 0;
-      count_b <= 0;
+      XI_OUT_ENABLE    <= 1'b0;
+      H_OUT_ENABLE     <= 1'b0;
+      W_OUT            <= ZERO_DATA;
+      B_OUT            <= ZERO_DATA;
+      H_OUT            <= ZERO_DATA;
+      idx_j            <= 0;
+      idx_l            <= 0;
+      len_x            <= 0;
+      len_l            <= 0;
+      count_w          <= 0;
+      pos_w_1          <= 0;
+      count_x          <= 0;
+      count_b          <= 0;
     end else begin
-      READY <= 1'b0;
-      W_OUT_L_ENABLE <= 1'b0;
-      W_OUT_X_ENABLE <= 1'b0;
-      K_OUT_I_ENABLE <= 1'b0;
-      K_OUT_L_ENABLE <= 1'b0;
-      K_OUT_K_ENABLE <= 1'b0;
-      D_OUT_I_ENABLE <= 1'b0;
-      D_OUT_L_ENABLE <= 1'b0;
-      D_OUT_M_ENABLE <= 1'b0;
-      U_OUT_L_ENABLE <= 1'b0;
-      U_OUT_P_ENABLE <= 1'b0;
-      V_OUT_L_ENABLE <= 1'b0;
-      V_OUT_S_ENABLE <= 1'b0;
-      B_OUT_ENABLE <= 1'b0;
-      X_OUT_ENABLE <= 1'b0;
-      R_OUT_I_ENABLE <= 1'b0;
-      R_OUT_K_ENABLE <= 1'b0;
+      READY            <= 1'b0;
+      W_OUT_L_ENABLE   <= 1'b0;
+      W_OUT_X_ENABLE   <= 1'b0;
+      K_OUT_I_ENABLE   <= 1'b0;
+      K_OUT_L_ENABLE   <= 1'b0;
+      K_OUT_K_ENABLE   <= 1'b0;
+      D_OUT_I_ENABLE   <= 1'b0;
+      D_OUT_L_ENABLE   <= 1'b0;
+      D_OUT_M_ENABLE   <= 1'b0;
+      U_OUT_L_ENABLE   <= 1'b0;
+      U_OUT_P_ENABLE   <= 1'b0;
+      V_OUT_L_ENABLE   <= 1'b0;
+      V_OUT_S_ENABLE   <= 1'b0;
+      B_OUT_ENABLE     <= 1'b0;
+      X_OUT_ENABLE     <= 1'b0;
+      R_OUT_I_ENABLE   <= 1'b0;
+      R_OUT_K_ENABLE   <= 1'b0;
       RHO_OUT_I_ENABLE <= 1'b0;
       RHO_OUT_M_ENABLE <= 1'b0;
-      XI_OUT_ENABLE <= 1'b0;
-      H_OUT_ENABLE <= 1'b0;
+      XI_OUT_ENABLE    <= 1'b0;
+      H_OUT_ENABLE     <= 1'b0;
       case (state)
 
-        STARTER_STATE: begin
+        STATE_STARTER: begin
           if (START == 1'b1) begin
             len_x <= SIZE_X_IN;
             len_l <= SIZE_L_IN;
@@ -236,25 +246,25 @@ module model_inputs_vector #(
             if (SIZE_X_IN == 0 || SIZE_L_IN == 0) begin
               READY <= 1'b1;
             end else begin
-              count_w <= 0;
-              pos_w_1 <= 0;
+              count_w        <= 0;
+              pos_w_1        <= 0;
               W_OUT_L_ENABLE <= 1'b1;
               W_OUT_X_ENABLE <= 1'b1;
-              count_x <= 0;
-              X_OUT_ENABLE <= 1'b1;
-              count_b <= 0;
-              B_OUT_ENABLE <= 1'b1;
-              state <= INPUT_STATE;
+              count_x        <= 0;
+              X_OUT_ENABLE   <= 1'b1;
+              count_b        <= 0;
+              B_OUT_ENABLE   <= 1'b1;
+              state          <= STATE_INPUT;
             end
           end
         end
 
-        INPUT_STATE: begin
-          if (count_w < len_l*len_x && W_IN_X_ENABLE == 1'b1 && (W_IN_L_ENABLE == 1'b1 || pos_w_1 != 0)) begin
+        STATE_INPUT: begin
+          if (count_w < len_l * len_x && W_IN_X_ENABLE == 1'b1 && (W_IN_L_ENABLE == 1'b1 || pos_w_1 != 0)) begin
             w_buf[count_w] <= W_IN;
-            count_w <= count_w + 1;
-            W_OUT <= W_IN;
-            if (count_w + 1 < len_l*len_x) begin
+            count_w        <= count_w + 1;
+            W_OUT          <= W_IN;
+            if (count_w + 1 < len_l * len_x) begin
               if (pos_w_1 + 1 == len_x) begin
                 W_OUT_L_ENABLE <= 1'b1;
               end
@@ -268,55 +278,55 @@ module model_inputs_vector #(
           end
           if (count_x < len_x && X_IN_ENABLE == 1'b1) begin
             x_buf[count_x] <= X_IN;
-            count_x <= count_x + 1;
+            count_x        <= count_x + 1;
             if (count_x + 1 < len_x) begin
               X_OUT_ENABLE <= 1'b1;
             end
           end
           if (count_b < len_l && B_IN_ENABLE == 1'b1) begin
             b_buf[count_b] <= B_IN;
-            count_b <= count_b + 1;
-            B_OUT <= B_IN;
+            count_b        <= count_b + 1;
+            B_OUT          <= B_IN;
             if (count_b + 1 < len_l) begin
               B_OUT_ENABLE <= 1'b1;
             end
           end
-          if (count_w == len_l*len_x && count_x == len_x && count_b == len_l) begin
-            state <= EMBED_START_STATE;
+          if (count_w == len_l * len_x && count_x == len_x && count_b == len_l) begin
+            state <= STATE_EMBED_START;
           end
         end
 
-        EMBED_START_STATE: begin
+        STATE_EMBED_START: begin
           acc_embed <= ZERO_DATA;
-          state <= EMBED_SUM_STATE;
+          state     <= STATE_EMBED_SUM;
         end
 
-        EMBED_SUM_STATE: begin
-          acc_embed <= fp_add(acc_embed, fp_mul(w_buf[(int'(idx_l)*int'(len_x) + int'(idx_j))], x_buf[idx_j]));
+        STATE_EMBED_SUM: begin
+          acc_embed <= fp_add(acc_embed, fp_mul(w_buf[(int'(idx_l)*int'(len_x)+int'(idx_j))], x_buf[idx_j]));
           if (idx_j + 1 == len_x) begin
             idx_j <= 0;
-            state <= EMBED_STORE_STATE;
+            state <= STATE_EMBED_STORE;
           end else begin
             idx_j <= idx_j + 1;
           end
         end
 
-        EMBED_STORE_STATE: begin
-          H_OUT <= fp_add(acc_embed, b_buf[idx_l]);
+        STATE_EMBED_STORE: begin
+          H_OUT        <= fp_add(acc_embed, b_buf[idx_l]);
           H_OUT_ENABLE <= 1'b1;
           if (idx_l + 1 == len_l) begin
             idx_l <= 0;
-            state <= STARTER_STATE;
+            state <= STATE_STARTER;
             READY <= 1'b1;
           end else begin
             idx_l <= idx_l + 1;
-            state <= EMBED_START_STATE;
+            state <= STATE_EMBED_START;
           end
         end
 
-        default: state <= STARTER_STATE;
+        default: state <= STATE_STARTER;
       endcase
     end
   end
 
-endmodule
+endmodule : model_inputs_vector

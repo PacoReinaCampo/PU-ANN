@@ -37,12 +37,15 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive both operands together and sample the registered sum on the following clock edge.
 class accelerator_driver;
-  virtual peripheral_design_if         vif;
-  mailbox                generator_to_driver;
-  accelerator_transaction transaction;
+  // Shared interface for driving requests and sampling responses.
+  virtual peripheral_design_if vif;
+  mailbox                      generator_to_driver;
+  accelerator_transaction      transaction;
 
-  function new(mailbox generator_to_driver, virtual peripheral_design_if vif);
+  function new(input mailbox generator_to_driver,  // Requests from the generator.
+               input virtual peripheral_design_if vif);
     this.generator_to_driver = generator_to_driver;
     this.vif                 = vif;
   endfunction
@@ -51,7 +54,7 @@ class accelerator_driver;
     forever begin
       // Driver to the DUT
       @(posedge vif.clk);
-      generator_to_driver.get(transaction);
+      generator_to_driver.get(  /* Received payload. */ transaction);
       //$display("ip1 = %0d, ip2 = %0d", transaction.ip1, transaction.ip2);
       vif.ip1 <= transaction.ip1;
       vif.ip2 <= transaction.ip2;

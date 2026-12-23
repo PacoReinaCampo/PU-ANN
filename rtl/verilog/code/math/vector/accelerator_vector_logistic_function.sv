@@ -37,23 +37,29 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Evaluate the logistic function on vector inputs.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
+// CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 module accelerator_vector_logistic_function #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
+  // Rising-edge clock and active-low reset.
   input CLK,
   input RST,
 
-  // CONTROL
+  // START requests an operation and READY indicates completion.
   input      START,
   output reg READY,
 
+  // Qualify incoming samples for the active stream dimensions.
   input DATA_IN_ENABLE,
 
+  // Coordinate outgoing transfers along the active stream dimensions.
   output reg DATA_OUT_ENABLE,
 
-  // DATA
+  // Dimension limits and data words for the active streams.
   input      [CONTROL_SIZE-1:0] SIZE_IN,
   input      [   DATA_SIZE-1:0] DATA_IN,
   output reg [   DATA_SIZE-1:0] DATA_OUT
@@ -66,34 +72,33 @@ module accelerator_vector_logistic_function #(
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
+  // State encoding for the logistic sequencer.
   typedef enum logic [1:0] {
-    STARTER_STATE,
-    INPUT_STATE,
-    ENDER_STATE
-  } logistic_ctrl_fsm;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
+    STATE_STARTER,
+    STATE_INPUT,
+    STATE_ENDER
+  } logistic_ctrl_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
   // Finite State Machine
-  logistic_ctrl_fsm                    logistic_ctrl_fsm_int;
+  logistic_ctrl_fsm_t logistic_ctrl_fsm_int;
 
   // Data Internal
-  reg               [CONTROL_SIZE-1:0] index_loop;
+  reg [CONTROL_SIZE-1:0] index_loop;
 
   // SCALAR LOGISTIC
-  // CONTROL
-  reg                                  start_scalar_logistic_function;
-  wire                                 ready_scalar_logistic_function;
+  // Launch an element operation on the logistic function.
+  reg  start_scalar_logistic_function;
+  // Completion from the logistic function.
+  wire ready_scalar_logistic_function;
 
-  // DATA
-  reg               [   DATA_SIZE-1:0] data_in_scalar_logistic_function;
-  wire              [   DATA_SIZE-1:0] data_out_scalar_logistic_function;
+  // Operand storage for the logistic function.
+  reg  [DATA_SIZE-1:0] data_in_scalar_logistic_function;
+  // Result from the logistic function.
+  wire [DATA_SIZE-1:0] data_out_scalar_logistic_function;
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
@@ -101,87 +106,87 @@ module accelerator_vector_logistic_function #(
 
   // DATA_OUT = 1/(1 + inverter(exponentiation(DATA_IN)))
 
-  // CONTROL
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  // Advance the operation state and coordinate data transfers on each clock edge.
+  always @(posedge CLK or negedge RST) begin : p_control
     if (RST == 1'b0) begin
-      logistic_ctrl_fsm_int <= STARTER_STATE;
+      logistic_ctrl_fsm_int <= STATE_STARTER;
 
       // Data Outputs
-      DATA_OUT                         <= ZERO_DATA;
+      DATA_OUT <= ZERO_DATA;
 
       // Control Outputs
-      READY                            <= 1'b0;
+      READY <= 1'b0;
 
-      DATA_OUT_ENABLE                  <= 1'b0;
+      DATA_OUT_ENABLE <= 1'b0;
 
       // Control Internal
-      start_scalar_logistic_function   <= 1'b0;
+      start_scalar_logistic_function <= 1'b0;
 
-      index_loop                       <= ZERO_CONTROL;
+      index_loop <= ZERO_CONTROL;
 
       // Data Internal
       data_in_scalar_logistic_function <= ZERO_DATA;
 
     end else begin
       case (logistic_ctrl_fsm_int)
-        STARTER_STATE: begin  // STEP 0
+        STATE_STARTER: begin  // STEP 0
           // Control Outputs
           READY <= 1'b0;
 
           if (START == 1'b1) begin
             // Control Outputs
-            DATA_OUT_ENABLE       <= 1'b1;
+            DATA_OUT_ENABLE <= 1'b1;
 
             // Control Internal
-            index_loop            <= ZERO_CONTROL;
+            index_loop <= ZERO_CONTROL;
 
             // FSM Control
-            logistic_ctrl_fsm_int <= INPUT_STATE;
+            logistic_ctrl_fsm_int <= STATE_INPUT;
           end else begin
             // Control Outputs
             DATA_OUT_ENABLE <= 1'b0;
           end
 
         end
-        INPUT_STATE: begin  // STEP 1
+        STATE_INPUT: begin  // STEP 1
 
           if (DATA_IN_ENABLE == 1'b1) begin
             // Data Inputs
             data_in_scalar_logistic_function <= DATA_IN;
 
             // Control Internal
-            start_scalar_logistic_function   <= 1'b1;
+            start_scalar_logistic_function <= 1'b1;
 
             // FSM Control
-            logistic_ctrl_fsm_int            <= ENDER_STATE;
+            logistic_ctrl_fsm_int <= STATE_ENDER;
           end
 
           // Control Outputs
           DATA_OUT_ENABLE <= 1'b0;
 
         end
-        ENDER_STATE: begin  // STEP 2
+        STATE_ENDER: begin  // STEP 2
 
           if (ready_scalar_logistic_function == 1'b1) begin
             if (index_loop == SIZE_IN - ONE_CONTROL) begin
               // Control Outputs
-              READY                 <= 1'b1;
+              READY <= 1'b1;
 
               // Control Internal
-              index_loop            <= ZERO_CONTROL;
+              index_loop <= ZERO_CONTROL;
 
               // FSM Control
-              logistic_ctrl_fsm_int <= STARTER_STATE;
+              logistic_ctrl_fsm_int <= STATE_STARTER;
             end else begin
               // Control Internal
-              index_loop            <= index_loop + ONE_CONTROL;
+              index_loop <= index_loop + ONE_CONTROL;
 
               // FSM Control
-              logistic_ctrl_fsm_int <= INPUT_STATE;
+              logistic_ctrl_fsm_int <= STATE_INPUT;
             end
 
             // Data Outputs
-            DATA_OUT        <= data_out_scalar_logistic_function;
+            DATA_OUT <= data_out_scalar_logistic_function;
 
             // Control Outputs
             DATA_OUT_ENABLE <= 1'b1;
@@ -193,7 +198,7 @@ module accelerator_vector_logistic_function #(
         end
         default: begin
           // FSM Control
-          logistic_ctrl_fsm_int <= STARTER_STATE;
+          logistic_ctrl_fsm_int <= STATE_STARTER;
         end
       endcase
     end
@@ -203,7 +208,7 @@ module accelerator_vector_logistic_function #(
   accelerator_scalar_logistic_function #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) scalar_logistic_function (
+  ) u_scalar_logistic_function (
     // GLOBAL
     .CLK(CLK),
     .RST(RST),
@@ -217,4 +222,4 @@ module accelerator_vector_logistic_function #(
     .DATA_OUT(data_out_scalar_logistic_function)
   );
 
-endmodule
+endmodule : accelerator_vector_logistic_function

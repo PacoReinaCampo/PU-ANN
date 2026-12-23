@@ -40,30 +40,34 @@
 `include "accelerator_interface.sv"
 `include "accelerator_test.sv"
 
+// Generate reset and connect the class-based test to the registered adder.
 module accelerator_testbench;
+  // Clock and reset for the current test.
   bit clk;
   bit rst;
 
-  always #2 clk = ~clk;
-
-  peripheral_design_if vif (
-    clk,
-    rst
+  // Share signal values between the fixture and the test driver.
+  peripheral_design_if u_vif (
+    .clk(clk),
+    .rst(rst)
   );
 
-  accelerator_design dut (
-    .clk(vif.clk),
-    .rst(vif.rst),
+  // Connect the design under test to the stimulus and response signals.
+  accelerator_design u_dut (
+    .clk(u_vif.clk),
+    .rst(u_vif.rst),
 
-    .in1(vif.ip1),
-    .in2(vif.ip2),
+    .in1(u_vif.ip1),
+    .in2(u_vif.ip2),
 
-    .out(vif.out)
+    .out(u_vif.out)
   );
 
-  accelerator_test t1 (vif);
+  // Run the test program against the shared interface.
+  accelerator_test u_test (.vif(u_vif));
 
-  initial begin
+  // Generate the reset sequence before applying stimulus.
+  initial begin : p_reset
     clk = 0;
     rst = 1;
     #5;
@@ -71,9 +75,15 @@ module accelerator_testbench;
     rst = 0;
   end
 
-  initial begin
+  // Record waveforms for post-simulation inspection.
+  initial begin : p_wave_dump
     // Dump waves
     $dumpfile("dump.vcd");
     $dumpvars(0);
+  end
+
+  // Keep the named clock after the test program to preserve its XSim random stream.
+  always begin : p_clock
+    #2 clk = ~clk;
   end
 endmodule

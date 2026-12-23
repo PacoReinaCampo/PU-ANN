@@ -39,40 +39,49 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.accelerator_arithmetic_vhdl_pkg.all;
+  use work.accelerator_math_vhdl_pkg.all;
 
-use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_math_vhdl_pkg.all;
+-- Evaluate the cosh function on matrix inputs.
+-- Sample START on the rising clock edge. READY indicates completion and RST is active low.
+-- CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 
 entity accelerator_matrix_cosh_function is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
+  );
   port (
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    DATA_IN_I_ENABLE : in std_logic;
-    DATA_IN_J_ENABLE : in std_logic;
+    -- Operand transfer strobes for the active dimensions.
+    data_in_i_enable : in    std_logic;
+    data_in_j_enable : in    std_logic;
 
-    DATA_OUT_I_ENABLE : out std_logic;
-    DATA_OUT_J_ENABLE : out std_logic;
+    -- Result transfer strobes for the active dimensions.
+    data_out_i_enable : out   std_logic;
+    data_out_j_enable : out   std_logic;
 
-    -- DATA
-    SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-    DATA_IN   : in std_logic_vector(DATA_SIZE-1 downto 0);
+    -- Active dimensions and input operands.
+    size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    data_in   : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-    DATA_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
-    );
-end entity;
+    -- Result word for the current operation.
+    data_out : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+  );
+end entity accelerator_matrix_cosh_function;
+
+-- Sequence scalar operations and advance the datapath on completion.
 
 architecture accelerator_matrix_cosh_function_architecture of accelerator_matrix_cosh_function is
 
@@ -80,39 +89,38 @@ architecture accelerator_matrix_cosh_function_architecture of accelerator_matrix
   -- Types
   ------------------------------------------------------------------------------
 
-  type cosh_ctrl_fsm is (
-    STARTER_STATE,                      -- STEP 0
-    INPUT_I_STATE,                      -- STEP 1
-    INPUT_J_STATE,                      -- STEP 2
-    ENDER_I_STATE,                      -- STEP 3
-    ENDER_J_STATE                       -- STEP 4
-    );
+  -- Control phases for the cosh datapath.
 
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
+  type cosh_ctrl_fsm_t is (
+    STATE_STARTER, -- STEP 0
+    STATE_INPUT_I, -- STEP 1
+    STATE_INPUT_J, -- STEP 2
+    STATE_ENDER_I, -- STEP 3
+    STATE_ENDER_J  -- STEP 4
+  );
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  signal cosh_ctrl_fsm_int : cosh_ctrl_fsm;
+  signal cosh_ctrl_fsm_int : cosh_ctrl_fsm_t;
 
   -- Data Internal
-  signal index_i_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_j_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  signal index_i_loop : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal index_j_loop : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
   -- SCALAR COSH
-  -- CONTROL
+  -- Request and completion for the scalar cosh function.
   signal start_scalar_cosh_function : std_logic;
   signal ready_scalar_cosh_function : std_logic;
 
-  -- DATA
-  signal data_in_scalar_cosh_function   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_scalar_cosh_function : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Operand words supplied to the scalar unit.
+  signal data_in_scalar_cosh_function   : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_scalar_cosh_function : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_scalar_cosh_function : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Result returned by the scalar function.
+  signal data_out_scalar_cosh_function : std_logic_vector(DATA_SIZE - 1 downto 0);
 
 begin
 
@@ -122,20 +130,21 @@ begin
 
   -- DATA_OUT = cosh(DATA_IN)
 
-  -- CONTROL
-  ctrl_fsm : process(CLK, RST)
+  -- Advance on rising clock edges with asynchronous active-low reset.
+  p_control : process (clk, rst)
   begin
-    if (RST = '0') then
-      cosh_ctrl_fsm_int <= STARTER_STATE;
+
+    if (rst = '0') then
+      cosh_ctrl_fsm_int <= STATE_STARTER;
 
       -- Data Outputs
-      DATA_OUT <= ZERO_DATA;
+      data_out <= ZERO_DATA;
 
       -- Control Outputs
-      READY <= '0';
+      ready <= '0';
 
-      DATA_OUT_I_ENABLE <= '0';
-      DATA_OUT_J_ENABLE <= '0';
+      data_out_i_enable <= '0';
+      data_out_j_enable <= '0';
 
       -- Control Internal
       start_scalar_cosh_function <= '0';
@@ -145,126 +154,127 @@ begin
 
       -- Data Internal
       data_in_scalar_cosh_function <= ZERO_DATA;
-
-    elsif (rising_edge(CLK)) then
+    elsif (rising_edge(clk)) then
 
       case cosh_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
-          -- Control Outputs
-          READY <= '0';
 
-          if (START = '1') then
+        when STATE_STARTER => -- STEP 0
+
+          -- Control Outputs
+          ready <= '0';
+
+          if (start = '1') then
             -- Control Outputs
-            DATA_OUT_I_ENABLE <= '1';
-            DATA_OUT_J_ENABLE <= '1';
+            data_out_i_enable <= '1';
+            data_out_j_enable <= '1';
 
             -- Assignations
             index_i_loop <= ZERO_CONTROL;
             index_j_loop <= ZERO_CONTROL;
 
             -- FSM Control
-            cosh_ctrl_fsm_int <= INPUT_I_STATE;
+            cosh_ctrl_fsm_int <= STATE_INPUT_I;
           else
             -- Control Outputs
-            DATA_OUT_I_ENABLE <= '0';
-            DATA_OUT_J_ENABLE <= '0';
+            data_out_i_enable <= '0';
+            data_out_j_enable <= '0';
           end if;
 
-        when INPUT_I_STATE =>           -- STEP 1
+        when STATE_INPUT_I => -- STEP 1
 
-          if ((DATA_IN_I_ENABLE = '1') and (DATA_IN_J_ENABLE = '1')) then
+          if ((data_in_i_enable = '1') and (data_in_j_enable = '1')) then
             -- Data Inputs
-            data_in_scalar_cosh_function <= DATA_IN;
+            data_in_scalar_cosh_function <= data_in;
 
             -- Control Internal
             start_scalar_cosh_function <= '1';
 
             -- FSM Control
-            if (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) then
-              cosh_ctrl_fsm_int <= ENDER_I_STATE;
+            if (unsigned(index_j_loop) = unsigned(size_j_in) - unsigned(ONE_CONTROL)) then
+              cosh_ctrl_fsm_int <= STATE_ENDER_I;
             else
-              cosh_ctrl_fsm_int <= ENDER_J_STATE;
+              cosh_ctrl_fsm_int <= STATE_ENDER_J;
             end if;
           end if;
 
           -- Control Outputs
-          DATA_OUT_I_ENABLE <= '0';
-          DATA_OUT_J_ENABLE <= '0';
+          data_out_i_enable <= '0';
+          data_out_j_enable <= '0';
 
-        when INPUT_J_STATE =>           -- STEP 2
+        when STATE_INPUT_J => -- STEP 2
 
-          if (DATA_IN_J_ENABLE = '1') then
+          if (data_in_j_enable = '1') then
             -- Data Inputs
-            data_in_scalar_cosh_function <= DATA_IN;
+            data_in_scalar_cosh_function <= data_in;
 
             -- Control Internal
             start_scalar_cosh_function <= '1';
 
             -- FSM Control
-            if (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) then
-              cosh_ctrl_fsm_int <= ENDER_I_STATE;
+            if (unsigned(index_j_loop) = unsigned(size_j_in) - unsigned(ONE_CONTROL)) then
+              cosh_ctrl_fsm_int <= STATE_ENDER_I;
             else
-              cosh_ctrl_fsm_int <= ENDER_J_STATE;
+              cosh_ctrl_fsm_int <= STATE_ENDER_J;
             end if;
           end if;
 
           -- Control Outputs
-          DATA_OUT_J_ENABLE <= '0';
+          data_out_j_enable <= '0';
 
-        when ENDER_I_STATE =>           -- STEP 3
+        when STATE_ENDER_I => -- STEP 3
 
           if (ready_scalar_cosh_function = '1') then
-            if ((unsigned(index_i_loop) = unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL))) then
+            if ((unsigned(index_i_loop) = unsigned(size_i_in) - unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(size_j_in) - unsigned(ONE_CONTROL))) then
               -- Data Outputs
-              DATA_OUT <= data_out_scalar_cosh_function;
+              data_out <= data_out_scalar_cosh_function;
 
               -- Control Outputs
-              DATA_OUT_I_ENABLE <= '1';
-              DATA_OUT_J_ENABLE <= '1';
+              data_out_i_enable <= '1';
+              data_out_j_enable <= '1';
 
-              READY <= '1';
+              ready <= '1';
 
               -- Control Internal
               index_i_loop <= ZERO_CONTROL;
               index_j_loop <= ZERO_CONTROL;
 
               -- FSM Control
-              cosh_ctrl_fsm_int <= STARTER_STATE;
-            elsif ((unsigned(index_i_loop) < unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL))) then
+              cosh_ctrl_fsm_int <= STATE_STARTER;
+            elsif ((unsigned(index_i_loop) < unsigned(size_i_in) - unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(size_j_in) - unsigned(ONE_CONTROL))) then
               -- Data Outputs
-              DATA_OUT <= data_out_scalar_cosh_function;
+              data_out <= data_out_scalar_cosh_function;
 
               -- Control Outputs
-              DATA_OUT_I_ENABLE <= '1';
-              DATA_OUT_J_ENABLE <= '1';
+              data_out_i_enable <= '1';
+              data_out_j_enable <= '1';
 
               -- Control Internal
               index_i_loop <= std_logic_vector(unsigned(index_i_loop) + unsigned(ONE_CONTROL));
               index_j_loop <= ZERO_CONTROL;
 
               -- FSM Control
-              cosh_ctrl_fsm_int <= INPUT_I_STATE;
+              cosh_ctrl_fsm_int <= STATE_INPUT_I;
             end if;
           else
             -- Control Internal
             start_scalar_cosh_function <= '0';
           end if;
 
-        when ENDER_J_STATE =>           -- STEP 3
+        when STATE_ENDER_J => -- STEP 3
 
           if (ready_scalar_cosh_function = '1') then
-            if (unsigned(index_j_loop) < unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) then
+            if (unsigned(index_j_loop) < unsigned(size_j_in) - unsigned(ONE_CONTROL)) then
               -- Data Outputs
-              DATA_OUT <= data_out_scalar_cosh_function;
+              data_out <= data_out_scalar_cosh_function;
 
               -- Control Outputs
-              DATA_OUT_J_ENABLE <= '1';
+              data_out_j_enable <= '1';
 
               -- Control Internal
               index_j_loop <= std_logic_vector(unsigned(index_j_loop) + unsigned(ONE_CONTROL));
 
               -- FSM Control
-              cosh_ctrl_fsm_int <= INPUT_J_STATE;
+              cosh_ctrl_fsm_int <= STATE_INPUT_J;
             end if;
           else
             -- Control Internal
@@ -272,30 +282,34 @@ begin
           end if;
 
         when others =>
+
           -- FSM Control
-          cosh_ctrl_fsm_int <= STARTER_STATE;
+          cosh_ctrl_fsm_int <= STATE_STARTER;
+
       end case;
+
     end if;
-  end process;
+
+  end process p_control;
 
   -- SCALAR COSH
-  scalar_cosh_function : accelerator_scalar_cosh_function
+  u_scalar_cosh_function : accelerator_scalar_cosh_function
     generic map (
       DATA_SIZE    => DATA_SIZE,
       CONTROL_SIZE => CONTROL_SIZE
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       -- CONTROL
-      START => start_scalar_cosh_function,
-      READY => ready_scalar_cosh_function,
+      start => start_scalar_cosh_function,
+      ready => ready_scalar_cosh_function,
 
       -- DATA
-      DATA_IN  => data_in_scalar_cosh_function,
-      DATA_OUT => data_out_scalar_cosh_function
-      );
+      data_in  => data_in_scalar_cosh_function,
+      data_out => data_out_scalar_cosh_function
+    );
 
-end architecture;
+end architecture accelerator_matrix_cosh_function_architecture;

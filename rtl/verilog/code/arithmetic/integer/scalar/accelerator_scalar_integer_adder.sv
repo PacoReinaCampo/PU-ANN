@@ -37,24 +37,29 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Perform integer addition or subtraction on scalar operands.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
 module accelerator_scalar_integer_adder #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
+  // Rising-edge clock and active-low reset.
   input CLK,
   input RST,
 
-  // CONTROL
+  // START requests an operation and READY indicates completion.
   input      START,
   output reg READY,
 
+  // Select addition or subtraction for the operand pair.
   input OPERATION,
 
-  // DATA
+  // Operand words for the current operation.
   input [DATA_SIZE-1:0] DATA_A_IN,
   input [DATA_SIZE-1:0] DATA_B_IN,
 
+  // Result word and overflow indicator.
   output reg [DATA_SIZE-1:0] DATA_OUT,
   output reg                 OVERFLOW_OUT
 );
@@ -63,24 +68,21 @@ module accelerator_scalar_integer_adder #(
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
+  // State encoding for the adder sequencer.
   typedef enum logic [0:0] {
-    STARTER_STATE,
-    ENDER_STATE
-  } adder_ctrl_fsm;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
+    STATE_STARTER,
+    STATE_ENDER
+  } adder_ctrl_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
   // Finite State Machine
-  adder_ctrl_fsm               adder_ctrl_fsm_int;
+  adder_ctrl_fsm_t adder_ctrl_fsm_int;
 
   // Data Internal
-  reg            [DATA_SIZE:0] adder_int;
+  reg [DATA_SIZE:0] adder_int;
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
@@ -88,24 +90,24 @@ module accelerator_scalar_integer_adder #(
 
   // DATA_OUT = DATA_A_IN ± DATA_B_IN
 
-  // CONTROL
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  // Advance the operation state and coordinate data transfers on each clock edge.
+  always @(posedge CLK or negedge RST) begin : p_control
     if (RST == 1'b0) begin
-      adder_ctrl_fsm_int <= STARTER_STATE;
+      adder_ctrl_fsm_int <= STATE_STARTER;
 
       // Data Outputs
       DATA_OUT     <= '0;
       OVERFLOW_OUT <= 1'b0;
 
       // Control Outputs
-      READY        <= 1'b0;
+      READY <= 1'b0;
 
       // Assignations
-      adder_int    <= '0;
+      adder_int <= '0;
 
     end else begin
       case (adder_ctrl_fsm_int)
-        STARTER_STATE: begin  // STEP 0
+        STATE_STARTER: begin  // STEP 0
           // Control Outputs
           READY <= 1'b0;
 
@@ -118,29 +120,29 @@ module accelerator_scalar_integer_adder #(
             end
 
             // FSM Control
-            adder_ctrl_fsm_int <= ENDER_STATE;
+            adder_ctrl_fsm_int <= STATE_ENDER;
           end
 
         end
-        ENDER_STATE: begin  // STEP 1
+        STATE_ENDER: begin  // STEP 1
 
           // Data Outputs
-          DATA_OUT           <= adder_int[DATA_SIZE-1:0];
-          OVERFLOW_OUT       <= adder_int[DATA_SIZE];
+          DATA_OUT     <= adder_int[DATA_SIZE-1:0];
+          OVERFLOW_OUT <= adder_int[DATA_SIZE];
 
           // Control Outputs
-          READY              <= 1'b1;
+          READY <= 1'b1;
 
           // FSM Control
-          adder_ctrl_fsm_int <= STARTER_STATE;
+          adder_ctrl_fsm_int <= STATE_STARTER;
 
         end
         default: begin
           // FSM Control
-          adder_ctrl_fsm_int <= STARTER_STATE;
+          adder_ctrl_fsm_int <= STATE_STARTER;
         end
       endcase
     end
   end
 
-endmodule
+endmodule : accelerator_scalar_integer_adder

@@ -37,52 +37,129 @@
 --------------------------------------------------------------------------------
 
 library ieee;
-use ieee.std_logic_1164.all;
-use std.textio.all;
-use ieee.std_logic_textio.all;
+  use ieee.std_logic_1164.all;
+  use std.textio.all;
+  use ieee.std_logic_textio.all;
 
+-- Collect and print sample frequencies for each random distribution.
 package accelerator_model_pkg is
-  type integer_array is array (integer range <>) of integer;
 
-  procedure TestInit (TestName        : string; variable Results : inout integer_array);
-  procedure TestInit (TestName        : string; variable Results : inout integer_array; variable Count : inout natural);
-  procedure AccumulateResults (IntVal : integer; Num : integer; variable Results : inout integer_array);
-  procedure PrintResults (Results     : integer_array);
+  -- Store the integer samples for collective processing.
+
+  type integer_array_t is array(integer range <>) of integer;
+
+  -- Initialize the test context before driving samples.
+
+  procedure test_init (
+    -- Identify the current test in the simulation log.
+    test_name : string;
+    -- Collect values by index for reporting.
+    variable results : inout integer_array_t
+  );
+
+  -- Initialize the test context before driving samples.
+
+  procedure test_init (
+    -- Identify the current test in the simulation log.
+    test_name : string;
+    -- Collect values by index for reporting.
+    variable results : inout integer_array_t;
+    variable count   : inout natural
+  );
+
+  -- Collect the test results for subsequent reporting.
+
+  procedure accumulate_results (
+    -- Index the histogram by value and limit preview output by sample number.
+    int_val : integer;
+    num     : integer;
+    -- Collect values by index for reporting.
+    variable results : inout integer_array_t
+  );
+
+  -- Write the collected results to the simulation output.
+
+  procedure print_results (
+    -- Collect values by index for reporting.
+    results : integer_array_t
+  );
 
 end accelerator_model_pkg;
 
 package body accelerator_model_pkg is
-  procedure TestInit (TestName : string; variable Results : inout integer_array) is
+
+  -- Initialize the test context before driving samples.
+
+  procedure test_init (
+    -- Identify the current test in the simulation log.
+    test_name : string;
+    -- Collect values by index for reporting.
+    variable results : inout integer_array_t
+  ) is
   begin
-    write(OUTPUT, LF&LF & TestName & LF);
-    Results := (Results'range => 0);
+
+    write(OUTPUT, LF&LF & test_name & LF);
+    results := (results'range => 0);
     write(OUTPUT, "1st 20 values = ");
+
   end;
 
-  procedure TestInit (TestName : string; variable Results : inout integer_array; variable Count : inout natural) is
+  -- Initialize the test context before driving samples.
+
+  procedure test_init (
+    -- Identify the current test in the simulation log.
+    test_name : string;
+    -- Collect values by index for reporting.
+    variable results : inout integer_array_t;
+    variable count   : inout natural
+  ) is
   begin
-    Count   := Count + 1;
-    write(OUTPUT, LF&LF & "Test " & integer'image(Count) & ": " & TestName & LF);
-    Results := (Results'range => 0);
+
+    count   := count + 1;
+    write(OUTPUT, LF&LF & "Test " & integer'image(count) & ": " & test_name & LF);
+    results := (results'range => 0);
     write(OUTPUT, "1st 20 values = ");
+
   end;
 
-  procedure AccumulateResults (IntVal : integer; Num : integer; variable Results : inout integer_array) is
+  -- Collect the test results for subsequent reporting.
+
+  procedure accumulate_results (
+    -- Index the histogram by value and limit preview output by sample number.
+    int_val : integer;
+    num     : integer;
+    -- Collect values by index for reporting.
+    variable results : inout integer_array_t
+  ) is
   begin
-    Results(IntVal) := Results(IntVal) + 1;
-    if Num < 20 then
-      write(OUTPUT, integer'image(IntVal) & " ");
+
+    results(int_val) := results(int_val) + 1;
+
+    if num < 20 then
+      write(OUTPUT, integer'image(int_val) & " ");
     end if;
+
   end;
 
-  procedure PrintResults (Results : integer_array) is
+  -- Write the collected results to the simulation output.
+
+  procedure print_results (
+    -- Collect values by index for reporting.
+    results : integer_array_t
+  ) is
   begin
+
     write(OUTPUT, LF & "Accumulated Results.  Expecting approximately 1000 of each per weight." & LF);
-    for i in Results'range loop
-      if Results(i) > 0 then
+
+    for i in results'range loop
+
+      if results(i) > 0 then
         write(OUTPUT, "**  ");
-        write(OUTPUT, integer'image(i) & " : " & integer'image(Results(i)) & LF);
+        write(OUTPUT, integer'image(i) & " : " & integer'image(results(i)) & LF);
       end if;
+
     end loop;
+
   end;
+
 end accelerator_model_pkg;

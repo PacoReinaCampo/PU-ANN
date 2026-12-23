@@ -37,19 +37,22 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Evaluate the logistic function on scalar inputs.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
 module model_scalar_logistic_function #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
+  // Rising-edge clock and active-low reset.
   input CLK,
   input RST,
 
-  // CONTROL
+  // START requests an operation and READY indicates completion.
   input      START,
   output reg READY,
 
-  // DATA
+  // Input operands and corresponding result word.
   input      [DATA_SIZE-1:0] DATA_IN,
   output reg [DATA_SIZE-1:0] DATA_OUT
 );
@@ -59,23 +62,24 @@ module model_scalar_logistic_function #(
 
   // Capture the input on START. The result is valid for one READY pulse.
   reg [DATA_SIZE-1:0] sample;
-  reg pending;
+  reg                 pending;
 
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  // Advance the operation state and coordinate data transfers on each clock edge.
+  always @(posedge CLK or negedge RST) begin : p_control
     if (!RST) begin
-      pending <= 1'b0;
-      READY <= 1'b0;
+      pending  <= 1'b0;
+      READY    <= 1'b0;
       DATA_OUT <= ZERO_DATA;
     end else begin
       READY <= pending;
       if (pending) begin
         DATA_OUT <= function_scalar_logistic(sample);
-        pending <= 1'b0;
+        pending  <= 1'b0;
       end else if (START) begin
-        sample <= DATA_IN;
+        sample  <= DATA_IN;
         pending <= 1'b1;
       end
     end
   end
 
-endmodule
+endmodule : model_scalar_logistic_function

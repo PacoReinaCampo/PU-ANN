@@ -39,41 +39,51 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.accelerator_arithmetic_vhdl_pkg.all;
 
-use work.accelerator_arithmetic_vhdl_pkg.all;
+-- Perform integer subtraction on vector operands.
+-- Sample START on the rising clock edge. READY indicates completion and RST is active low.
+-- CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 
 entity accelerator_vector_integer_subtractor is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
+  );
   port (
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    OPERATION : in std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : in    std_logic;
 
-    DATA_A_IN_ENABLE : in std_logic;
-    DATA_B_IN_ENABLE : in std_logic;
+    -- Operand transfer strobes.
+    data_a_in_enable : in    std_logic;
+    data_b_in_enable : in    std_logic;
 
-    DATA_OUT_ENABLE : out std_logic;
+    -- Result transfer strobe.
+    data_out_enable : out   std_logic;
 
-    -- DATA
-    SIZE_IN   : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-    DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+    -- Active dimensions and input operands.
+    size_in   : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-    DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-    OVERFLOW_OUT : out std_logic
-    );
-end entity;
+    -- Arithmetic result and overflow information.
+    data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+    overflow_out : out   std_logic
+  );
+end entity accelerator_vector_integer_subtractor;
+
+-- Sequence scalar operations and advance the datapath on completion.
 
 architecture accelerator_vector_integer_subtractor_architecture of accelerator_vector_integer_subtractor is
 
@@ -81,41 +91,42 @@ architecture accelerator_vector_integer_subtractor_architecture of accelerator_v
   -- Types
   ------------------------------------------------------------------------------
 
-  type adder_ctrl_fsm is (
-    STARTER_STATE,                      -- STEP 0
-    INPUT_STATE,                        -- STEP 1
-    ENDER_STATE                         -- STEP 2
-    );
+  -- Control phases for the adder datapath.
 
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
+  type adder_ctrl_fsm_t is (
+    STATE_STARTER, -- STEP 0
+    STATE_INPUT,   -- STEP 1
+    STATE_ENDER    -- STEP 2
+  );
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  signal adder_ctrl_fsm_int : adder_ctrl_fsm;
+  signal adder_ctrl_fsm_int : adder_ctrl_fsm_t;
 
   -- Data Internal
-  signal index_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  signal index_loop : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+  -- Track the received operand elements for the current operation.
   signal data_a_in_adder_int : std_logic;
   signal data_b_in_adder_int : std_logic;
 
   -- SCALAR ADDER
-  -- CONTROL
+  -- Request and completion for the scalar integer adder.
   signal start_scalar_integer_adder : std_logic;
   signal ready_scalar_integer_adder : std_logic;
 
+  -- Addition or subtraction selector for the scalar unit.
   signal operation_scalar_integer_adder : std_logic;
 
-  -- DATA
-  signal data_a_in_scalar_integer_adder : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_scalar_integer_adder : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Operand words supplied to the scalar unit.
+  signal data_a_in_scalar_integer_adder : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_scalar_integer_adder : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_scalar_integer_adder     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Scalar result and arithmetic status.
+  signal data_out_scalar_integer_adder     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_scalar_integer_adder : std_logic;
 
 begin
@@ -126,20 +137,21 @@ begin
 
   -- DATA_OUT = DATA_A_IN ± DATA_B_IN
 
-  -- CONTROL
-  ctrl_fsm : process(CLK, RST)
+  -- Advance on rising clock edges with asynchronous active-low reset.
+  p_control : process (clk, rst)
   begin
-    if (RST = '0') then
-      adder_ctrl_fsm_int <= STARTER_STATE;
+
+    if (rst = '0') then
+      adder_ctrl_fsm_int <= STATE_STARTER;
 
       -- Data Outputs
-      DATA_OUT     <= ZERO_DATA;
-      OVERFLOW_OUT <= '0';
+      data_out     <= ZERO_DATA;
+      overflow_out <= '0';
 
       -- Control Outputs
-      READY <= '0';
+      ready <= '0';
 
-      DATA_OUT_ENABLE <= '0';
+      data_out_enable <= '0';
 
       -- Control Internal
       start_scalar_integer_adder <= '0';
@@ -154,41 +166,42 @@ begin
       -- Data Internal
       data_a_in_scalar_integer_adder <= ZERO_DATA;
       data_b_in_scalar_integer_adder <= ZERO_DATA;
-
-    elsif (rising_edge(CLK)) then
+    elsif (rising_edge(clk)) then
 
       case adder_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
-          -- Control Outputs
-          READY <= '0';
 
-          if (START = '1') then
+        when STATE_STARTER => -- STEP 0
+
+          -- Control Outputs
+          ready <= '0';
+
+          if (start = '1') then
             -- Control Outputs
-            DATA_OUT_ENABLE <= '1';
+            data_out_enable <= '1';
 
             -- Control Internal
             index_loop <= ZERO_CONTROL;
 
             -- FSM Control
-            adder_ctrl_fsm_int <= INPUT_STATE;
+            adder_ctrl_fsm_int <= STATE_INPUT;
           else
             -- Control Outputs
-            DATA_OUT_ENABLE <= '0';
+            data_out_enable <= '0';
           end if;
 
-        when INPUT_STATE =>             -- STEP 1
+        when STATE_INPUT => -- STEP 1
 
-          if (DATA_A_IN_ENABLE = '1') then
+          if (data_a_in_enable = '1') then
             -- Data Inputs
-            data_a_in_scalar_integer_adder <= DATA_A_IN;
+            data_a_in_scalar_integer_adder <= data_a_in;
 
             -- Control Internal
             data_a_in_adder_int <= '1';
           end if;
 
-          if (DATA_B_IN_ENABLE = '1') then
+          if (data_b_in_enable = '1') then
             -- Data Inputs
-            data_b_in_scalar_integer_adder <= DATA_B_IN;
+            data_b_in_scalar_integer_adder <= data_b_in;
 
             -- Control Internal
             data_b_in_adder_int <= '1';
@@ -201,41 +214,41 @@ begin
             data_a_in_adder_int <= '0';
             data_b_in_adder_int <= '0';
 
-            operation_scalar_integer_adder <= OPERATION;
+            operation_scalar_integer_adder <= operation;
 
             -- FSM Control
-            adder_ctrl_fsm_int <= ENDER_STATE;
+            adder_ctrl_fsm_int <= STATE_ENDER;
           end if;
 
           -- Control Outputs
-          DATA_OUT_ENABLE <= '0';
+          data_out_enable <= '0';
 
-        when ENDER_STATE =>             -- STEP 2
+        when STATE_ENDER => -- STEP 2
 
           if (ready_scalar_integer_adder = '1') then
-            if (unsigned(index_loop) = unsigned(SIZE_IN)-unsigned(ONE_CONTROL)) then
+            if (unsigned(index_loop) = unsigned(size_in) - unsigned(ONE_CONTROL)) then
               -- Control Outputs
-              READY <= '1';
+              ready <= '1';
 
               -- Control Internal
               index_loop <= ZERO_CONTROL;
 
               -- FSM Control
-              adder_ctrl_fsm_int <= STARTER_STATE;
+              adder_ctrl_fsm_int <= STATE_STARTER;
             else
               -- Control Internal
-              index_loop <= std_logic_vector(unsigned(index_loop)+unsigned(ONE_CONTROL));
+              index_loop <= std_logic_vector(unsigned(index_loop) + unsigned(ONE_CONTROL));
 
               -- FSM Control
-              adder_ctrl_fsm_int <= INPUT_STATE;
+              adder_ctrl_fsm_int <= STATE_INPUT;
             end if;
 
             -- Data Outputs
-            DATA_OUT     <= data_out_scalar_integer_adder;
-            OVERFLOW_OUT <= overflow_out_scalar_integer_adder;
+            data_out     <= data_out_scalar_integer_adder;
+            overflow_out <= overflow_out_scalar_integer_adder;
 
             -- Control Outputs
-            DATA_OUT_ENABLE <= '1';
+            data_out_enable <= '1';
           else
             -- Control Internal
             start_scalar_integer_adder <= '0';
@@ -245,35 +258,39 @@ begin
           end if;
 
         when others =>
+
           -- FSM Control
-          adder_ctrl_fsm_int <= STARTER_STATE;
+          adder_ctrl_fsm_int <= STATE_STARTER;
+
       end case;
+
     end if;
-  end process;
+
+  end process p_control;
 
   -- SCALAR ADDER
-  scalar_integer_adder : accelerator_scalar_integer_adder
+  u_scalar_integer_adder : accelerator_scalar_integer_adder
     generic map (
       DATA_SIZE    => DATA_SIZE,
       CONTROL_SIZE => CONTROL_SIZE
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       -- CONTROL
-      START => start_scalar_integer_adder,
-      READY => ready_scalar_integer_adder,
+      start => start_scalar_integer_adder,
+      ready => ready_scalar_integer_adder,
 
-      OPERATION => operation_scalar_integer_adder,
+      operation => operation_scalar_integer_adder,
 
       -- DATA
-      DATA_A_IN => data_a_in_scalar_integer_adder,
-      DATA_B_IN => data_b_in_scalar_integer_adder,
+      data_a_in => data_a_in_scalar_integer_adder,
+      data_b_in => data_b_in_scalar_integer_adder,
 
-      DATA_OUT     => data_out_scalar_integer_adder,
-      OVERFLOW_OUT => overflow_out_scalar_integer_adder
-      );
+      data_out     => data_out_scalar_integer_adder,
+      overflow_out => overflow_out_scalar_integer_adder
+    );
 
-end architecture;
+end architecture accelerator_vector_integer_subtractor_architecture;

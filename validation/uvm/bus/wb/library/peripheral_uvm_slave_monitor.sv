@@ -2,52 +2,49 @@
 // CLASS: peripheral_uvm_slave_monitor
 ////////////////////////////////////////////////////////////////////////////////
 
+// Observe bus transfers through the slave monitor.
 class peripheral_uvm_slave_monitor extends uvm_monitor;
 
   // This property is the virtual interface needed for this component to drive
   // and view HDL signals.
-  protected virtual peripheral_uvm_if                                                   vif;
+  protected virtual peripheral_uvm_if vif;  // Virtual interface for the bus pins.
 
   // The following two unsigned integer properties are used by
   // check_addr_range() method to detect if a transaction is for this target.
-  protected int unsigned                                                                min_addr               = 16'h0000;
-  protected int unsigned                                                                max_addr               = 16'hFFFF;
+  protected int unsigned min_addr = 16'h0000;  // First address assigned to the slave.
+  protected int unsigned max_addr = 16'hFFFF;  // Last address assigned to the slave.
 
   // The following two bits are used to control whether checks and coverage are
   // done both in the monitor class and the interface.
-  bit                                                                                   checks_enable          = 1;
-  bit                                                                                   coverage_enable        = 1;
+  bit checks_enable   = 1;
+  bit coverage_enable = 1;
 
-  uvm_analysis_port #(peripheral_uvm_transfer)                                          item_collected_port;
-  uvm_blocking_peek_imp #(peripheral_uvm_transfer, peripheral_uvm_slave_monitor)        addr_ph_imp;
+  // Publish completed transactions to analysis subscribers.
+  uvm_analysis_port #(peripheral_uvm_transfer)                                   item_collected_port;
+  uvm_blocking_peek_imp #(peripheral_uvm_transfer, peripheral_uvm_slave_monitor) addr_ph_imp;
 
   // The following property holds the transaction information currently
-  // begin captured (by the collect_address_phase and data_phase methods). 
-  protected peripheral_uvm_transfer                                                     trans_collected;
+  // begin captured (by the collect_address_phase and data_phase methods).
+  protected peripheral_uvm_transfer trans_collected;  // Transaction assembled from observed bus activity.
 
   // monitor notifier that the address phase (and full item) has been collected
-  protected event                                                                       address_phase_grabbed;
+  protected event address_phase_grabbed;  // Track whether the address phase has been captured.
 
   // Events needed to trigger covergroups
-  protected event                                                                       cov_transaction;
-  protected event                                                                       cov_transaction_beat;
+  protected event cov_transaction;  // Trigger transaction-level coverage.
+  protected event cov_transaction_beat;  // Trigger coverage for one data beat.
 
   // Fields to hold trans data and wait_state.  No coverage of dynamic arrays.
-  protected bit                                                                  [31:0] addr;
-  protected bit                                                                  [31:0] data;
-  protected int unsigned                                                                wait_state;
+  protected bit          [31:0] addr;  // Monitored transfer address.
+  protected bit          [31:0] data;  // Payload byte for this transfer.
+  protected int unsigned        wait_state;  // Delay before the next response.
 
   // Transfer collected covergroup
   covergroup cov_trans;
     option.per_instance = 1;
-    trans_start_addr: coverpoint trans_collected.addr {
-      option.auto_bin_max = 16;
-    }
+    trans_start_addr: coverpoint trans_collected.addr {option.auto_bin_max = 16;}
     trans_dir: coverpoint trans_collected.read_write;
-    trans_size: coverpoint trans_collected.size {
-      bins sizes[] = {1, 2, 4, 8};
-      illegal_bins invalid_sizes = default;
-    }
+    trans_size: coverpoint trans_collected.size {bins sizes[] = {1, 2, 4, 8}; illegal_bins invalid_sizes = default;}
     trans_addrXdir : cross trans_start_addr, trans_dir;
     trans_dirXsize : cross trans_dir, trans_size;
   endgroup : cov_trans
@@ -55,17 +52,10 @@ class peripheral_uvm_slave_monitor extends uvm_monitor;
   // Transfer collected data covergroup
   covergroup cov_trans_beat;
     option.per_instance = 1;
-    beat_addr: coverpoint addr {
-      option.auto_bin_max = 16;
-    }
+    beat_addr: coverpoint addr {option.auto_bin_max = 16;}
     beat_dir: coverpoint trans_collected.read_write;
-    beat_data: coverpoint data {
-      option.auto_bin_max = 8;
-    }
-    beat_wait: coverpoint wait_state {
-      bins waits[] = {[0 : 9]};
-      bins others = {[10 : $]};
-    }
+    beat_data: coverpoint data {option.auto_bin_max = 8;}
+    beat_wait: coverpoint wait_state {bins waits[] = {[0 : 9]}; bins others = {[10 : $]};}
     beat_addrXdir : cross beat_addr, beat_dir;
     beat_addrXdata : cross beat_addr, beat_data;
   endgroup : cov_trans_beat
@@ -79,7 +69,8 @@ class peripheral_uvm_slave_monitor extends uvm_monitor;
   `uvm_component_utils_end
 
   // new - constructor
-  function new(string name, uvm_component parent = null);
+  function new(input string name,  // Instance name in the UVM hierarchy.
+               input uvm_component parent = null);
     super.new(name, parent);
     cov_trans = new();
     cov_trans.set_inst_name({get_full_name(), ".cov_trans"});
@@ -97,7 +88,8 @@ class peripheral_uvm_slave_monitor extends uvm_monitor;
   endfunction : build_phase
 
   // set the monitor's address range
-  function void set_addr_range(bit [31:0] min_addr, bit [31:0] max_addr);
+  function void set_addr_range(input bit [31:0] min_addr,  // Lower address bound.
+                               input bit [31:0] max_addr);
     this.min_addr = min_addr;
     this.max_addr = max_addr;
   endfunction : set_addr_range
@@ -114,7 +106,7 @@ class peripheral_uvm_slave_monitor extends uvm_monitor;
 
   // run phase
   virtual task run_phase(uvm_phase phase);
-    fork
+    fork : blk_collect_transactions
       collect_transactions();
     join
   endtask : run_phase
@@ -191,8 +183,9 @@ class peripheral_uvm_slave_monitor extends uvm_monitor;
 
   // check_transfer_size
   protected function void check_transfer_size();
-    assert_transfer_size :
-    assert (trans_collected.size == 1 || trans_collected.size == 2 || trans_collected.size == 4 || trans_collected.size == 8)
+    a_transfer_size :
+    assert (trans_collected.size == 1 || trans_collected.size == 2 || trans_collected.size == 4 ||
+            trans_collected.size == 8)
     else begin
       `uvm_error(get_type_name(), "Invalid transfer size!")
     end
@@ -223,7 +216,8 @@ class peripheral_uvm_slave_monitor extends uvm_monitor;
   endtask : peek
 
   virtual function void report_phase(uvm_phase phase);
-    `uvm_info(get_full_name(), $sformatf("Covergroup 'cov_trans' coverage: %2f", cov_trans.get_inst_coverage()), UVM_LOW)
+    `uvm_info(get_full_name(), $sformatf("Covergroup 'cov_trans' coverage: %2f", cov_trans.get_inst_coverage()),
+              UVM_LOW)
   endfunction
 
 endclass : peripheral_uvm_slave_monitor

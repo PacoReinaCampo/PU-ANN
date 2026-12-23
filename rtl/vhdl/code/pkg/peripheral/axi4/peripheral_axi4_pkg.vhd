@@ -40,11 +40,13 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
 
+-- Define the AXI4 interface parameters used by peripheral adapters.
 package peripheral_axi4_pkg is
 
+  -- AXI channel widths in bits.
   constant AXI_ID_WIDTH   : integer := 4;
   constant AXI_ADDR_WIDTH : integer := 32;
   constant AXI_DATA_WIDTH : integer := 32;
@@ -106,4 +108,4 @@ package peripheral_axi4_pkg is
   -- Address Test
   constant AXI_ADDRESS_TEST : std_logic_vector(31 downto 0) := X"0000000F";
 
-end peripheral_axi4_pkg;
+end package peripheral_axi4_pkg;

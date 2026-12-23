@@ -39,41 +39,36 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.computing_pkg.all;
 
-use work.computing_pkg.all;
+-- Register the bitwise NOR function across the input word.
 
 entity nor_gate is
   generic (
+    -- Set the width of each data word independently of the test values.
     DATA_SIZE : integer := 64
-    );
+  );
   port (
     -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Time the stimulus and reset sequence with the test clock.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
     -- DATA
-    DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+    -- Carry the operand bits between the stimulus and the data path.
+    data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-    DATA_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
-    );
-end entity;
+    -- Carry the result bits back to the test driver.
+    data_out : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+  );
+end entity nor_gate;
+
+-- Evaluate the gate function for the current input levels.
 
 architecture nor_gate_architecture of nor_gate is
-
-  ------------------------------------------------------------------------------
-  -- Types
-  ------------------------------------------------------------------------------
-
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
-
-  ------------------------------------------------------------------------------
-  -- Signals
-  ------------------------------------------------------------------------------
 
 begin
 
@@ -84,15 +79,18 @@ begin
   -- DATA_OUT = DATA_A_IN nor DATA_B_IN
 
   -- CONTROL
-  ctrl_fsm : process(CLK, RST)
+  -- Capture the result at the register boundary.
+  p_register_result : process (clk, rst)
   begin
-    if (RST = '0') then
-      -- Data Outputs
-      DATA_OUT <= ZERO_DATA;
-    elsif (rising_edge(CLK)) then
-      -- Data Outputs
-      DATA_OUT <= DATA_A_IN nor DATA_B_IN;
-    end if;
-  end process;
 
-end architecture;
+    if (rst = '0') then
+      -- Data Outputs
+      data_out <= ZERO_DATA;
+    elsif (rising_edge(clk)) then
+      -- Data Outputs
+      data_out <= data_a_in nor data_b_in;
+    end if;
+
+  end process p_register_result;
+
+end architecture nor_gate_architecture;

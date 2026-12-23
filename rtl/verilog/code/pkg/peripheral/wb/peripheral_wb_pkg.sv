@@ -38,26 +38,32 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Define the Wishbone interface parameters used by peripheral adapters.
 package peripheral_wb_pkg;
 
   //////////////////////////////////////////////////////////////////////////////
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
+  // Distinguish single transfers from burst cycles.
   localparam CLASSIC_CYCLE = 1'b0;
   localparam BURST_CYCLE = 1'b1;
 
+  // Transfer direction for the bus controller.
   localparam READING = 1'b0;
   localparam WRITING = 1'b1;
 
+  // Read and write request encodings.
   localparam READ = READING;
   localparam WRITE = WRITING;
 
+  // Wishbone cycle tags distinguish classic transfers and burst boundaries.
   localparam [2:0] CTI_CLASSIC = 3'b000;
   localparam [2:0] CTI_CONST_BURST = 3'b001;
   localparam [2:0] CTI_INC_BURST = 3'b010;
   localparam [2:0] CTI_END_OF_BURST = 3'b111;
 
+  // Address progression and wrap lengths for incrementing bursts.
   localparam [1:0] BTE_LINEAR = 2'd0;
   localparam [1:0] BTE_WRAP_4 = 2'd1;
   localparam [1:0] BTE_WRAP_8 = 2'd2;
@@ -67,14 +73,18 @@ package peripheral_wb_pkg;
   // Functions
   //////////////////////////////////////////////////////////////////////////////
 
+  // Classify the cycle using the Wishbone cycle type identifier.
   function automatic get_cycle_type;
+    // Cycle tag sampled with the transfer.
     input [2:0] cti;
     begin
       get_cycle_type = (cti === CTI_CLASSIC) ? CLASSIC_CYCLE : BURST_CYCLE;
     end
   endfunction
 
+  // Identify transfers that terminate a Wishbone cycle.
   function automatic wb_is_last;
+    // Cycle tag sampled with the transfer.
     input [2:0] cti;
     begin
       case (cti)
@@ -87,16 +97,21 @@ package peripheral_wb_pkg;
     end
   endfunction
 
+  // Advance a Wishbone address according to the burst and wrap settings.
   function automatic [31:0] wb_next_adr;
+    // Current address and burst control tags.
     input [31:0] adr_i;
     input [2:0] cti_i;
     input [1:0] bte_i;
 
+    // Data width in bits for the address increment.
     input integer dw;
 
-    reg     [31:0] adr;
+    // Candidate address before applying any wrap boundary.
+    reg [31:0] adr;
 
-    integer        shift;
+    // Byte offset width for one transfer.
+    integer shift;
 
     begin
       if (dw == 64) begin
@@ -123,4 +138,4 @@ package peripheral_wb_pkg;
     end
   endfunction
 
-endpackage
+endpackage : peripheral_wb_pkg

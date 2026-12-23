@@ -1,38 +1,62 @@
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.ann_model_vectors.all;
-use work.ann_model_pu_wb_data.all;
-use std.textio.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.ann_model_vectors_pkg.all;
+  use work.ann_model_pu_wb_data_pkg.all;
+  use std.textio.all;
 
 -- XSim executes the DUT and records the observed response to each request.
+
 entity ann_model_pu_wb_osvvm_testbench_trace is
-end entity;
+end entity ann_model_pu_wb_osvvm_testbench_trace;
+
+-- Drive requests in vector order and compare the completed transactions.
 
 architecture sim of ann_model_pu_wb_osvvm_testbench_trace is
-  signal clk, rst_n, start : std_logic := '0';
-  signal ready : std_logic;
-  signal request : request_t := idle;
-  signal actual : sample_t;
-  signal finished : boolean := false;
+
+  -- Synchronize requests and responses with the fixture clock.
+  signal clk      : std_logic := '0';
+  signal rst_n    : std_logic := '0';
+  signal start    : std_logic := '0';
+  signal ready    : std_logic;
+  signal request  : request_t := IDLE;
+  signal actual   : sample_t;
+  signal finished : boolean   := false;
+
 begin
-  clock_i : entity work.ann_model_pu_osvvm_clock port map (finished, clk);
-  binding_i : entity work.ann_model_pu_wb_osvvm_design
+
+  -- Stop generating clock edges when the stimulus finishes.
+  u_clock : entity work.ann_model_pu_osvvm_clock port map (finished, clk);
+
+  -- Route the stimulus and observed response through the suite adapter.
+  u_binding : entity work.ann_model_pu_wb_osvvm_design
     port map (clk, rst_n, start, request, ready, actual);
 
-  stimulus : process
+  -- Apply the test sequence and sample the response for comparison.
+  p_stimulus : process
+
     file trace : text open write_mode is "system.trace";
+
+    -- Serialize each transaction on one trace line.
     variable row : line;
+
   begin
+
     for cycle in 1 to 3 loop
+
       wait until falling_edge(clk);
+
     end loop;
-    assert ready = '0' report "READY during reset" severity failure;
+
+    -- Reject a completion while reset is asserted.
+    a_ready_during_reset : assert ready = '0' report "READY during reset" severity failure;
     rst_n <= '1';
     wait until falling_edge(clk);
-    for i in vectors'range loop
-      transact(clk, start, ready, request, vectors(i).request);
-      check_sample(i, vectors(i).expected, actual, bus_tolerance(vectors(i)));
+
+    for i in VECTORS'range loop
+
+      transact(clk, start, ready, request, VECTORS(i).request);
+      check_sample(i, VECTORS(i).expected, actual, bus_tolerance(VECTORS(i)));
       write(row, i);
       write(row, string'(" "));
       write(row, request.op);
@@ -42,85 +66,130 @@ begin
       write(row, actual.flag);
       writeline(trace, row);
       retire(clk, ready);
+
     end loop;
+
     file_close(trace);
-    report "TRACE COMPLETE " & integer'image(vectors'length) & " vectors";
+    report "TRACE COMPLETE " & integer'image(VECTORS'length) & " vectors";
     finished <= true;
     wait;
-  end process;
-end architecture;
+
+  end process p_stimulus;
+
+end architecture sim;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.ann_model_vectors.all;
-use work.ann_model_pu_wb_data.all;
-use std.textio.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.ann_model_vectors_pkg.all;
+  use work.ann_model_pu_wb_data_pkg.all;
+  use std.textio.all;
+
 library osvvm;
-use osvvm.CoveragePkg.all;
-use work.ann_model_coverage_pkg.all;
+  use osvvm.CoveragePkg.all;
+  use work.ann_model_coverage_pkg.all;
+
+-- Check PU WB OSVVM responses in vector order after releasing reset.
 
 entity ann_model_pu_wb_osvvm_testbench is
-  generic (REPLAY : boolean := false);
-end entity;
+  generic (
+    -- Select the replay path for recorded transactions.
+    REPLAY : boolean := false
+  );
+end entity ann_model_pu_wb_osvvm_testbench;
+
+-- Drive requests in vector order and compare the completed transactions.
 
 architecture sim of ann_model_pu_wb_osvvm_testbench is
-  signal clk, rst_n, start : std_logic := '0';
-  signal ready : std_logic;
-  signal request : request_t := idle;
-  signal actual : sample_t;
-  signal finished : boolean := false;
+
+  -- Synchronize requests and responses with the fixture clock.
+  signal clk      : std_logic := '0';
+  signal rst_n    : std_logic := '0';
+  signal start    : std_logic := '0';
+  signal ready    : std_logic;
+  signal request  : request_t := IDLE;
+  signal actual   : sample_t;
+  signal finished : boolean   := false;
+
 begin
-  clock_i : entity work.ann_model_pu_osvvm_clock port map (finished, clk);
-  binding_i : entity work.ann_model_pu_wb_osvvm_design
+
+  -- Stop generating clock edges when the stimulus finishes.
+  u_clock : entity work.ann_model_pu_osvvm_clock port map (finished, clk);
+
+  -- Route the stimulus and observed response through the suite adapter.
+  u_binding : entity work.ann_model_pu_wb_osvvm_design
     port map (clk, rst_n, start, request, ready, actual);
 
-  stimulus : process
-    variable coverage, functional : CoverageIDType;
+  -- Apply the test sequence and sample the response for comparison.
+  p_stimulus : process
+
     file trace : text;
-    variable row : line;
-    variable index : integer;
-    variable operation : std_logic;
-    variable observed : sample_t;
+
+    -- Compare each trace row to the expected sample and update both coverage models.
+    variable coverage   : CoverageIDType;
+    variable functional : CoverageIDType;
+    variable row        : line;
+    variable index      : integer;
+    variable operation  : std_logic;
+    variable observed   : sample_t;
+
   begin
+
     for cycle in 1 to 3 loop
+
       wait until falling_edge(clk);
+
     end loop;
-    assert ready = '0' report "READY during reset" severity failure;
-    rst_n <= '1';
+
+    -- Check that completion stays inactive throughout reset.
+    a_ready_during_reset_2 : assert ready = '0' report "READY during reset" severity failure;
+    rst_n      <= '1';
     wait until falling_edge(clk);
-    coverage := create_coverage("ann_model_pu_wb", vectors'length);
+    coverage   := create_coverage("ann_model_pu_wb", VECTORS'length);
     functional := create_cross("wb_write_error");
     -- Replay uses the real OSVVM coverage models with responses from XSim.
     if REPLAY then file_open(trace, "system.trace", read_mode); end if;
-    for i in vectors'range loop
+
+    for i in VECTORS'range loop
+
       if REPLAY then
-        assert not endfile(trace) report "Truncated XSim trace" severity failure;
+        -- Require enough recorded samples to replay this test.
+        a_truncated_xsim_trace : assert not endfile(trace) report "Truncated XSim trace" severity failure;
         readline(trace, row);
         read(row, index);
         read(row, operation);
         hread(row, observed.result);
         read(row, observed.flag);
-        assert index = i and operation = vectors(i).request.op
+        -- Match replayed transaction fields against the current request.
+        a_unexpected_xsim_transaction : assert index = i and operation = VECTORS(i).request.op
           report "Unexpected XSim transaction" severity failure;
       else
-        transact(clk, start, ready, request, vectors(i).request);
+        transact(clk, start, ready, request, VECTORS(i).request);
         operation := request.op;
-        observed := actual;
+        observed  := actual;
         retire(clk, ready);
       end if;
-      check_sample(i, vectors(i).expected, observed, bus_tolerance(vectors(i)));
+
+      check_sample(i, VECTORS(i).expected, observed, bus_tolerance(VECTORS(i)));
       ICover(coverage, i);
       sample_cross(functional, operation, observed.flag);
+
     end loop;
+
     if REPLAY then
-      assert endfile(trace) report "Extra XSim transactions" severity failure;
+      -- Require the replay and stimulus sequences to end together.
+      a_extra_xsim_transactions : assert endfile(trace) report "Extra XSim transactions" severity failure;
       file_close(trace);
     end if;
-    assert IsCovered(functional) report "Incomplete functional cross" severity failure;
-    assert IsCovered(coverage) report "Incomplete wb coverage" severity failure;
-    report "PASS ann_model_pu_wb_osvvm " & integer'image(vectors'length) & " vectors";
+
+    -- Require all targeted combinations before declaring coverage complete.
+    a_incomplete_functional_cross : assert IsCovered(functional) report "Incomplete functional cross" severity failure;
+    -- Require coverage of every configured vector index.
+    a_incomplete_wb_coverage : assert IsCovered(coverage) report "Incomplete wb coverage" severity failure;
+    report "PASS ann_model_pu_wb_osvvm " & integer'image(VECTORS'length) & " vectors";
     finished <= true;
     wait;
-  end process;
-end architecture;
+
+  end process p_stimulus;
+
+end architecture sim;

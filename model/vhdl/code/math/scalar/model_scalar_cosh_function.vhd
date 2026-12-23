@@ -39,34 +39,38 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.model_arithmetic_vhdl_pkg.all;
+  use work.model_math_vhdl_pkg.all;
+  use ieee.math_real.all;
+  use ieee.float_pkg.all;
 
-use work.model_arithmetic_vhdl_pkg.all;
-use work.model_math_vhdl_pkg.all;
-
-use ieee.math_real.all;
-use ieee.float_pkg.all;
+-- Evaluate the cosh function on scalar inputs.
+-- Sample START on the rising clock edge. READY indicates completion and RST is active low.
 
 entity model_scalar_cosh_function is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
-  port(
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+  );
+  port (
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    -- DATA
-    DATA_IN  : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
-    );
-end model_scalar_cosh_function;
+    -- Operand and result words.
+    data_in  : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_out : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+  );
+end entity model_scalar_cosh_function;
+
+-- Accept the scalar request on start and signal result availability with ready.
 
 architecture model_scalar_cosh_function_architecture of model_scalar_cosh_function is
 
@@ -74,21 +78,19 @@ architecture model_scalar_cosh_function_architecture of model_scalar_cosh_functi
   -- Types
   ------------------------------------------------------------------------------
 
-  type cosh_ctrl_fsm is (
-    STARTER_STATE,
-    ENDER_STATE
-    );
+  -- Control phases for the cosh datapath.
 
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
+  type cosh_ctrl_fsm_t is (
+    STATE_STARTER,
+    STATE_ENDER
+  );
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  signal cosh_ctrl_fsm_int : cosh_ctrl_fsm;
+  signal cosh_ctrl_fsm_int : cosh_ctrl_fsm_t;
 
 begin
 
@@ -98,47 +100,53 @@ begin
 
   -- DATA_OUT = cosh(DATA_IN)
 
-  ctrl_fsm : process (CLK, RST)
+  p_control : process (clk, rst)
   begin
-    if(RST = '0') then
-      cosh_ctrl_fsm_int <= STARTER_STATE;
+
+    if (rst = '0') then
+      cosh_ctrl_fsm_int <= STATE_STARTER;
 
       -- Data Outputs
-      DATA_OUT <= ZERO_DATA;
+      data_out <= ZERO_DATA;
 
       -- Control Outputs
-      READY <= '0';
-
-    elsif rising_edge(CLK) then
+      ready <= '0';
+    elsif rising_edge(clk) then
 
       case cosh_ctrl_fsm_int is
-        when STARTER_STATE =>
-          -- Control Outputs
-          READY <= '0';
 
-          if (START = '1') then
+        when STATE_STARTER =>
+
+          -- Control Outputs
+          ready <= '0';
+
+          if (start = '1') then
             -- FSM Control
-            cosh_ctrl_fsm_int <= ENDER_STATE;
+            cosh_ctrl_fsm_int <= STATE_ENDER;
           end if;
 
-        when ENDER_STATE =>
+        when STATE_ENDER =>
 
           -- Data Outputs
-          DATA_OUT <= function_scalar_cosh (
-            scalar_input => DATA_IN
-            );
+          data_out <= function_scalar_cosh (
+                                            scalar_input => data_in
+                                          );
 
           -- Control Outputs
-          READY <= '1';
+          ready <= '1';
 
           -- FSM Control
-          cosh_ctrl_fsm_int <= STARTER_STATE;
+          cosh_ctrl_fsm_int <= STATE_STARTER;
 
         when others =>
-          -- FSM Control
-          cosh_ctrl_fsm_int <= STARTER_STATE;
-      end case;
-    end if;
-  end process;
 
-end model_scalar_cosh_function_architecture;
+          -- FSM Control
+          cosh_ctrl_fsm_int <= STATE_STARTER;
+
+      end case;
+
+    end if;
+
+  end process p_control;
+
+end architecture model_scalar_cosh_function_architecture;

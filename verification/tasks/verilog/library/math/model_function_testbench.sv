@@ -37,11 +37,8 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the function stimulus to the selected test instances.
 module model_function_testbench;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Types
-  //////////////////////////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////////////////////////
   // Constants
@@ -51,6 +48,7 @@ module model_function_testbench;
   parameter DATA_SIZE = 64;
   parameter CONTROL_SIZE = 4;
 
+  // Dimension limits used to construct the stimulus sequences.
   parameter X = 64;
   parameter Y = 64;
   parameter N = 64;
@@ -86,29 +84,29 @@ module model_function_testbench;
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  // GLOBAL
-  wire                 CLK;
-  wire                 RST;
+  // Clock and reset for the current test.
+  wire clk;
+  wire rst;
 
   //////////////////////////////////////////////////////////////////////////////
   // SCALAR
   //////////////////////////////////////////////////////////////////////////////
 
   // SCALAR LOGISTIC
-  // CONTROL
-  wire                 start_scalar_logistic;
-  wire                 ready_scalar_logistic;
+  // Start and completion handshake for the scalar logistic test.
+  wire start_scalar_logistic;
+  wire ready_scalar_logistic;
 
-  // DATA
+  // Operands and result words for the test transaction.
   wire [DATA_SIZE-1:0] data_in_scalar_logistic;
   wire [DATA_SIZE-1:0] data_out_scalar_logistic;
 
   // SCALAR ONEPLUS
-  // CONTROL
-  wire                 start_scalar_oneplus;
-  wire                 ready_scalar_oneplus;
+  // Start and completion handshake for the scalar oneplus test.
+  wire start_scalar_oneplus;
+  wire ready_scalar_oneplus;
 
-  // DATA
+  // Operands and result words for the test transaction.
   wire [DATA_SIZE-1:0] data_in_scalar_oneplus;
   wire [DATA_SIZE-1:0] data_out_scalar_oneplus;
 
@@ -117,27 +115,29 @@ module model_function_testbench;
   //////////////////////////////////////////////////////////////////////////////
 
   // VECTOR LOGISTIC
-  // CONTROL
-  wire                 start_vector_logistic;
-  wire                 ready_vector_logistic;
+  // Start and completion handshake for the vector logistic test.
+  wire start_vector_logistic;
+  wire ready_vector_logistic;
 
-  wire                 data_in_enable_vector_logistic;
-  wire                 data_out_enable_vector_logistic;
+  // Qualify incoming samples on the sample stream.
+  wire data_in_enable_vector_logistic;
+  wire data_out_enable_vector_logistic;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] size_in_vector_logistic;
   wire [DATA_SIZE-1:0] data_in_vector_logistic;
   wire [DATA_SIZE-1:0] data_out_vector_logistic;
 
   // VECTOR ONEPLUS
-  // CONTROL
-  wire                 start_vector_oneplus;
-  wire                 ready_vector_oneplus;
+  // Start and completion handshake for the vector oneplus test.
+  wire start_vector_oneplus;
+  wire ready_vector_oneplus;
 
-  wire                 data_in_enable_vector_oneplus;
-  wire                 data_out_enable_vector_oneplus;
+  // Qualify incoming samples on the sample stream.
+  wire data_in_enable_vector_oneplus;
+  wire data_out_enable_vector_oneplus;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] size_in_vector_oneplus;
   wire [DATA_SIZE-1:0] data_in_vector_oneplus;
   wire [DATA_SIZE-1:0] data_out_vector_oneplus;
@@ -147,32 +147,34 @@ module model_function_testbench;
   //////////////////////////////////////////////////////////////////////////////
 
   // MATRIX LOGISTIC
-  // CONTROL
-  wire                 start_matrix_logistic;
-  wire                 ready_matrix_logistic;
+  // Start and completion handshake for the matrix logistic test.
+  wire start_matrix_logistic;
+  wire ready_matrix_logistic;
 
-  wire                 data_in_i_enable_matrix_logistic;
-  wire                 data_in_j_enable_matrix_logistic;
-  wire                 data_out_i_enable_matrix_logistic;
-  wire                 data_out_j_enable_matrix_logistic;
+  // Qualify incoming samples on the sample stream.
+  wire data_in_i_enable_matrix_logistic;
+  wire data_in_j_enable_matrix_logistic;
+  wire data_out_i_enable_matrix_logistic;
+  wire data_out_j_enable_matrix_logistic;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] size_i_in_matrix_logistic;
   wire [DATA_SIZE-1:0] size_j_in_matrix_logistic;
   wire [DATA_SIZE-1:0] data_in_matrix_logistic;
   wire [DATA_SIZE-1:0] data_out_matrix_logistic;
 
   // MATRIX ONEPLUS
-  // CONTROL
-  wire                 start_matrix_oneplus;
-  wire                 ready_matrix_oneplus;
+  // Start and completion handshake for the matrix oneplus test.
+  wire start_matrix_oneplus;
+  wire ready_matrix_oneplus;
 
-  wire                 data_in_i_enable_matrix_oneplus;
-  wire                 data_in_j_enable_matrix_oneplus;
-  wire                 data_out_i_enable_matrix_oneplus;
-  wire                 data_out_j_enable_matrix_oneplus;
+  // Qualify incoming samples on the sample stream.
+  wire data_in_i_enable_matrix_oneplus;
+  wire data_in_j_enable_matrix_oneplus;
+  wire data_out_i_enable_matrix_oneplus;
+  wire data_out_j_enable_matrix_oneplus;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] size_i_in_matrix_oneplus;
   wire [DATA_SIZE-1:0] size_j_in_matrix_oneplus;
   wire [DATA_SIZE-1:0] data_in_matrix_oneplus;
@@ -182,6 +184,7 @@ module model_function_testbench;
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
+  // Generate function test vectors and coordinate their transfer.
   model_function_stimulus #(
     // SYSTEM-SIZE
     .DATA_SIZE   (DATA_SIZE),
@@ -217,10 +220,10 @@ module model_function_testbench;
     .STIMULUS_ACCELERATOR_MATRIX_ONEPLUS_CASE_0 (STIMULUS_ACCELERATOR_MATRIX_ONEPLUS_CASE_0),
     .STIMULUS_ACCELERATOR_MATRIX_LOGISTIC_CASE_1(STIMULUS_ACCELERATOR_MATRIX_LOGISTIC_CASE_1),
     .STIMULUS_ACCELERATOR_MATRIX_ONEPLUS_CASE_1 (STIMULUS_ACCELERATOR_MATRIX_ONEPLUS_CASE_1)
-  ) function_stimulus (
+  ) u_function_stimulus (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .clk(clk),
+    .rst(rst),
 
     //////////////////////////////////////////////////////////////////////////////
     // STIMULUS SCALAR
@@ -228,21 +231,21 @@ module model_function_testbench;
 
     // SCALAR LOGISTIC
     // CONTROL
-    .SCALAR_LOGISTIC_START(start_scalar_logistic),
-    .SCALAR_LOGISTIC_READY(ready_scalar_logistic),
+    .scalar_logistic_start(start_scalar_logistic),
+    .scalar_logistic_ready(ready_scalar_logistic),
 
     // DATA
-    .SCALAR_LOGISTIC_DATA_IN (data_in_scalar_logistic),
-    .SCALAR_LOGISTIC_DATA_OUT(data_out_scalar_logistic),
+    .scalar_logistic_data_in (data_in_scalar_logistic),
+    .scalar_logistic_data_out(data_out_scalar_logistic),
 
     // SCALAR ONEPLUS
     // CONTROL
-    .SCALAR_ONEPLUS_START(start_scalar_oneplus),
-    .SCALAR_ONEPLUS_READY(ready_scalar_oneplus),
+    .scalar_oneplus_start(start_scalar_oneplus),
+    .scalar_oneplus_ready(ready_scalar_oneplus),
 
     // DATA
-    .SCALAR_ONEPLUS_DATA_IN (data_in_scalar_oneplus),
-    .SCALAR_ONEPLUS_DATA_OUT(data_out_scalar_oneplus),
+    .scalar_oneplus_data_in (data_in_scalar_oneplus),
+    .scalar_oneplus_data_out(data_out_scalar_oneplus),
 
     //////////////////////////////////////////////////////////////////////////////
     // STIMULUS VECTOR
@@ -250,29 +253,29 @@ module model_function_testbench;
 
     // VECTOR LOGISTIC
     // CONTROL
-    .VECTOR_LOGISTIC_START(start_vector_logistic),
-    .VECTOR_LOGISTIC_READY(ready_vector_logistic),
+    .vector_logistic_start(start_vector_logistic),
+    .vector_logistic_ready(ready_vector_logistic),
 
-    .VECTOR_LOGISTIC_DATA_IN_ENABLE (data_in_enable_vector_logistic),
-    .VECTOR_LOGISTIC_DATA_OUT_ENABLE(data_out_enable_vector_logistic),
+    .vector_logistic_data_in_enable (data_in_enable_vector_logistic),
+    .vector_logistic_data_out_enable(data_out_enable_vector_logistic),
 
     // DATA
-    .VECTOR_LOGISTIC_SIZE_IN (size_in_vector_logistic),
-    .VECTOR_LOGISTIC_DATA_IN (data_in_vector_logistic),
-    .VECTOR_LOGISTIC_DATA_OUT(data_out_vector_logistic),
+    .vector_logistic_size_in (size_in_vector_logistic),
+    .vector_logistic_data_in (data_in_vector_logistic),
+    .vector_logistic_data_out(data_out_vector_logistic),
 
     // VECTOR ONEPLUS
     // CONTROL
-    .VECTOR_ONEPLUS_START(start_vector_oneplus),
-    .VECTOR_ONEPLUS_READY(ready_vector_oneplus),
+    .vector_oneplus_start(start_vector_oneplus),
+    .vector_oneplus_ready(ready_vector_oneplus),
 
-    .VECTOR_ONEPLUS_DATA_IN_ENABLE (data_in_enable_vector_oneplus),
-    .VECTOR_ONEPLUS_DATA_OUT_ENABLE(data_out_enable_vector_oneplus),
+    .vector_oneplus_data_in_enable (data_in_enable_vector_oneplus),
+    .vector_oneplus_data_out_enable(data_out_enable_vector_oneplus),
 
     // DATA
-    .VECTOR_ONEPLUS_SIZE_IN (size_in_vector_oneplus),
-    .VECTOR_ONEPLUS_DATA_IN (data_in_vector_oneplus),
-    .VECTOR_ONEPLUS_DATA_OUT(data_out_vector_oneplus),
+    .vector_oneplus_size_in (size_in_vector_oneplus),
+    .vector_oneplus_data_in (data_in_vector_oneplus),
+    .vector_oneplus_data_out(data_out_vector_oneplus),
 
     //////////////////////////////////////////////////////////////////////////////
     // STIMULUS MATRIX
@@ -280,35 +283,35 @@ module model_function_testbench;
 
     // MATRIX LOGISTIC
     // CONTROL
-    .MATRIX_LOGISTIC_START(start_matrix_logistic),
-    .MATRIX_LOGISTIC_READY(ready_matrix_logistic),
+    .matrix_logistic_start(start_matrix_logistic),
+    .matrix_logistic_ready(ready_matrix_logistic),
 
-    .MATRIX_LOGISTIC_DATA_IN_I_ENABLE (data_in_i_enable_matrix_logistic),
-    .MATRIX_LOGISTIC_DATA_IN_J_ENABLE (data_in_j_enable_matrix_logistic),
-    .MATRIX_LOGISTIC_DATA_OUT_I_ENABLE(data_out_i_enable_matrix_logistic),
-    .MATRIX_LOGISTIC_DATA_OUT_J_ENABLE(data_out_j_enable_matrix_logistic),
+    .matrix_logistic_data_in_i_enable (data_in_i_enable_matrix_logistic),
+    .matrix_logistic_data_in_j_enable (data_in_j_enable_matrix_logistic),
+    .matrix_logistic_data_out_i_enable(data_out_i_enable_matrix_logistic),
+    .matrix_logistic_data_out_j_enable(data_out_j_enable_matrix_logistic),
 
     // DATA
-    .MATRIX_LOGISTIC_SIZE_I_IN(size_i_in_matrix_logistic),
-    .MATRIX_LOGISTIC_SIZE_J_IN(size_j_in_matrix_logistic),
-    .MATRIX_LOGISTIC_DATA_IN  (data_in_matrix_logistic),
-    .MATRIX_LOGISTIC_DATA_OUT (data_out_matrix_logistic),
+    .matrix_logistic_size_i_in(size_i_in_matrix_logistic),
+    .matrix_logistic_size_j_in(size_j_in_matrix_logistic),
+    .matrix_logistic_data_in  (data_in_matrix_logistic),
+    .matrix_logistic_data_out (data_out_matrix_logistic),
 
     // MATRIX ONEPLUS
     // CONTROL
-    .MATRIX_ONEPLUS_START(start_matrix_oneplus),
-    .MATRIX_ONEPLUS_READY(ready_matrix_oneplus),
+    .matrix_oneplus_start(start_matrix_oneplus),
+    .matrix_oneplus_ready(ready_matrix_oneplus),
 
-    .MATRIX_ONEPLUS_DATA_IN_I_ENABLE (data_in_i_enable_matrix_oneplus),
-    .MATRIX_ONEPLUS_DATA_IN_J_ENABLE (data_in_j_enable_matrix_oneplus),
-    .MATRIX_ONEPLUS_DATA_OUT_I_ENABLE(data_out_i_enable_matrix_oneplus),
-    .MATRIX_ONEPLUS_DATA_OUT_J_ENABLE(data_out_j_enable_matrix_oneplus),
+    .matrix_oneplus_data_in_i_enable (data_in_i_enable_matrix_oneplus),
+    .matrix_oneplus_data_in_j_enable (data_in_j_enable_matrix_oneplus),
+    .matrix_oneplus_data_out_i_enable(data_out_i_enable_matrix_oneplus),
+    .matrix_oneplus_data_out_j_enable(data_out_j_enable_matrix_oneplus),
 
     // DATA
-    .MATRIX_ONEPLUS_SIZE_I_IN(size_i_in_matrix_oneplus),
-    .MATRIX_ONEPLUS_SIZE_J_IN(size_j_in_matrix_oneplus),
-    .MATRIX_ONEPLUS_DATA_IN  (data_in_matrix_oneplus),
-    .MATRIX_ONEPLUS_DATA_OUT (data_out_matrix_oneplus)
+    .matrix_oneplus_size_i_in(size_i_in_matrix_oneplus),
+    .matrix_oneplus_size_j_in(size_j_in_matrix_oneplus),
+    .matrix_oneplus_data_in  (data_in_matrix_oneplus),
+    .matrix_oneplus_data_out (data_out_matrix_oneplus)
   );
 
   //////////////////////////////////////////////////////////////////////////////
@@ -319,10 +322,10 @@ module model_function_testbench;
   model_scalar_logistic_function #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) scalar_logistic_function (
+  ) u_scalar_logistic_function (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_scalar_logistic),
@@ -337,10 +340,10 @@ module model_function_testbench;
   model_scalar_oneplus_function #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) scalar_oneplus_function (
+  ) u_scalar_oneplus_function (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_scalar_oneplus),
@@ -359,10 +362,10 @@ module model_function_testbench;
   model_vector_logistic_function #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) vector_logistic_function (
+  ) u_vector_logistic_function (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_vector_logistic),
@@ -381,10 +384,10 @@ module model_function_testbench;
   model_vector_oneplus_function #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) vector_oneplus_function (
+  ) u_vector_oneplus_function (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_vector_oneplus),
@@ -407,10 +410,10 @@ module model_function_testbench;
   model_matrix_logistic_function #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) matrix_logistic_function (
+  ) u_matrix_logistic_function (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_matrix_logistic),
@@ -432,10 +435,10 @@ module model_function_testbench;
   model_matrix_oneplus_function #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) matrix_oneplus_function (
+  ) u_matrix_oneplus_function (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_matrix_oneplus),

@@ -37,12 +37,14 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Randomize operand pairs and send each transaction through the driver mailbox.
 class accelerator_generator;
-  int                    count;
-  mailbox                generator_to_driver;
+  // Count transactions in this sequence.
+  int                     count;
+  mailbox                 generator_to_driver;
   accelerator_transaction transaction;
 
-  function new(mailbox generator_to_driver);
+  function new(  /* Request mailbox. */ mailbox generator_to_driver);
     this.generator_to_driver = generator_to_driver;
   endfunction
 

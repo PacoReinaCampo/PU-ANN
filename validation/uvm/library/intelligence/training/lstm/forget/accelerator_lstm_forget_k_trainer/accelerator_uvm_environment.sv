@@ -37,34 +37,36 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Forward the agent observations to the scoreboard for independent sum checks.
 class accelerator_uvm_environment extends uvm_env;
   // Utility declaration
   `uvm_component_utils(accelerator_uvm_environment)
 
   // Agent method instantiation
-  accelerator_uvm_agent      agent;
+  accelerator_uvm_agent agent;
 
   // ScoreBoard method instantiation
   accelerator_uvm_scoreboard scoreboard;
 
   // Constructor
-  function new(string name = "environment", uvm_component parent = null);
+  function new(input string name = "environment",  // Instance name in the UVM hierarchy.
+               input uvm_component parent = null);
     super.new(name, parent);
   endfunction
 
   // Build phase
-  function void build_phase(uvm_phase phase);
+  function void build_phase(  /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
 
     // Create agent method
-    agent      = accelerator_uvm_agent::type_id::create("agent", this);
+    agent = accelerator_uvm_agent::type_id::create("agent", this);
 
     // Create scoreboard method
     scoreboard = accelerator_uvm_scoreboard::type_id::create("scoreboard", this);
   endfunction
 
   // Connect phase
-  function void connect_phase(uvm_phase phase);
+  function void connect_phase(  /* Current UVM phase. */ uvm_phase phase);
     // Connecting the driver and sequencer port
     agent.monitor.item_collect_port.connect(scoreboard.item_collect_export);
   endfunction

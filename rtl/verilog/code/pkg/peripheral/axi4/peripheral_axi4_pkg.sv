@@ -38,9 +38,11 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Define the AXI4 interface parameters used by peripheral adapters.
 package peripheral_axi4_pkg;
 
-  localparam AXI_ID_WIDTH   = 4;
+  // AXI channel widths including one strobe bit per byte.
+  localparam AXI_ID_WIDTH = 4;
   localparam AXI_ADDR_WIDTH = 32;
   localparam AXI_DATA_WIDTH = 32;
   localparam AXI_STRB_WIDTH = 4;
@@ -101,4 +103,4 @@ package peripheral_axi4_pkg;
   // Address Test
   localparam AXI_ADDRESS_TEST = 32'h0000000F;
 
-endpackage
+endpackage : peripheral_axi4_pkg

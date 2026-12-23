@@ -37,11 +37,8 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the ANN stimulus to the selected test instances.
 module model_ann_testbench;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Types
-  //////////////////////////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////////////////////////
   // Constants
@@ -51,6 +48,7 @@ module model_ann_testbench;
   parameter DATA_SIZE = 64;
   parameter CONTROL_SIZE = 4;
 
+  // Dimension limits used to construct the stimulus sequences.
   parameter X = 64;
   parameter Y = 64;
   parameter N = 64;
@@ -62,73 +60,91 @@ module model_ann_testbench;
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  // GLOBAL
-  wire                 CLK;
-  wire                 RST;
+  // Clock and reset for the current test.
+  wire clk;
+  wire rst;
 
   // CONTROLLER
-  // CONTROL
-  wire                 start_controller;
-  wire                 ready_controller;
+  // Start and completion handshake for the controller test.
+  wire start_controller;
+  wire ready_controller;
 
-  wire                 w_in_l_enable_controller;
-  wire                 w_in_x_enable_controller;
+  // Qualify incoming samples on the W stream.
+  wire w_in_l_enable_controller;
+  wire w_in_x_enable_controller;
 
-  wire                 k_in_i_enable_controller;
-  wire                 k_in_l_enable_controller;
-  wire                 k_in_k_enable_controller;
+  // Qualify incoming samples on the K stream.
+  wire k_in_i_enable_controller;
+  wire k_in_l_enable_controller;
+  wire k_in_k_enable_controller;
 
-  wire                 u_in_l_enable_controller;
-  wire                 u_in_p_enable_controller;
+  // Qualify incoming samples on the U stream.
+  wire u_in_l_enable_controller;
+  wire u_in_p_enable_controller;
 
-  wire                 b_in_enable_controller;
+  // Qualify incoming samples on the B stream.
+  wire b_in_enable_controller;
 
-  wire                 x_in_enable_controller;
+  // Qualify incoming samples on the X stream.
+  wire x_in_enable_controller;
 
-  wire                 x_out_enable_controller;
+  // Coordinate sample requests and responses on the X stream.
+  wire x_out_enable_controller;
 
-  wire                 r_in_i_enable_controller;
-  wire                 r_in_k_enable_controller;
+  // Qualify incoming samples on the R stream.
+  wire r_in_i_enable_controller;
+  wire r_in_k_enable_controller;
 
-  wire                 r_out_i_enable_controller;
-  wire                 r_out_k_enable_controller;
+  // Coordinate sample requests and responses on the R stream.
+  wire r_out_i_enable_controller;
+  wire r_out_k_enable_controller;
 
-  wire                 h_in_enable_controller;
+  // Qualify incoming samples on the H stream.
+  wire h_in_enable_controller;
 
-  wire                 w_out_l_enable_controller;
-  wire                 w_out_x_enable_controller;
+  // Coordinate sample requests and responses on the W stream.
+  wire w_out_l_enable_controller;
+  wire w_out_x_enable_controller;
 
-  wire                 k_out_i_enable_controller;
-  wire                 k_out_l_enable_controller;
-  wire                 k_out_k_enable_controller;
+  // Coordinate sample requests and responses on the K stream.
+  wire k_out_i_enable_controller;
+  wire k_out_l_enable_controller;
+  wire k_out_k_enable_controller;
 
-  wire                 u_out_l_enable_controller;
-  wire                 u_out_p_enable_controller;
+  // Coordinate sample requests and responses on the U stream.
+  wire u_out_l_enable_controller;
+  wire u_out_p_enable_controller;
 
-  wire                 b_out_enable_controller;
+  // Coordinate sample requests and responses on the B stream.
+  wire b_out_enable_controller;
 
-  wire                 h_out_enable_controller;
+  // Coordinate sample requests and responses on the H stream.
+  wire h_out_enable_controller;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] size_x_in_controller;
   wire [DATA_SIZE-1:0] size_w_in_controller;
   wire [DATA_SIZE-1:0] size_l_in_controller;
   wire [DATA_SIZE-1:0] size_r_in_controller;
 
+  // Input samples driven by the stimulus source.
   wire [DATA_SIZE-1:0] w_in_controller;
   wire [DATA_SIZE-1:0] k_in_controller;
   wire [DATA_SIZE-1:0] u_in_controller;
   wire [DATA_SIZE-1:0] b_in_controller;
 
+  // Input samples driven by the stimulus source.
   wire [DATA_SIZE-1:0] x_in_controller;
   wire [DATA_SIZE-1:0] r_in_controller;
   wire [DATA_SIZE-1:0] h_in_controller;
 
+  // Response samples returned to the test fixture.
   wire [DATA_SIZE-1:0] w_out_controller;
   wire [DATA_SIZE-1:0] k_out_controller;
   wire [DATA_SIZE-1:0] u_out_controller;
   wire [DATA_SIZE-1:0] b_out_controller;
 
+  // Response samples returned to the test fixture.
   wire [DATA_SIZE-1:0] h_out_controller;
 
   //////////////////////////////////////////////////////////////////////////////
@@ -136,87 +152,89 @@ module model_ann_testbench;
   //////////////////////////////////////////////////////////////////////////////
 
   // STIMULUS
+  // Generate ANN test vectors and coordinate their transfer.
   model_ann_stimulus #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) ann_stimulus (
+  ) u_ann_stimulus (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .clk(clk),
+    .rst(rst),
 
     // CONTROL
-    .ACCELERATOR_ann_START(start_controller),
-    .ACCELERATOR_ann_READY(ready_controller),
+    .accelerator_ann_start(start_controller),
+    .accelerator_ann_ready(ready_controller),
 
-    .ACCELERATOR_ann_W_IN_L_ENABLE(w_in_l_enable_controller),
-    .ACCELERATOR_ann_W_IN_X_ENABLE(w_in_x_enable_controller),
+    .accelerator_ann_w_in_l_enable(w_in_l_enable_controller),
+    .accelerator_ann_w_in_x_enable(w_in_x_enable_controller),
 
-    .ACCELERATOR_ann_K_IN_I_ENABLE(k_in_i_enable_controller),
-    .ACCELERATOR_ann_K_IN_L_ENABLE(k_in_l_enable_controller),
-    .ACCELERATOR_ann_K_IN_K_ENABLE(k_in_k_enable_controller),
+    .accelerator_ann_k_in_i_enable(k_in_i_enable_controller),
+    .accelerator_ann_k_in_l_enable(k_in_l_enable_controller),
+    .accelerator_ann_k_in_k_enable(k_in_k_enable_controller),
 
-    .ACCELERATOR_ann_U_IN_L_ENABLE(u_in_l_enable_controller),
-    .ACCELERATOR_ann_U_IN_P_ENABLE(u_in_p_enable_controller),
+    .accelerator_ann_u_in_l_enable(u_in_l_enable_controller),
+    .accelerator_ann_u_in_p_enable(u_in_p_enable_controller),
 
-    .ACCELERATOR_ann_B_IN_ENABLE(b_in_enable_controller),
+    .accelerator_ann_b_in_enable(b_in_enable_controller),
 
-    .ACCELERATOR_ann_X_IN_ENABLE(x_in_enable_controller),
+    .accelerator_ann_x_in_enable(x_in_enable_controller),
 
-    .ACCELERATOR_ann_X_OUT_ENABLE(x_out_enable_controller),
+    .accelerator_ann_x_out_enable(x_out_enable_controller),
 
-    .ACCELERATOR_ann_R_IN_I_ENABLE(r_in_i_enable_controller),
-    .ACCELERATOR_ann_R_IN_K_ENABLE(r_in_k_enable_controller),
+    .accelerator_ann_r_in_i_enable(r_in_i_enable_controller),
+    .accelerator_ann_r_in_k_enable(r_in_k_enable_controller),
 
-    .ACCELERATOR_ann_R_OUT_I_ENABLE(r_out_i_enable_controller),
-    .ACCELERATOR_ann_R_OUT_K_ENABLE(r_out_k_enable_controller),
+    .accelerator_ann_r_out_i_enable(r_out_i_enable_controller),
+    .accelerator_ann_r_out_k_enable(r_out_k_enable_controller),
 
-    .ACCELERATOR_ann_H_IN_ENABLE(h_in_enable_controller),
+    .accelerator_ann_h_in_enable(h_in_enable_controller),
 
-    .ACCELERATOR_ann_W_OUT_L_ENABLE(w_out_l_enable_controller),
-    .ACCELERATOR_ann_W_OUT_X_ENABLE(w_out_x_enable_controller),
+    .accelerator_ann_w_out_l_enable(w_out_l_enable_controller),
+    .accelerator_ann_w_out_x_enable(w_out_x_enable_controller),
 
-    .ACCELERATOR_ann_K_OUT_I_ENABLE(k_out_i_enable_controller),
-    .ACCELERATOR_ann_K_OUT_L_ENABLE(k_out_l_enable_controller),
-    .ACCELERATOR_ann_K_OUT_K_ENABLE(k_out_k_enable_controller),
+    .accelerator_ann_k_out_i_enable(k_out_i_enable_controller),
+    .accelerator_ann_k_out_l_enable(k_out_l_enable_controller),
+    .accelerator_ann_k_out_k_enable(k_out_k_enable_controller),
 
-    .ACCELERATOR_ann_U_OUT_L_ENABLE(u_out_l_enable_controller),
-    .ACCELERATOR_ann_U_OUT_P_ENABLE(u_out_p_enable_controller),
+    .accelerator_ann_u_out_l_enable(u_out_l_enable_controller),
+    .accelerator_ann_u_out_p_enable(u_out_p_enable_controller),
 
-    .ACCELERATOR_ann_B_OUT_ENABLE(b_out_enable_controller),
+    .accelerator_ann_b_out_enable(b_out_enable_controller),
 
-    .ACCELERATOR_ann_H_OUT_ENABLE(h_out_enable_controller),
+    .accelerator_ann_h_out_enable(h_out_enable_controller),
 
     // DATA
-    .ACCELERATOR_ann_SIZE_X_IN(size_x_in_controller),
-    .ACCELERATOR_ann_SIZE_W_IN(size_w_in_controller),
-    .ACCELERATOR_ann_SIZE_L_IN(size_l_in_controller),
-    .ACCELERATOR_ann_SIZE_R_IN(size_r_in_controller),
+    .accelerator_ann_size_x_in(size_x_in_controller),
+    .accelerator_ann_size_w_in(size_w_in_controller),
+    .accelerator_ann_size_l_in(size_l_in_controller),
+    .accelerator_ann_size_r_in(size_r_in_controller),
 
-    .ACCELERATOR_ann_W_IN(w_in_controller),
-    .ACCELERATOR_ann_K_IN(k_in_controller),
-    .ACCELERATOR_ann_U_IN(u_in_controller),
-    .ACCELERATOR_ann_B_IN(b_in_controller),
+    .accelerator_ann_w_in(w_in_controller),
+    .accelerator_ann_k_in(k_in_controller),
+    .accelerator_ann_u_in(u_in_controller),
+    .accelerator_ann_b_in(b_in_controller),
 
-    .ACCELERATOR_ann_X_IN(x_in_controller),
-    .ACCELERATOR_ann_R_IN(r_in_controller),
-    .ACCELERATOR_ann_H_IN(h_in_controller),
+    .accelerator_ann_x_in(x_in_controller),
+    .accelerator_ann_r_in(r_in_controller),
+    .accelerator_ann_h_in(h_in_controller),
 
-    .ACCELERATOR_ann_W_OUT(w_out_controller),
-    .ACCELERATOR_ann_K_OUT(k_out_controller),
-    .ACCELERATOR_ann_U_OUT(u_out_controller),
-    .ACCELERATOR_ann_B_OUT(b_out_controller),
+    .accelerator_ann_w_out(w_out_controller),
+    .accelerator_ann_k_out(k_out_controller),
+    .accelerator_ann_u_out(u_out_controller),
+    .accelerator_ann_b_out(b_out_controller),
 
-    .ACCELERATOR_ann_H_OUT(h_out_controller)
+    .accelerator_ann_h_out(h_out_controller)
   );
 
   // CONTROLLER
+  // Exercise the reference controller through its stream handshakes.
   model_controller #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) model_controller_i (
+  ) u_model_controller (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_controller),

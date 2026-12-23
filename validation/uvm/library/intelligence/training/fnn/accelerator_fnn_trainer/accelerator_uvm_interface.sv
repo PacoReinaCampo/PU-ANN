@@ -37,7 +37,9 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Expose the clock, reset, byte operands and extended sum to UVM components.
 interface accelerator_design_if (
+  // Clock and reset for the current test.
   input logic clk,
   input logic rst
 );
@@ -46,5 +48,6 @@ interface accelerator_design_if (
   logic [7:0] ip1;
   logic [7:0] ip2;
 
+  // Output samples from the design under test.
   logic [8:0] out;
 endinterface

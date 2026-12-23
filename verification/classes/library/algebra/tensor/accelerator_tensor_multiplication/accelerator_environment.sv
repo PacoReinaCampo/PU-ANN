@@ -37,19 +37,23 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Run the agent and scoreboard concurrently and wait for every requested comparison.
 class accelerator_environment;
+  // Coordinates the bus driver, sequencer and monitor.
   accelerator_agent      agent;
   accelerator_scoreboard scoreboard;
 
-  mailbox               monitor_to_scoreboard;
-  function new(virtual peripheral_design_if vif);
+  // Forward collected samples to the scoreboard through a mailbox.
+  mailbox monitor_to_scoreboard;
+  function new(  /* Interface handle. */ virtual peripheral_design_if vif);
     monitor_to_scoreboard = new();
     agent                 = new(vif, monitor_to_scoreboard);
     scoreboard            = new(monitor_to_scoreboard);
   endfunction
 
+  // Execute the component transaction loop.
   task run();
-    fork
+    fork : blk_run_checks
       agent.run();
       scoreboard.run();
     join_any

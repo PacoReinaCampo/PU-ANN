@@ -37,44 +37,34 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture one input bit in the output register.
 module bit_gate (
-  // GLOBAL
-  input CLK,
-  input RST,
+  // Clock and reset for the current test.
+  input clk,
+  input rst,
 
-  // DATA
-  input DATA_IN,
+  // Input operand words for this transaction.
+  input data_in,
 
-  output reg DATA_OUT
+  // Response words produced by the design.
+  output reg data_out
 );
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Types
-  //////////////////////////////////////////////////////////////////////////////
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Signals
-  //////////////////////////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  // DATA_OUT = DATA_IN
+  // data_out = data_in
 
   // CONTROL
-  always @(posedge CLK or posedge RST) begin
-    if(RST == 1'b0) begin
+  // The original sensitivity includes reset release. Preserve the low-level reset test.
+  always @(posedge clk or posedge rst) begin : p_register_result
+    if (rst == 1'b0) begin
       // Data Outputs
-      DATA_OUT <= 1'b0;
-    end
-    else begin
+      data_out <= 1'b0;
+    end else begin
       // Data Outputs
-      DATA_OUT <= DATA_IN;
+      data_out <= data_in;
     end
   end
 

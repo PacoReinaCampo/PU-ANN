@@ -38,10 +38,12 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Define the BackBone interface parameters used by peripheral adapters.
 package peripheral_bb_pkg;
 
+  // Bus dimensions and addressable memory capacity.
   localparam AW = 14;
   localparam DW = 16;
   localparam [31:0] MEMORY_SIZE = 32'h00008000;
 
-endpackage
+endpackage : peripheral_bb_pkg

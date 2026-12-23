@@ -39,111 +39,133 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.accelerator_arithmetic_vhdl_pkg.all;
+  use work.accelerator_core_vhdl_pkg.all;
 
-use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_core_vhdl_pkg.all;
+-- Differentiate successive vector samples in time order, starting with a zero derivative.
+-- Sample START on the rising clock edge. READY indicates completion and RST is active low.
+-- CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 
 entity accelerator_trainer_vector_differentiation is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
+  );
   port (
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    X_IN_T_ENABLE : in std_logic;       -- for t in 0 to T-1
-    X_IN_L_ENABLE : in std_logic;       -- for l in 0 to L-1
+    x_in_t_enable : in    std_logic; -- for t in 0 to T-1
+    x_in_l_enable : in    std_logic; -- for l in 0 to L-1
 
-    X_OUT_T_ENABLE : out std_logic;     -- for t in 0 to T-1
-    X_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+    x_out_t_enable : out   std_logic; -- for t in 0 to T-1
+    x_out_l_enable : out   std_logic; -- for l in 0 to L-1
 
-    Y_OUT_T_ENABLE : out std_logic;     -- for l in 0 to T-1
-    Y_OUT_L_ENABLE : out std_logic;     -- for l in 0 to L-1
+    y_out_t_enable : out   std_logic; -- for l in 0 to T-1
+    y_out_l_enable : out   std_logic; -- for l in 0 to L-1
 
-    -- DATA
-    SIZE_T_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_L_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths.
+    size_t_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_l_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
-    LENGTH_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+    -- Length parameter at the datapath width.
+    length_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-    X_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+    -- Input sample for the current step.
+    x_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-    Y_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
-    );
-end entity;
+    -- Network output sample.
+    y_out : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+  );
+end entity accelerator_trainer_vector_differentiation;
+
+-- Compare consecutive frames while retaining samples for the next update.
 
 architecture accelerator_trainer_vector_differentiation_architecture of accelerator_trainer_vector_differentiation is
+
   -- L varies fastest. Only the preceding time slice is needed.
-  constant MAX_DIM  : positive := 2**CONTROL_SIZE-1;
+  constant MAX_DIM  : positive := 2 ** CONTROL_SIZE - 1;
   constant CAPACITY : positive := MAX_DIM;
-  type frame_buffer is array (0 to CAPACITY-1) of ann_word;
-  signal history : frame_buffer;
-  signal scale : ann_word;
-  signal frames : natural range 0 to MAX_DIM;
-  signal span, slot : natural range 0 to CAPACITY;
-  signal active, first_frame : boolean;
+
+  -- Sample history retained between frames.
+
+  type frame_buffer_t is array(0 to CAPACITY - 1) of ann_word_t;
+
+  -- Sample history and first-frame tracking.
+  signal history     : frame_buffer_t;
+  signal scale       : ann_word_t;
+  signal frames      : natural range 0 to MAX_DIM;
+  signal span        : natural range 0 to CAPACITY;
+  signal slot        : natural range 0 to CAPACITY;
+  signal active      : boolean;
+  signal first_frame : boolean;
+
 begin
-  process (CLK, RST)
+
+  -- Retain the previous sample while computing the change between frames.
+  p_differentiate : process (clk, rst)
   begin
-    if RST = '0' then
-      active <= false;
-      READY <= '0';
-      X_OUT_T_ENABLE <= '0';
-      X_OUT_L_ENABLE <= '0';
-      Y_OUT_T_ENABLE <= '0';
-      Y_OUT_L_ENABLE <= '0';
-      Y_OUT <= ZERO_DATA;
-    elsif rising_edge(CLK) then
-      READY <= '0';
-      Y_OUT_T_ENABLE <= '0';
-      Y_OUT_L_ENABLE <= '0';
+
+    if rst = '0' then
+      active         <= false;
+      ready          <= '0';
+      x_out_t_enable <= '0';
+      x_out_l_enable <= '0';
+      y_out_t_enable <= '0';
+      y_out_l_enable <= '0';
+      y_out          <= ZERO_DATA;
+    elsif rising_edge(clk) then
+      ready          <= '0';
+      y_out_t_enable <= '0';
+      y_out_l_enable <= '0';
       if not active then
-        if START = '1' then
-          if unsigned(SIZE_T_IN) = 0 or unsigned(SIZE_L_IN) = 0 then
-            READY <= '1';
+        if start = '1' then
+          if unsigned(size_t_in) = 0 or unsigned(size_l_in) = 0 then
+            ready <= '1';
           else
-            frames <= to_integer(unsigned(SIZE_T_IN));
-            span <= to_integer(unsigned(SIZE_L_IN));
-            scale <= LENGTH_IN;
-            first_frame <= true;
-            slot <= 0;
-            active <= true;
-            X_OUT_T_ENABLE <= '1';
-            X_OUT_L_ENABLE <= '1';
+            frames         <= to_integer(unsigned(size_t_in));
+            span           <= to_integer(unsigned(size_l_in));
+            scale          <= length_in;
+            first_frame    <= true;
+            slot           <= 0;
+            active         <= true;
+            x_out_t_enable <= '1';
+            x_out_l_enable <= '1';
           end if;
         end if;
-      elsif X_IN_L_ENABLE = '1' and (slot /= 0 or X_IN_T_ENABLE = '1') then
-        history(slot) <= X_IN;
+      elsif x_in_l_enable = '1' and (slot /= 0 or x_in_t_enable = '1') then
+        history(slot) <= x_in;
         if first_frame then
-          Y_OUT <= ZERO_DATA;
+          y_out <= ZERO_DATA;
         else
-          Y_OUT <= fp_mul(fp_sub(X_IN, history(slot)), scale);
+          y_out <= fp_mul(fp_sub(x_in, history(slot)), scale);
         end if;
-        Y_OUT_T_ENABLE <= '1' when slot = 0 else '0';
-        Y_OUT_L_ENABLE <= '1';
-        X_OUT_T_ENABLE <= '1' when slot + 1 = span and frames > 1 else '0';
+        y_out_t_enable <= '1' when slot = 0 else '0';
+        y_out_l_enable <= '1';
+        x_out_t_enable <= '1' when slot + 1 = span and frames > 1 else '0';
         if slot + 1 = span then
           first_frame <= false;
-          slot <= 0;
-          frames <= frames - 1;
+          slot        <= 0;
+          frames      <= frames - 1;
           if frames = 1 then
-            active <= false;
-            READY <= '1';
-            X_OUT_L_ENABLE <= '0';
+            active         <= false;
+            ready          <= '1';
+            x_out_l_enable <= '0';
           end if;
         else
           slot <= slot + 1;
         end if;
       end if;
     end if;
-  end process;
 
-end architecture;
+  end process p_differentiate;
+
+end architecture accelerator_trainer_vector_differentiation_architecture;

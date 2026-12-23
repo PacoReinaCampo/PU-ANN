@@ -37,17 +37,22 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Capture operands and their registered result on consecutive rising edges.
 class accelerator_monitor;
+  // Shared interface for driving requests and sampling responses.
   virtual peripheral_design_if vif;
-  mailbox        monitor_to_scoreboard;
+  mailbox                      monitor_to_scoreboard;
 
-  function new(mailbox monitor_to_scoreboard, virtual peripheral_design_if vif);
+  function new(input mailbox monitor_to_scoreboard,  // Transactions observed by the monitor.
+               input virtual peripheral_design_if vif);
     this.vif                   = vif;
     this.monitor_to_scoreboard = monitor_to_scoreboard;
   endfunction
 
+  // Execute the component transaction loop.
   task run;
     forever begin
+      // Retain sampled fields until a transaction is complete.
       accelerator_transaction monitor_transaction;
       wait (!vif.rst);
       @(posedge vif.clk);

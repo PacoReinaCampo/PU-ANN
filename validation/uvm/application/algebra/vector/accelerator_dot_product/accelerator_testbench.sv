@@ -37,16 +37,21 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Drive the registered adder and capture its clock, reset and operands for waveform inspection.
 module accelerator_testbench;
-  reg        clk;
-  reg        rst;
+  // Clock and reset for the current test.
+  reg clk;
+  reg rst;
 
-  reg  [7:0] ip1;
-  reg  [7:0] ip2;
+  // Switch input and output transaction fields.
+  reg [7:0] ip1;
+  reg [7:0] ip2;
 
+  // Output samples from the design under test.
   wire [8:0] out;
 
-  accelerator_design dut (
+  // Connect the design under test to the stimulus and response signals.
+  accelerator_design u_dut (
     .clk(clk),
     .rst(rst),
 
@@ -56,9 +61,13 @@ module accelerator_testbench;
     .out(out)
   );
 
-  always #1 clk = ~clk;
+  // Toggle the simulation clock at each half-period.
+  always begin : p_clock
+    #1 clk = ~clk;
+  end
 
-  initial begin
+  // Record waveforms for post-simulation inspection.
+  initial begin : p_wave_dump
     // Dump waves
     $dumpfile("system.vcd");
     $dumpvars(0, accelerator_testbench);

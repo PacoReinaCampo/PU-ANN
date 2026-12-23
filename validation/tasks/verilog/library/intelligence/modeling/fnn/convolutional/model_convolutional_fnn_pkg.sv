@@ -37,11 +37,8 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Declare the convolutional FNN test data and stimulus interface.
 package model_convolutional_fnn_pkg;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Types
-  //////////////////////////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////////////////////////
   // Constants
@@ -51,6 +48,7 @@ package model_convolutional_fnn_pkg;
   parameter DATA_SIZE = 64;
   parameter CONTROL_SIZE = 4;
 
+  // Dimension limits used to construct the stimulus sequences.
   parameter X = 64;
   parameter Y = 64;
   parameter N = 64;

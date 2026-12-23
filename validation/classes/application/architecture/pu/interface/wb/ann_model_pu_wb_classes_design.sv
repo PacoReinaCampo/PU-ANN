@@ -1,8 +1,25 @@
 // Bind the shared tasks/verilog/application/architecture/pu/interface/wb fixture to the classes virtual interface.
-module ann_model_pu_wb_classes_design (ann_model_if vif);
-  ann_model_pu_classes_monitor monitor_i (vif.clk, vif.rst_n, vif.start, vif.ready);
-  ann_model_pu_wb_design fixture (
-    .clk(vif.clk), .rst_n(vif.rst_n), .start(vif.start), .op(vif.op),
-    .a(vif.a), .b(vif.b), .ready(vif.ready), .result(vif.result), .flag(vif.flag)
+module ann_model_pu_wb_classes_design (
+  // Shared interface for driving requests and sampling responses.
+  ann_model_if vif
+);
+  // Observe bus transfers independently of command generation.
+  ann_model_pu_classes_monitor u_monitor (
+    vif.clk,
+    vif.rst_n,
+    vif.start,
+    vif.ready
+  );
+  // Apply interface requests to the selected design and return sampled responses.
+  ann_model_pu_wb_design u_fixture (
+    .clk   (vif.clk),
+    .rst_n (vif.rst_n),
+    .start (vif.start),
+    .op    (vif.op),
+    .a     (vif.a),
+    .b     (vif.b),
+    .ready (vif.ready),
+    .result(vif.result),
+    .flag  (vif.flag)
   );
 endmodule

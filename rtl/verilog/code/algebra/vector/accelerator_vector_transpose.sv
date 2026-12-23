@@ -37,46 +37,50 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Preserve the original dot-product interface, including its full-width sample count.
 module accelerator_vector_transpose #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
+  // Rising-edge clock and active-low reset.
   input CLK,
   input RST,
 
-  // CONTROL
-  input      START,
+  // START requests an operation and READY indicates completion.
+  input       START,
   output wire READY,
 
+  // Qualify incoming samples for the active stream dimensions.
   input DATA_A_IN_ENABLE,
   input DATA_B_IN_ENABLE,
 
+  // Coordinate outgoing transfers along the active stream dimensions.
   output wire DATA_OUT_ENABLE,
 
-  // DATA
-  input      [DATA_SIZE-1:0] LENGTH_IN,
-  input      [   DATA_SIZE-1:0] DATA_A_IN,
-  input      [   DATA_SIZE-1:0] DATA_B_IN,
-  output wire [   DATA_SIZE-1:0] DATA_OUT
+  // Dimension limits and data words for the active streams.
+  input       [DATA_SIZE-1:0] LENGTH_IN,
+  input       [DATA_SIZE-1:0] DATA_A_IN,
+  input       [DATA_SIZE-1:0] DATA_B_IN,
+  output wire [DATA_SIZE-1:0] DATA_OUT
 );
 
   // The legacy name denotes a running dot product with a full-width length.
   accelerator_dot_product #(
-    .DATA_SIZE(DATA_SIZE),
+    .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(DATA_SIZE)
-  ) dot_product (
-    .CLK(CLK),
-    .RST(RST),
-    .START(START),
-    .READY(READY),
+  ) u_dot_product (
+    .CLK             (CLK),
+    .RST             (RST),
+    .START           (START),
+    .READY           (READY),
     .DATA_A_IN_ENABLE(DATA_A_IN_ENABLE),
     .DATA_B_IN_ENABLE(DATA_B_IN_ENABLE),
-    .DATA_OUT_ENABLE(DATA_OUT_ENABLE),
-    .LENGTH_IN(LENGTH_IN),
-    .DATA_A_IN(DATA_A_IN),
-    .DATA_B_IN(DATA_B_IN),
-    .DATA_OUT(DATA_OUT)
+    .DATA_OUT_ENABLE (DATA_OUT_ENABLE),
+    .LENGTH_IN       (LENGTH_IN),
+    .DATA_A_IN       (DATA_A_IN),
+    .DATA_B_IN       (DATA_B_IN),
+    .DATA_OUT        (DATA_OUT)
   );
 
-endmodule
+endmodule : accelerator_vector_transpose

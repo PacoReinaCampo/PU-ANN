@@ -37,29 +37,36 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Evaluate the exponentiator function on matrix inputs.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
+// CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 module accelerator_matrix_exponentiator_function #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
+  // Rising-edge clock and active-low reset.
   input CLK,
   input RST,
 
-  // CONTROL
+  // START requests an operation and READY indicates completion.
   input      START,
   output reg READY,
 
+  // Qualify incoming samples for the active stream dimensions.
   input DATA_IN_I_ENABLE,
   input DATA_IN_J_ENABLE,
 
+  // Coordinate outgoing transfers along the active stream dimensions.
   output reg DATA_OUT_I_ENABLE,
   output reg DATA_OUT_J_ENABLE,
 
-  // DATA
+  // Dimension limits and data words for the active streams.
   input [CONTROL_SIZE-1:0] SIZE_I_IN,
   input [CONTROL_SIZE-1:0] SIZE_J_IN,
   input [   DATA_SIZE-1:0] DATA_IN,
 
+  // Result word for the current operation.
   output reg [DATA_SIZE-1:0] DATA_OUT
 );
 
@@ -70,39 +77,38 @@ module accelerator_matrix_exponentiator_function #(
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
+  // State encoding for the exponentiator sequencer.
   typedef enum logic [2:0] {
-    STARTER_STATE,
-    INPUT_I_STATE,
-    INPUT_J_STATE,
-    ENDER_I_STATE,
-    ENDER_J_STATE
-  } exponentiator_ctrl_fsm;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
+    STATE_STARTER,
+    STATE_INPUT_I,
+    STATE_INPUT_J,
+    STATE_ENDER_I,
+    STATE_ENDER_J
+  } exponentiator_ctrl_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
   // Finite State Machine
-  exponentiator_ctrl_fsm                    exponentiator_ctrl_fsm_int;
+  exponentiator_ctrl_fsm_t exponentiator_ctrl_fsm_int;
 
   // Data Internal
-  reg                    [CONTROL_SIZE-1:0] index_i_loop;
-  reg                    [CONTROL_SIZE-1:0] index_j_loop;
+  reg [CONTROL_SIZE-1:0] index_i_loop;
+  reg [CONTROL_SIZE-1:0] index_j_loop;
 
   // SCALAR EXPONENTIATOR
-  // CONTROL
-  reg                                       start_scalar_exponentiator_function;
-  wire                                      ready_scalar_exponentiator_function;
+  // Launch an element operation on the exponentiator function.
+  reg  start_scalar_exponentiator_function;
+  // Completion from the exponentiator function.
+  wire ready_scalar_exponentiator_function;
 
-  // DATA
-  reg                    [   DATA_SIZE-1:0] data_in_scalar_exponentiator_function;
-  reg                    [   DATA_SIZE-1:0] data_b_in_scalar_exponentiator_function;
+  // Operand storage for the exponentiator function.
+  reg [DATA_SIZE-1:0] data_in_scalar_exponentiator_function;
+  reg [DATA_SIZE-1:0] data_b_in_scalar_exponentiator_function;
 
-  wire                   [   DATA_SIZE-1:0] data_out_scalar_exponentiator_function;
+  // Result from the exponentiator function.
+  wire [DATA_SIZE-1:0] data_out_scalar_exponentiator_function;
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
@@ -110,46 +116,46 @@ module accelerator_matrix_exponentiator_function #(
 
   // DATA_OUT = exponentiator(DATA_IN)
 
-  // CONTROL
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  // Advance the operation state and coordinate data transfers on each clock edge.
+  always @(posedge CLK or negedge RST) begin : p_control
     if (RST == 1'b0) begin
-      exponentiator_ctrl_fsm_int <= STARTER_STATE;
+      exponentiator_ctrl_fsm_int <= STATE_STARTER;
 
       // Data Outputs
-      DATA_OUT                              <= ZERO_DATA;
+      DATA_OUT <= ZERO_DATA;
 
       // Control Outputs
-      READY                                 <= 1'b0;
+      READY <= 1'b0;
 
-      DATA_OUT_I_ENABLE                     <= 1'b0;
-      DATA_OUT_J_ENABLE                     <= 1'b0;
+      DATA_OUT_I_ENABLE <= 1'b0;
+      DATA_OUT_J_ENABLE <= 1'b0;
 
       // Control Internal
-      start_scalar_exponentiator_function   <= 1'b0;
+      start_scalar_exponentiator_function <= 1'b0;
 
-      index_i_loop                          <= ZERO_CONTROL;
-      index_j_loop                          <= ZERO_CONTROL;
+      index_i_loop <= ZERO_CONTROL;
+      index_j_loop <= ZERO_CONTROL;
 
       // Data Internal
       data_in_scalar_exponentiator_function <= ZERO_DATA;
 
     end else begin
       case (exponentiator_ctrl_fsm_int)
-        STARTER_STATE: begin  // STEP 0
+        STATE_STARTER: begin  // STEP 0
           // Control Outputs
           READY <= 1'b0;
 
           if (START == 1'b1) begin
             // Control Outputs
-            DATA_OUT_I_ENABLE          <= 1'b1;
-            DATA_OUT_J_ENABLE          <= 1'b1;
+            DATA_OUT_I_ENABLE <= 1'b1;
+            DATA_OUT_J_ENABLE <= 1'b1;
 
             // Assignations
-            index_i_loop               <= ZERO_CONTROL;
-            index_j_loop               <= ZERO_CONTROL;
+            index_i_loop <= ZERO_CONTROL;
+            index_j_loop <= ZERO_CONTROL;
 
             // FSM Control
-            exponentiator_ctrl_fsm_int <= INPUT_I_STATE;
+            exponentiator_ctrl_fsm_int <= STATE_INPUT_I;
           end else begin
             // Control Outputs
             DATA_OUT_I_ENABLE <= 1'b0;
@@ -157,20 +163,20 @@ module accelerator_matrix_exponentiator_function #(
           end
 
         end
-        INPUT_I_STATE: begin  // STEP 1
+        STATE_INPUT_I: begin  // STEP 1
 
           if ((DATA_IN_I_ENABLE == 1'b1) && (DATA_IN_J_ENABLE == 1'b1)) begin
             // Data Inputs
             data_in_scalar_exponentiator_function <= DATA_IN;
 
             // Control Internal
-            start_scalar_exponentiator_function   <= 1'b1;
+            start_scalar_exponentiator_function <= 1'b1;
 
             // FSM Control
             if (index_j_loop == SIZE_J_IN - ONE_CONTROL) begin
-              exponentiator_ctrl_fsm_int <= ENDER_I_STATE;
+              exponentiator_ctrl_fsm_int <= STATE_ENDER_I;
             end else begin
-              exponentiator_ctrl_fsm_int <= ENDER_J_STATE;
+              exponentiator_ctrl_fsm_int <= STATE_ENDER_J;
             end
           end
 
@@ -179,20 +185,20 @@ module accelerator_matrix_exponentiator_function #(
           DATA_OUT_J_ENABLE <= 1'b0;
 
         end
-        INPUT_J_STATE: begin  // STEP 2
+        STATE_INPUT_J: begin  // STEP 2
 
           if (DATA_IN_J_ENABLE == 1'b1) begin
             // Data Inputs
             data_in_scalar_exponentiator_function <= DATA_IN;
 
             // Control Internal
-            start_scalar_exponentiator_function   <= 1'b1;
+            start_scalar_exponentiator_function <= 1'b1;
 
             // FSM Control
             if (index_j_loop == SIZE_J_IN - ONE_CONTROL) begin
-              exponentiator_ctrl_fsm_int <= ENDER_I_STATE;
+              exponentiator_ctrl_fsm_int <= STATE_ENDER_I;
             end else begin
-              exponentiator_ctrl_fsm_int <= ENDER_J_STATE;
+              exponentiator_ctrl_fsm_int <= STATE_ENDER_J;
             end
           end
 
@@ -200,39 +206,39 @@ module accelerator_matrix_exponentiator_function #(
           DATA_OUT_J_ENABLE <= 1'b0;
 
         end
-        ENDER_I_STATE: begin  // STEP 3
+        STATE_ENDER_I: begin  // STEP 3
 
           if (ready_scalar_exponentiator_function == 1'b1) begin
             if ((index_i_loop == SIZE_I_IN - ONE_CONTROL) && (index_j_loop == SIZE_J_IN - ONE_CONTROL)) begin
               // Data Outputs
-              DATA_OUT                   <= data_out_scalar_exponentiator_function;
+              DATA_OUT <= data_out_scalar_exponentiator_function;
 
               // Control Outputs
-              DATA_OUT_I_ENABLE          <= 1'b1;
-              DATA_OUT_J_ENABLE          <= 1'b1;
+              DATA_OUT_I_ENABLE <= 1'b1;
+              DATA_OUT_J_ENABLE <= 1'b1;
 
-              READY                      <= 1'b1;
+              READY <= 1'b1;
 
               // Control Internal
-              index_i_loop               <= ZERO_CONTROL;
-              index_j_loop               <= ZERO_CONTROL;
+              index_i_loop <= ZERO_CONTROL;
+              index_j_loop <= ZERO_CONTROL;
 
               // FSM Control
-              exponentiator_ctrl_fsm_int <= STARTER_STATE;
+              exponentiator_ctrl_fsm_int <= STATE_STARTER;
             end else if ((index_i_loop < SIZE_I_IN - ONE_CONTROL) && (index_j_loop == SIZE_J_IN - ONE_CONTROL)) begin
               // Data Outputs
-              DATA_OUT                   <= data_out_scalar_exponentiator_function;
+              DATA_OUT <= data_out_scalar_exponentiator_function;
 
               // Control Outputs
-              DATA_OUT_I_ENABLE          <= 1'b1;
-              DATA_OUT_J_ENABLE          <= 1'b1;
+              DATA_OUT_I_ENABLE <= 1'b1;
+              DATA_OUT_J_ENABLE <= 1'b1;
 
               // Control Internal
-              index_i_loop               <= index_i_loop + ONE_CONTROL;
-              index_j_loop               <= ZERO_CONTROL;
+              index_i_loop <= index_i_loop + ONE_CONTROL;
+              index_j_loop <= ZERO_CONTROL;
 
               // FSM Control
-              exponentiator_ctrl_fsm_int <= INPUT_I_STATE;
+              exponentiator_ctrl_fsm_int <= STATE_INPUT_I;
             end
           end else begin
             // Control Internal
@@ -240,21 +246,21 @@ module accelerator_matrix_exponentiator_function #(
           end
 
         end
-        ENDER_J_STATE: begin  // STEP 3
+        STATE_ENDER_J: begin  // STEP 3
 
           if (ready_scalar_exponentiator_function == 1'b1) begin
             if (index_j_loop < SIZE_J_IN - ONE_CONTROL) begin
               // Data Outputs
-              DATA_OUT                   <= data_out_scalar_exponentiator_function;
+              DATA_OUT <= data_out_scalar_exponentiator_function;
 
               // Control Outputs
-              DATA_OUT_J_ENABLE          <= 1'b1;
+              DATA_OUT_J_ENABLE <= 1'b1;
 
               // Control Internal
-              index_j_loop               <= index_j_loop + ONE_CONTROL;
+              index_j_loop <= index_j_loop + ONE_CONTROL;
 
               // FSM Control
-              exponentiator_ctrl_fsm_int <= INPUT_J_STATE;
+              exponentiator_ctrl_fsm_int <= STATE_INPUT_J;
             end
           end else begin
             // Control Internal
@@ -264,7 +270,7 @@ module accelerator_matrix_exponentiator_function #(
         end
         default: begin
           // FSM Control
-          exponentiator_ctrl_fsm_int <= STARTER_STATE;
+          exponentiator_ctrl_fsm_int <= STATE_STARTER;
         end
       endcase
     end
@@ -274,7 +280,7 @@ module accelerator_matrix_exponentiator_function #(
   accelerator_scalar_exponentiator_function #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) scalar_exponentiator_function (
+  ) u_scalar_exponentiator_function (
     // GLOBAL
     .CLK(CLK),
     .RST(RST),
@@ -288,4 +294,4 @@ module accelerator_matrix_exponentiator_function #(
     .DATA_OUT(data_out_scalar_exponentiator_function)
   );
 
-endmodule
+endmodule : accelerator_matrix_exponentiator_function

@@ -39,56 +39,66 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.model_arithmetic_vhdl_pkg.all;
+  use work.model_math_vhdl_pkg.all;
+  use ieee.math_real.all;
+  use ieee.float_pkg.all;
 
-use work.model_arithmetic_vhdl_pkg.all;
-use work.model_math_vhdl_pkg.all;
-
-use ieee.math_real.all;
-use ieee.float_pkg.all;
+-- Evaluate the logistic function on scalar inputs.
+-- Sample START on the rising clock edge. READY indicates completion and RST is active low.
 
 entity model_scalar_logistic_function is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
-  port(
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+  );
+  port (
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    -- DATA
-    DATA_IN  : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
-    );
-end model_scalar_logistic_function;
+    -- Operand and result words.
+    data_in  : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_out : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+  );
+end entity model_scalar_logistic_function;
+
+-- Accept the scalar request on start and signal result availability with ready.
 
 architecture model_scalar_logistic_function_architecture of model_scalar_logistic_function is
+
   -- Capture the input on START. The result is valid for one READY pulse.
-  signal sample : std_logic_vector(DATA_SIZE-1 downto 0);
+  signal sample  : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal pending : std_logic;
+
 begin
-  ctrl_fsm : process (CLK, RST)
+
+  -- Advance on rising clock edges with asynchronous active-low reset.
+  p_control : process (clk, rst)
   begin
-    if RST = '0' then
-      pending <= '0';
-      READY <= '0';
-      DATA_OUT <= ZERO_DATA;
-    elsif rising_edge(CLK) then
-      READY <= pending;
+
+    if rst = '0' then
+      pending  <= '0';
+      ready    <= '0';
+      data_out <= ZERO_DATA;
+    elsif rising_edge(clk) then
+      ready <= pending;
       if pending = '1' then
-        DATA_OUT <= function_scalar_logistic(sample);
-        pending <= '0';
-      elsif START = '1' then
-        sample <= DATA_IN;
+        data_out <= function_scalar_logistic(sample);
+        pending  <= '0';
+      elsif start = '1' then
+        sample  <= data_in;
         pending <= '1';
       end if;
     end if;
-  end process;
 
-end architecture;
+  end process p_control;
+
+end architecture model_scalar_logistic_function_architecture;

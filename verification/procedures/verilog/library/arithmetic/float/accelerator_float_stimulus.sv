@@ -37,11 +37,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Expose clock, reset and start for the float test instances.
 module accelerator_float_stimulus #(
   // SYSTEM-SIZE
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4,
 
+  // Dimension limits used to construct the stimulus sequences.
   parameter X = 64,
   parameter Y = 64,
   parameter N = 64,
@@ -82,166 +84,165 @@ module accelerator_float_stimulus #(
   parameter STIMULUS_ACCELERATOR_MATRIX_MULTIPLIER_CASE_1 = 0,
   parameter STIMULUS_ACCELERATOR_MATRIX_DIVIDER_CASE_1    = 0
 ) (
-  // GLOBAL
-  output CLK,
-  output RST,
+  // Clock and reset for the current test.
+  output clk,
+  output rst,
 
   //////////////////////////////////////////////////////////////////////////////
   // STIMULUS SCALAR
   //////////////////////////////////////////////////////////////////////////////
 
   // SCALAR ADDER
-  // CONTROL
-  output SCALAR_ADDER_START,
-  input  SCALAR_ADDER_READY,
-  output SCALAR_ADDER_OPERATION,
+  // Start and completion handshake for the scalar adder test.
+  output scalar_adder_start,
+  input  scalar_adder_ready,
+  output scalar_adder_operation,
 
-  // DATA
-  output [DATA_SIZE-1:0] SCALAR_ADDER_DATA_A_IN,
-  output [DATA_SIZE-1:0] SCALAR_ADDER_DATA_B_IN,
-  input  [DATA_SIZE-1:0] SCALAR_ADDER_DATA_OUT,
+  // Operands and result words for the test transaction.
+  output [DATA_SIZE-1:0] scalar_adder_data_a_in,
+  output [DATA_SIZE-1:0] scalar_adder_data_b_in,
+  input  [DATA_SIZE-1:0] scalar_adder_data_out,
 
   // SCALAR MULTIPLIER
-  // CONTROL
-  output SCALAR_MULTIPLIER_START,
-  input  SCALAR_MULTIPLIER_READY,
+  // Start and completion handshake for the scalar multiplier test.
+  output scalar_multiplier_start,
+  input  scalar_multiplier_ready,
 
-  // DATA
-  output [DATA_SIZE-1:0] SCALAR_MULTIPLIER_DATA_A_IN,
-  output [DATA_SIZE-1:0] SCALAR_MULTIPLIER_DATA_B_IN,
-  input  [DATA_SIZE-1:0] SCALAR_MULTIPLIER_DATA_OUT,
+  // Operands and result words for the test transaction.
+  output [DATA_SIZE-1:0] scalar_multiplier_data_a_in,
+  output [DATA_SIZE-1:0] scalar_multiplier_data_b_in,
+  input  [DATA_SIZE-1:0] scalar_multiplier_data_out,
 
   // SCALAR DIVIDER
-  // CONTROL
-  output SCALAR_DIVIDER_START,
-  input  SCALAR_DIVIDER_READY,
+  // Start and completion handshake for the scalar divider test.
+  output scalar_divider_start,
+  input  scalar_divider_ready,
 
-  // DATA
-  output [DATA_SIZE-1:0] SCALAR_DIVIDER_DATA_A_IN,
-  output [DATA_SIZE-1:0] SCALAR_DIVIDER_DATA_B_IN,
-  input  [DATA_SIZE-1:0] SCALAR_DIVIDER_DATA_OUT,
+  // Operands and result words for the test transaction.
+  output [DATA_SIZE-1:0] scalar_divider_data_a_in,
+  output [DATA_SIZE-1:0] scalar_divider_data_b_in,
+  input  [DATA_SIZE-1:0] scalar_divider_data_out,
 
   //////////////////////////////////////////////////////////////////////////////
   // STIMULUS VECTOR
   //////////////////////////////////////////////////////////////////////////////
 
   // VECTOR ADDER
-  // CONTROL
-  output VECTOR_ADDER_START,
-  input  VECTOR_ADDER_READY,
+  // Start and completion handshake for the vector adder test.
+  output vector_adder_start,
+  input  vector_adder_ready,
 
-  output VECTOR_ADDER_OPERATION,
+  // Select addition or subtraction for the current test case.
+  output vector_adder_operation,
 
-  output VECTOR_ADDER_DATA_A_IN_ENABLE,
-  output VECTOR_ADDER_DATA_B_IN_ENABLE,
-  input  VECTOR_ADDER_DATA_OUT_ENABLE,
+  // Qualify incoming samples on the A stream.
+  output vector_adder_data_a_in_enable,
+  output vector_adder_data_b_in_enable,
+  input  vector_adder_data_out_enable,
 
-  // DATA
-  output [DATA_SIZE-1:0] VECTOR_ADDER_SIZE_IN,
-  output [DATA_SIZE-1:0] VECTOR_ADDER_DATA_A_IN,
-  output [DATA_SIZE-1:0] VECTOR_ADDER_DATA_B_IN,
-  input  [DATA_SIZE-1:0] VECTOR_ADDER_DATA_OUT,
+  // Active dimensions and sample words for the test operands.
+  output [DATA_SIZE-1:0] vector_adder_size_in,
+  output [DATA_SIZE-1:0] vector_adder_data_a_in,
+  output [DATA_SIZE-1:0] vector_adder_data_b_in,
+  input  [DATA_SIZE-1:0] vector_adder_data_out,
 
   // VECTOR MULTIPLIER
-  // CONTROL
-  output VECTOR_MULTIPLIER_START,
-  input  VECTOR_MULTIPLIER_READY,
+  // Start and completion handshake for the vector multiplier test.
+  output vector_multiplier_start,
+  input  vector_multiplier_ready,
 
-  output VECTOR_MULTIPLIER_DATA_A_IN_ENABLE,
-  output VECTOR_MULTIPLIER_DATA_B_IN_ENABLE,
-  input  VECTOR_MULTIPLIER_DATA_OUT_ENABLE,
+  // Qualify incoming samples on the A stream.
+  output vector_multiplier_data_a_in_enable,
+  output vector_multiplier_data_b_in_enable,
+  input  vector_multiplier_data_out_enable,
 
-  // DATA
-  output [DATA_SIZE-1:0] VECTOR_MULTIPLIER_SIZE_IN,
-  output [DATA_SIZE-1:0] VECTOR_MULTIPLIER_DATA_A_IN,
-  output [DATA_SIZE-1:0] VECTOR_MULTIPLIER_DATA_B_IN,
-  input  [DATA_SIZE-1:0] VECTOR_MULTIPLIER_DATA_OUT,
+  // Active dimensions and sample words for the test operands.
+  output [DATA_SIZE-1:0] vector_multiplier_size_in,
+  output [DATA_SIZE-1:0] vector_multiplier_data_a_in,
+  output [DATA_SIZE-1:0] vector_multiplier_data_b_in,
+  input  [DATA_SIZE-1:0] vector_multiplier_data_out,
 
   // VECTOR DIVIDER
-  // CONTROL
-  output VECTOR_DIVIDER_START,
-  input  VECTOR_DIVIDER_READY,
+  // Start and completion handshake for the vector divider test.
+  output vector_divider_start,
+  input  vector_divider_ready,
 
-  output VECTOR_DIVIDER_DATA_A_IN_ENABLE,
-  output VECTOR_DIVIDER_DATA_B_IN_ENABLE,
-  input  VECTOR_DIVIDER_DATA_OUT_ENABLE,
+  // Qualify incoming samples on the A stream.
+  output vector_divider_data_a_in_enable,
+  output vector_divider_data_b_in_enable,
+  input  vector_divider_data_out_enable,
 
-  // DATA
-  output [DATA_SIZE-1:0] VECTOR_DIVIDER_SIZE_IN,
-  output [DATA_SIZE-1:0] VECTOR_DIVIDER_DATA_A_IN,
-  output [DATA_SIZE-1:0] VECTOR_DIVIDER_DATA_B_IN,
-  input  [DATA_SIZE-1:0] VECTOR_DIVIDER_DATA_OUT,
+  // Active dimensions and sample words for the test operands.
+  output [DATA_SIZE-1:0] vector_divider_size_in,
+  output [DATA_SIZE-1:0] vector_divider_data_a_in,
+  output [DATA_SIZE-1:0] vector_divider_data_b_in,
+  input  [DATA_SIZE-1:0] vector_divider_data_out,
 
   //////////////////////////////////////////////////////////////////////////////
   // STIMULUS MATRIX
   //////////////////////////////////////////////////////////////////////////////
 
   // MATRIX ADDER
-  // CONTROL
-  output MATRIX_ADDER_START,
-  input  MATRIX_ADDER_READY,
+  // Start and completion handshake for the matrix adder test.
+  output matrix_adder_start,
+  input  matrix_adder_ready,
 
-  output MATRIX_ADDER_OPERATION,
+  // Select addition or subtraction for the current test case.
+  output matrix_adder_operation,
 
-  output MATRIX_ADDER_DATA_A_IN_I_ENABLE,
-  output MATRIX_ADDER_DATA_A_IN_J_ENABLE,
-  output MATRIX_ADDER_DATA_B_IN_I_ENABLE,
-  output MATRIX_ADDER_DATA_B_IN_J_ENABLE,
-  input  MATRIX_ADDER_DATA_OUT_I_ENABLE,
-  input  MATRIX_ADDER_DATA_OUT_J_ENABLE,
+  // Qualify incoming samples on the A stream.
+  output matrix_adder_data_a_in_i_enable,
+  output matrix_adder_data_a_in_j_enable,
+  output matrix_adder_data_b_in_i_enable,
+  output matrix_adder_data_b_in_j_enable,
+  input  matrix_adder_data_out_i_enable,
+  input  matrix_adder_data_out_j_enable,
 
-  // DATA
-  output [DATA_SIZE-1:0] MATRIX_ADDER_SIZE_I_IN,
-  output [DATA_SIZE-1:0] MATRIX_ADDER_SIZE_J_IN,
-  output [DATA_SIZE-1:0] MATRIX_ADDER_DATA_A_IN,
-  output [DATA_SIZE-1:0] MATRIX_ADDER_DATA_B_IN,
-  input  [DATA_SIZE-1:0] MATRIX_ADDER_DATA_OUT,
+  // Active dimensions and sample words for the test operands.
+  output [DATA_SIZE-1:0] matrix_adder_size_i_in,
+  output [DATA_SIZE-1:0] matrix_adder_size_j_in,
+  output [DATA_SIZE-1:0] matrix_adder_data_a_in,
+  output [DATA_SIZE-1:0] matrix_adder_data_b_in,
+  input  [DATA_SIZE-1:0] matrix_adder_data_out,
 
   // MATRIX MULTIPLIER
-  // CONTROL
-  output MATRIX_MULTIPLIER_START,
-  input  MATRIX_MULTIPLIER_READY,
-  output MATRIX_MULTIPLIER_DATA_A_IN_I_ENABLE,
-  output MATRIX_MULTIPLIER_DATA_A_IN_J_ENABLE,
-  output MATRIX_MULTIPLIER_DATA_B_IN_I_ENABLE,
-  output MATRIX_MULTIPLIER_DATA_B_IN_J_ENABLE,
-  input  MATRIX_MULTIPLIER_DATA_OUT_I_ENABLE,
-  input  MATRIX_MULTIPLIER_DATA_OUT_J_ENABLE,
+  // Start and completion handshake for the matrix multiplier test.
+  output matrix_multiplier_start,
+  input  matrix_multiplier_ready,
+  output matrix_multiplier_data_a_in_i_enable,
+  output matrix_multiplier_data_a_in_j_enable,
+  output matrix_multiplier_data_b_in_i_enable,
+  output matrix_multiplier_data_b_in_j_enable,
+  input  matrix_multiplier_data_out_i_enable,
+  input  matrix_multiplier_data_out_j_enable,
 
-  // DATA
-  output [DATA_SIZE-1:0] MATRIX_MULTIPLIER_SIZE_I_IN,
-  output [DATA_SIZE-1:0] MATRIX_MULTIPLIER_SIZE_J_IN,
-  output [DATA_SIZE-1:0] MATRIX_MULTIPLIER_DATA_A_IN,
-  output [DATA_SIZE-1:0] MATRIX_MULTIPLIER_DATA_B_IN,
-  input  [DATA_SIZE-1:0] MATRIX_MULTIPLIER_DATA_OUT,
+  // Active dimensions and sample words for the test operands.
+  output [DATA_SIZE-1:0] matrix_multiplier_size_i_in,
+  output [DATA_SIZE-1:0] matrix_multiplier_size_j_in,
+  output [DATA_SIZE-1:0] matrix_multiplier_data_a_in,
+  output [DATA_SIZE-1:0] matrix_multiplier_data_b_in,
+  input  [DATA_SIZE-1:0] matrix_multiplier_data_out,
 
   // MATRIX DIVIDER
-  // CONTROL
-  output MATRIX_DIVIDER_START,
-  input  MATRIX_DIVIDER_READY,
+  // Start and completion handshake for the matrix divider test.
+  output matrix_divider_start,
+  input  matrix_divider_ready,
 
-  output MATRIX_DIVIDER_DATA_A_IN_I_ENABLE,
-  output MATRIX_DIVIDER_DATA_A_IN_J_ENABLE,
-  output MATRIX_DIVIDER_DATA_B_IN_I_ENABLE,
-  output MATRIX_DIVIDER_DATA_B_IN_J_ENABLE,
-  input  MATRIX_DIVIDER_DATA_OUT_I_ENABLE,
-  input  MATRIX_DIVIDER_DATA_OUT_J_ENABLE,
+  // Qualify incoming samples on the A stream.
+  output matrix_divider_data_a_in_i_enable,
+  output matrix_divider_data_a_in_j_enable,
+  output matrix_divider_data_b_in_i_enable,
+  output matrix_divider_data_b_in_j_enable,
+  input  matrix_divider_data_out_i_enable,
+  input  matrix_divider_data_out_j_enable,
 
-  // DATA
-  output [DATA_SIZE-1:0] MATRIX_DIVIDER_SIZE_I_IN,
-  output [DATA_SIZE-1:0] MATRIX_DIVIDER_SIZE_J_IN,
-  output [DATA_SIZE-1:0] MATRIX_DIVIDER_DATA_A_IN,
-  output [DATA_SIZE-1:0] MATRIX_DIVIDER_DATA_B_IN,
-  input  [DATA_SIZE-1:0] MATRIX_DIVIDER_DATA_OUT
+  // Active dimensions and sample words for the test operands.
+  output [DATA_SIZE-1:0] matrix_divider_size_i_in,
+  output [DATA_SIZE-1:0] matrix_divider_size_j_in,
+  output [DATA_SIZE-1:0] matrix_divider_data_a_in,
+  output [DATA_SIZE-1:0] matrix_divider_data_b_in,
+  input  [DATA_SIZE-1:0] matrix_divider_data_out
 );
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Types
-  //////////////////////////////////////////////////////////////////////////////
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals

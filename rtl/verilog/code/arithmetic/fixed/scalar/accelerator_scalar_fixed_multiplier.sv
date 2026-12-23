@@ -37,22 +37,26 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Perform fixed-point multiplication on scalar operands.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
 module accelerator_scalar_fixed_multiplier #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
+  // Rising-edge clock and active-low reset.
   input CLK,
   input RST,
 
-  // CONTROL
+  // START requests an operation and READY indicates completion.
   input      START,
   output reg READY,
 
-  // DATA
+  // Operand words for the current operation.
   input [DATA_SIZE-1:0] DATA_A_IN,
   input [DATA_SIZE-1:0] DATA_B_IN,
 
+  // Result word and overflow indicator.
   output wire [DATA_SIZE-1:0] DATA_OUT,
   output reg                  OVERFLOW_OUT
 );
@@ -60,110 +64,129 @@ module accelerator_scalar_fixed_multiplier #(
   import accelerator_arithmetic_verilog_pkg::*;
 
   //////////////////////////////////////////////////////////////////////////////
-  // Types
-  //////////////////////////////////////////////////////////////////////////////
-
-  typedef enum logic [1:0] {
-    STARTER_STATE,
-    OPERATION_STATE,
-    NORMALIZATION_STATE,
-    ENDER_STATE
-  } multiplier_ctrl_fsm;
-
-  //////////////////////////////////////////////////////////////////////////////
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
+  // Field widths for binary64 fraction and exponent extraction.
   localparam integer MANTISSA_SIZE = 52;
   localparam integer EXPONENT_SIZE = 11;
 
+  // Width-matched constants for significand arithmetic.
   localparam logic [MANTISSA_SIZE-2:0] ZERO_MANTISSA = '0;
   localparam logic [MANTISSA_SIZE-2:0] ONE_MANTISSA = (MANTISSA_SIZE - 1)'(1);
 
+  // Width-matched constants for exponent arithmetic.
   localparam logic [EXPONENT_SIZE:0] ZERO_EXPONENT = '0;
   localparam logic [EXPONENT_SIZE:0] ONE_EXPONENT = (EXPONENT_SIZE + 1)'(1);
 
+  // All-set and all-clear significand masks.
   localparam logic [MANTISSA_SIZE-1:0] MANTISSA_FULL = '1;
   localparam logic [MANTISSA_SIZE-1:0] MANTISSA_EMPTY = '0;
 
+  // All-set and all-clear exponent masks.
   localparam logic [EXPONENT_SIZE-1:0] EXPONENT_FULL = '1;
   localparam logic [EXPONENT_SIZE-1:0] EXPONENT_EMPTY = '0;
 
+  // Full-width zero for product comparisons.
   localparam logic [2*MANTISSA_SIZE+1:0] ZERO_PRODUCT = '0;
 
+  // Low-order padding for the widened operand.
   localparam logic [MANTISSA_SIZE:0] ZERO_PADDING = '0;
 
+  // Bias for converting between stored and signed exponents.
   localparam logic [EXPONENT_SIZE:0] BIAS_EXPONENT = 12'b001111111111;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Types
+  //////////////////////////////////////////////////////////////////////////////
+
+  // State encoding for the multiplier sequencer.
+  typedef enum logic [1:0] {
+    STATE_STARTER,
+    STATE_OPERATION,
+    STATE_NORMALIZATION,
+    STATE_ENDER
+  } multiplier_ctrl_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
   // Finite State Machine
-  multiplier_ctrl_fsm                       multiplier_ctrl_fsm_int;
+  multiplier_ctrl_fsm_t multiplier_ctrl_fsm_int;
 
   // Data Internal
-  wire                [    MANTISSA_SIZE:0] data_a_in_mantissa_int;
+  wire [MANTISSA_SIZE:0] data_a_in_mantissa_int;
 
 
-  wire                                      data_a_in_sign_int;
-  wire                                      data_b_in_sign_int;
+  // Sign bits extracted from the two input words.
+  wire data_a_in_sign_int;
+  wire data_b_in_sign_int;
 
-  reg                 [  MANTISSA_SIZE-1:0] data_out_mantissa_int;
+  // Retain the result significand before packing.
+  reg [MANTISSA_SIZE-1:0] data_out_mantissa_int;
 
-  reg                 [  EXPONENT_SIZE-1:0] data_out_exponent_int;
+  // Retain the result exponent before packing.
+  reg [EXPONENT_SIZE-1:0] data_out_exponent_int;
 
-  reg                                       data_out_sign_int;
+  // Sign bit for the packed result.
+  reg data_out_sign_int;
 
-  reg                 [2*MANTISSA_SIZE+1:0] data_mantissa_int;
-  reg                 [2*MANTISSA_SIZE+1:0] data_product_int;
+  // Intermediate significand during normalization.
+  reg [2*MANTISSA_SIZE+1:0] data_mantissa_int;
+  reg [2*MANTISSA_SIZE+1:0] data_product_int;
 
-  reg                 [    EXPONENT_SIZE:0] data_exponent_int;
+  // Working exponent before final result encoding.
+  reg [EXPONENT_SIZE:0] data_exponent_int;
 
-  reg                                       data_sign_int;
+  // Working sign of the arithmetic result.
+  reg data_sign_int;
 
   // Control Internal
-  integer                                   index_loop;
+  integer index_loop;
 
   // Data Internal
-  reg [DATA_SIZE-1:0] operand_a, operand_b;
+  reg  [  DATA_SIZE-1:0] operand_a;
+  reg  [  DATA_SIZE-1:0] operand_b;
+  // Hold the second operand during evaluation.
   wire [MANTISSA_SIZE:0] latched_b = {1'b1, operand_b[MANTISSA_SIZE-1:0]};
 
   assign data_a_in_mantissa_int = {1'b1, DATA_A_IN[MANTISSA_SIZE-1:0]};
 
 
-  assign data_a_in_sign_int     = DATA_A_IN[DATA_SIZE-1];
-  assign data_b_in_sign_int     = DATA_B_IN[DATA_SIZE-1];
+  assign data_a_in_sign_int = DATA_A_IN[DATA_SIZE-1];
+  assign data_b_in_sign_int = DATA_B_IN[DATA_SIZE-1];
 
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  // Advance the operation state and coordinate data transfers on each clock edge.
+  always @(posedge CLK or negedge RST) begin : p_control
     if (RST == 1'b0) begin
-      multiplier_ctrl_fsm_int <= STARTER_STATE;
+      multiplier_ctrl_fsm_int <= STATE_STARTER;
 
       // Data Outputs
-      OVERFLOW_OUT          <= 1'b0;
+      OVERFLOW_OUT <= 1'b0;
 
       // Control Outputs
-      READY                 <= 1'b0;
+      READY <= 1'b0;
 
       // Data Internal
       data_out_mantissa_int <= MANTISSA_EMPTY;
 
       data_out_exponent_int <= EXPONENT_EMPTY;
 
-      data_out_sign_int     <= 1'b0;
+      data_out_sign_int <= 1'b0;
 
-      data_mantissa_int     <= ZERO_PRODUCT;
-      data_product_int      <= ZERO_PRODUCT;
+      data_mantissa_int <= ZERO_PRODUCT;
+      data_product_int  <= ZERO_PRODUCT;
 
-      data_exponent_int     <= ZERO_EXPONENT;
+      data_exponent_int <= ZERO_EXPONENT;
 
-      data_sign_int         <= 1'b0;
+      data_sign_int <= 1'b0;
 
     end else begin
       case (multiplier_ctrl_fsm_int)
-        STARTER_STATE: begin
+        STATE_STARTER: begin
           // Control Outputs
-          READY <= 1'b0;
+          READY        <= 1'b0;
           OVERFLOW_OUT <= 1'b0;
 
           if (START == 1'b1) begin
@@ -172,87 +195,93 @@ module accelerator_scalar_fixed_multiplier #(
             operand_b <= DATA_B_IN;
 
             // Data Internal
-            data_product_int        <= {ZERO_PADDING, data_a_in_mantissa_int};
-            data_mantissa_int       <= ZERO_PRODUCT;
+            data_product_int  <= {ZERO_PADDING, data_a_in_mantissa_int};
+            data_mantissa_int <= ZERO_PRODUCT;
 
-            data_sign_int           <= data_a_in_sign_int ^ data_b_in_sign_int;
+            data_sign_int <= data_a_in_sign_int ^ data_b_in_sign_int;
 
             // Control Internal
-            index_loop              <= 0;
+            index_loop <= 0;
 
             // FSM Control
-            multiplier_ctrl_fsm_int <= OPERATION_STATE;
+            multiplier_ctrl_fsm_int <= STATE_OPERATION;
           end
 
         end
-        OPERATION_STATE: begin
+        STATE_OPERATION: begin
 
-          if (operand_a[DATA_SIZE-2:MANTISSA_SIZE] == EXPONENT_FULL || operand_b[DATA_SIZE-2:MANTISSA_SIZE] == EXPONENT_FULL) begin
+          if (operand_a[DATA_SIZE-2:MANTISSA_SIZE] == EXPONENT_FULL ||
+              operand_b[DATA_SIZE-2:MANTISSA_SIZE] == EXPONENT_FULL) begin
             // Control Outputs
-            READY                   <= 1'b1;
+            READY <= 1'b1;
 
             // Data Internal
-            data_out_exponent_int   <= EXPONENT_FULL;
-            data_out_mantissa_int   <= MANTISSA_EMPTY;
-            data_out_sign_int       <= data_sign_int;
+            data_out_exponent_int <= EXPONENT_FULL;
+            data_out_mantissa_int <= MANTISSA_EMPTY;
+            data_out_sign_int     <= data_sign_int;
 
             // FSM Control
-            multiplier_ctrl_fsm_int <= STARTER_STATE;
-          end else if (operand_a[DATA_SIZE-2:MANTISSA_SIZE] == EXPONENT_EMPTY || operand_b[DATA_SIZE-2:MANTISSA_SIZE] == EXPONENT_EMPTY) begin
+            multiplier_ctrl_fsm_int <= STATE_STARTER;
+          end else if (operand_a[DATA_SIZE-2:MANTISSA_SIZE] == EXPONENT_EMPTY ||
+                       operand_b[DATA_SIZE-2:MANTISSA_SIZE] == EXPONENT_EMPTY) begin
             // Control Outputs
-            READY                   <= 1'b1;
+            READY <= 1'b1;
 
             // Data Internal
-            data_out_exponent_int   <= EXPONENT_EMPTY;
-            data_out_mantissa_int   <= MANTISSA_EMPTY;
-            data_out_sign_int       <= 1'b0;
+            data_out_exponent_int <= EXPONENT_EMPTY;
+            data_out_mantissa_int <= MANTISSA_EMPTY;
+            data_out_sign_int     <= 1'b0;
 
             // FSM Control
-            multiplier_ctrl_fsm_int <= STARTER_STATE;
+            multiplier_ctrl_fsm_int <= STATE_STARTER;
           end else begin
             // Data Internal
             if (latched_b[index_loop] == 1'b1) begin
               data_mantissa_int <= data_mantissa_int + data_product_int;
             end
 
-            data_product_int        <= {data_product_int[2*MANTISSA_SIZE:0], 1'b0};
+            data_product_int <= {data_product_int[2*MANTISSA_SIZE:0], 1'b0};
 
             // FSM Control
-            multiplier_ctrl_fsm_int <= NORMALIZATION_STATE;
+            multiplier_ctrl_fsm_int <= STATE_NORMALIZATION;
           end
 
         end
-        NORMALIZATION_STATE: begin
+        STATE_NORMALIZATION: begin
 
           // Data Internal
           if (data_mantissa_int[2*MANTISSA_SIZE+1] == 1'b1) begin
-            data_out_mantissa_int <= data_mantissa_int[2*MANTISSA_SIZE:MANTISSA_SIZE+1] + ({ZERO_MANTISSA, data_mantissa_int[MANTISSA_SIZE]});
+            data_out_mantissa_int <= data_mantissa_int[2*MANTISSA_SIZE:MANTISSA_SIZE+1] +
+              ({ZERO_MANTISSA, data_mantissa_int[MANTISSA_SIZE]});
 
-            data_exponent_int     <= ({1'b0, operand_a[DATA_SIZE-2:MANTISSA_SIZE]}) + ({1'b0, operand_b[DATA_SIZE-2:MANTISSA_SIZE]}) + ONE_EXPONENT - BIAS_EXPONENT;
+            data_exponent_int <= ({1'b0, operand_a[DATA_SIZE-2:MANTISSA_SIZE]}) +
+              ({1'b0, operand_b[DATA_SIZE-2:MANTISSA_SIZE]}) + ONE_EXPONENT - BIAS_EXPONENT;
           end else begin
-            data_out_mantissa_int <= data_mantissa_int[2*MANTISSA_SIZE-1:MANTISSA_SIZE] + ({ZERO_MANTISSA, data_mantissa_int[MANTISSA_SIZE-1]});
+            data_out_mantissa_int <= data_mantissa_int[2*MANTISSA_SIZE-1:MANTISSA_SIZE] +
+              ({ZERO_MANTISSA, data_mantissa_int[MANTISSA_SIZE-1]});
 
-            data_exponent_int     <= ({1'b0, operand_a[DATA_SIZE-2:MANTISSA_SIZE]}) + ({1'b0, operand_b[DATA_SIZE-2:MANTISSA_SIZE]}) - BIAS_EXPONENT;
+            data_exponent_int <= ({1'b0, operand_a[DATA_SIZE-2:MANTISSA_SIZE]}) +
+              ({1'b0, operand_b[DATA_SIZE-2:MANTISSA_SIZE]}) - BIAS_EXPONENT;
           end
 
           if (index_loop == MANTISSA_SIZE) begin
             // FSM Control
-            multiplier_ctrl_fsm_int <= ENDER_STATE;
+            multiplier_ctrl_fsm_int <= STATE_ENDER;
           end else begin
             // Control Internal
-            index_loop              <= index_loop + 1;
+            index_loop <= index_loop + 1;
 
             // FSM Control
-            multiplier_ctrl_fsm_int <= OPERATION_STATE;
+            multiplier_ctrl_fsm_int <= STATE_OPERATION;
           end
 
         end
-        ENDER_STATE: begin
+        STATE_ENDER: begin
 
           // Data Internal
           if (data_exponent_int[EXPONENT_SIZE:EXPONENT_SIZE-1] == 2'b10) begin
             // Overflow
-            OVERFLOW_OUT <= 1'b1;
+            OVERFLOW_OUT          <= 1'b1;
             data_out_exponent_int <= EXPONENT_FULL;
             data_out_mantissa_int <= MANTISSA_EMPTY;
             data_out_sign_int     <= data_sign_int;
@@ -268,15 +297,15 @@ module accelerator_scalar_fixed_multiplier #(
           end
 
           // Control Outputs
-          READY                   <= 1'b1;
+          READY <= 1'b1;
 
           // FSM Control
-          multiplier_ctrl_fsm_int <= STARTER_STATE;
+          multiplier_ctrl_fsm_int <= STATE_STARTER;
 
         end
         default: begin
           // FSM Control
-          multiplier_ctrl_fsm_int <= STARTER_STATE;
+          multiplier_ctrl_fsm_int <= STATE_STARTER;
         end
       endcase
     end
@@ -285,4 +314,4 @@ module accelerator_scalar_fixed_multiplier #(
   // Data Outputs
   assign DATA_OUT = {data_out_sign_int, data_out_exponent_int, data_out_mantissa_int};
 
-endmodule
+endmodule : accelerator_scalar_fixed_multiplier

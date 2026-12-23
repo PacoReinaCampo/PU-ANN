@@ -37,22 +37,26 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Perform floating-point division on scalar operands.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
 module accelerator_scalar_float_divider #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
+  // Rising-edge clock and active-low reset.
   input CLK,
   input RST,
 
-  // CONTROL
+  // START requests an operation and READY indicates completion.
   input      START,
   output reg READY,
 
-  // DATA
+  // Operand words for the current operation.
   input [DATA_SIZE-1:0] DATA_A_IN,
   input [DATA_SIZE-1:0] DATA_B_IN,
 
+  // Result word and overflow indicator.
   output wire [DATA_SIZE-1:0] DATA_OUT,
   output reg                  OVERFLOW_OUT
 );
@@ -60,74 +64,92 @@ module accelerator_scalar_float_divider #(
   import accelerator_arithmetic_verilog_pkg::*;
 
   //////////////////////////////////////////////////////////////////////////////
-  // Types
-  //////////////////////////////////////////////////////////////////////////////
-
-  typedef enum logic [2:0] {
-    STARTER_STATE,
-    OPERATION_STATE,
-    NORMALIZATION_STATE,
-    ROUND_STATE,
-    ENDER_STATE
-  } divider_ctrl_fsm;
-
-  //////////////////////////////////////////////////////////////////////////////
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
+  // Field widths for binary64 fraction and exponent extraction.
   localparam integer MANTISSA_SIZE = 52;
   localparam integer EXPONENT_SIZE = 11;
 
+  // Width-matched constants for significand arithmetic.
   localparam logic [MANTISSA_SIZE+1:0] ZERO_MANTISSA = '0;
   localparam logic [MANTISSA_SIZE+1:0] ONE_MANTISSA = (MANTISSA_SIZE + 2)'(1);
 
+  // Width-matched constants for exponent arithmetic.
   localparam logic [EXPONENT_SIZE+1:0] ZERO_EXPONENT = '0;
   localparam logic [EXPONENT_SIZE+1:0] ONE_EXPONENT = (EXPONENT_SIZE + 2)'(1);
 
+  // All-set and all-clear significand masks.
   localparam logic [MANTISSA_SIZE:0] MANTISSA_FULL = '1;
   localparam logic [MANTISSA_SIZE:0] MANTISSA_EMPTY = '0;
 
+  // All-set and all-clear exponent masks.
   localparam logic [EXPONENT_SIZE-1:0] EXPONENT_FULL = '1;
   localparam logic [EXPONENT_SIZE-1:0] EXPONENT_EMPTY = '0;
 
+  // Threshold for a normalized significand.
   localparam logic [MANTISSA_SIZE:0] LIMIT_MANTISSA = 53'b10000000000000000000000000000000000000000000000000000;
 
+  // Bias for converting between stored and signed exponents.
   localparam logic [EXPONENT_SIZE+1:0] BIAS_EXPONENT = 13'b0001111111111;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Types
+  //////////////////////////////////////////////////////////////////////////////
+
+  // State encoding for the divider sequencer.
+  typedef enum logic [2:0] {
+    STATE_STARTER,
+    STATE_OPERATION,
+    STATE_NORMALIZATION,
+    STATE_ROUND,
+    STATE_ENDER
+  } divider_ctrl_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
   // Finite State Machine
-  divider_ctrl_fsm                     divider_ctrl_fsm_int;
+  divider_ctrl_fsm_t divider_ctrl_fsm_int;
 
   // Data Internal
-  wire             [  MANTISSA_SIZE:0] data_a_in_mantissa_int;
+  wire [MANTISSA_SIZE:0] data_a_in_mantissa_int;
 
-  wire             [EXPONENT_SIZE-1:0] data_a_in_exponent_int;
-  wire             [EXPONENT_SIZE-1:0] data_b_in_exponent_int;
+  // Biased exponent fields of the input operands.
+  wire [EXPONENT_SIZE-1:0] data_a_in_exponent_int;
+  wire [EXPONENT_SIZE-1:0] data_b_in_exponent_int;
 
-  wire                                 data_a_in_sign_int;
-  wire                                 data_b_in_sign_int;
+  // Sign bits extracted from the two input words.
+  wire data_a_in_sign_int;
+  wire data_b_in_sign_int;
 
-  reg              [  MANTISSA_SIZE:0] data_out_mantissa_int;
+  // Retain the result significand before packing.
+  reg [MANTISSA_SIZE:0] data_out_mantissa_int;
 
-  reg              [EXPONENT_SIZE-1:0] data_out_exponent_int;
+  // Retain the result exponent before packing.
+  reg [EXPONENT_SIZE-1:0] data_out_exponent_int;
 
-  reg                                  data_out_sign_int;
+  // Sign bit for the packed result.
+  reg data_out_sign_int;
 
-  reg              [MANTISSA_SIZE+1:0] data_mantissa_int;
+  // Intermediate significand during normalization.
+  reg [MANTISSA_SIZE+1:0] data_mantissa_int;
 
-  reg              [EXPONENT_SIZE+1:0] data_exponent_int;
-  reg              [MANTISSA_SIZE+1:0] data_quotient_int;
+  // Working exponent before final result encoding.
+  reg [EXPONENT_SIZE+1:0] data_exponent_int;
+  reg [MANTISSA_SIZE+1:0] data_quotient_int;
 
-  reg                                  data_sign_int;
+  // Working sign of the arithmetic result.
+  reg data_sign_int;
 
   // Control Internal
-  integer                              index_loop;
+  integer index_loop;
 
   // Data Internal
-  reg [DATA_SIZE-1:0] operand_a, operand_b;
+  reg  [  DATA_SIZE-1:0] operand_a;
+  reg  [  DATA_SIZE-1:0] operand_b;
+  // Retain the operands while the arithmetic operation runs.
   wire [MANTISSA_SIZE:0] latched_a = {1'b1, operand_a[MANTISSA_SIZE-1:0]};
   wire [MANTISSA_SIZE:0] latched_b = {1'b1, operand_b[MANTISSA_SIZE-1:0]};
 
@@ -136,38 +158,39 @@ module accelerator_scalar_float_divider #(
   assign data_a_in_exponent_int = DATA_A_IN[DATA_SIZE-2:MANTISSA_SIZE];
   assign data_b_in_exponent_int = DATA_B_IN[DATA_SIZE-2:MANTISSA_SIZE];
 
-  assign data_a_in_sign_int     = DATA_A_IN[DATA_SIZE-1];
-  assign data_b_in_sign_int     = DATA_B_IN[DATA_SIZE-1];
+  assign data_a_in_sign_int = DATA_A_IN[DATA_SIZE-1];
+  assign data_b_in_sign_int = DATA_B_IN[DATA_SIZE-1];
 
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  // Advance the operation state and coordinate data transfers on each clock edge.
+  always @(posedge CLK or negedge RST) begin : p_control
     if (RST == 1'b0) begin
-      divider_ctrl_fsm_int <= STARTER_STATE;
+      divider_ctrl_fsm_int <= STATE_STARTER;
 
       // Data Outputs
-      OVERFLOW_OUT          <= 1'b0;
+      OVERFLOW_OUT <= 1'b0;
 
       // Control Outputs
-      READY                 <= 1'b0;
+      READY <= 1'b0;
 
       // Data Internal
       data_out_mantissa_int <= MANTISSA_EMPTY;
 
       data_out_exponent_int <= EXPONENT_EMPTY;
 
-      data_out_sign_int     <= 1'b0;
+      data_out_sign_int <= 1'b0;
 
-      data_mantissa_int     <= ZERO_MANTISSA;
-      data_quotient_int     <= ZERO_MANTISSA;
+      data_mantissa_int <= ZERO_MANTISSA;
+      data_quotient_int <= ZERO_MANTISSA;
 
-      data_exponent_int     <= ZERO_EXPONENT;
+      data_exponent_int <= ZERO_EXPONENT;
 
-      data_sign_int         <= 1'b0;
+      data_sign_int <= 1'b0;
 
     end else begin
       case (divider_ctrl_fsm_int)
-        STARTER_STATE: begin
+        STATE_STARTER: begin
           // Control Outputs
-          READY <= 1'b0;
+          READY        <= 1'b0;
           OVERFLOW_OUT <= 1'b0;
 
           if (START == 1'b1) begin
@@ -176,29 +199,29 @@ module accelerator_scalar_float_divider #(
             operand_b <= DATA_B_IN;
 
             // Data Internal
-            data_mantissa_int    <= {1'b0, data_a_in_mantissa_int};
-            data_quotient_int    <= ZERO_MANTISSA;
+            data_mantissa_int <= {1'b0, data_a_in_mantissa_int};
+            data_quotient_int <= ZERO_MANTISSA;
 
-            data_exponent_int    <= ({2'b00, data_a_in_exponent_int}) - ({2'b00, data_b_in_exponent_int}) + BIAS_EXPONENT;
+            data_exponent_int <= ({2'b00, data_a_in_exponent_int}) - ({2'b00, data_b_in_exponent_int}) + BIAS_EXPONENT;
 
-            data_sign_int        <= data_a_in_sign_int ^ data_b_in_sign_int;
+            data_sign_int <= data_a_in_sign_int ^ data_b_in_sign_int;
 
             // Control Internal
-            index_loop           <= MANTISSA_SIZE + 1;
+            index_loop <= MANTISSA_SIZE + 1;
 
             // FSM Control
-            divider_ctrl_fsm_int <= OPERATION_STATE;
+            divider_ctrl_fsm_int <= STATE_OPERATION;
           end
 
         end
-        OPERATION_STATE: begin
+        STATE_OPERATION: begin
 
           if (latched_b == LIMIT_MANTISSA && operand_b[DATA_SIZE-2:MANTISSA_SIZE] == EXPONENT_EMPTY) begin
             // Data Outputs
-            OVERFLOW_OUT          <= 1'b1;
+            OVERFLOW_OUT <= 1'b1;
 
             // Control Outputs
-            READY                 <= 1'b1;
+            READY <= 1'b1;
 
             // Data Internal
             data_out_mantissa_int <= MANTISSA_EMPTY;
@@ -206,10 +229,13 @@ module accelerator_scalar_float_divider #(
             data_out_sign_int     <= data_sign_int;
 
             // FSM Control
-            divider_ctrl_fsm_int  <= STARTER_STATE;
-          end else if (data_exponent_int[EXPONENT_SIZE+1] == 1'b1 || data_exponent_int[EXPONENT_SIZE-1:0] == EXPONENT_EMPTY || (operand_a[DATA_SIZE-2:MANTISSA_SIZE] == EXPONENT_EMPTY && latched_a == MANTISSA_EMPTY) || (operand_b[DATA_SIZE-2:MANTISSA_SIZE] == EXPONENT_FULL && latched_b == MANTISSA_EMPTY)) begin
+            divider_ctrl_fsm_int <= STATE_STARTER;
+          end else
+            if (data_exponent_int[EXPONENT_SIZE+1] == 1'b1 || data_exponent_int[EXPONENT_SIZE-1:0] == EXPONENT_EMPTY ||
+                (operand_a[DATA_SIZE-2:MANTISSA_SIZE] == EXPONENT_EMPTY && latched_a == MANTISSA_EMPTY) ||
+                (operand_b[DATA_SIZE-2:MANTISSA_SIZE] == EXPONENT_FULL && latched_b == MANTISSA_EMPTY)) begin
             // Control Outputs
-            READY                 <= 1'b1;
+            READY <= 1'b1;
 
             // Data Internal
             data_out_mantissa_int <= MANTISSA_EMPTY;
@@ -217,17 +243,17 @@ module accelerator_scalar_float_divider #(
             data_out_sign_int     <= data_sign_int;
 
             // FSM Control
-            divider_ctrl_fsm_int  <= STARTER_STATE;
+            divider_ctrl_fsm_int <= STATE_STARTER;
           end else begin
             // Data Internal
-            data_mantissa_int    <= data_mantissa_int - ({1'b1, latched_b});
+            data_mantissa_int <= data_mantissa_int - ({1'b1, latched_b});
 
             // FSM Control
-            divider_ctrl_fsm_int <= NORMALIZATION_STATE;
+            divider_ctrl_fsm_int <= STATE_NORMALIZATION;
           end
 
         end
-        NORMALIZATION_STATE: begin
+        STATE_NORMALIZATION: begin
 
           // Data Internal
           if (data_mantissa_int[MANTISSA_SIZE+1] == 1'b1) begin
@@ -238,10 +264,10 @@ module accelerator_scalar_float_divider #(
           end
 
           // FSM Control
-          divider_ctrl_fsm_int <= ROUND_STATE;
+          divider_ctrl_fsm_int <= STATE_ROUND;
 
         end
-        ROUND_STATE: begin
+        STATE_ROUND: begin
 
           if (index_loop == 0) begin
             // Data Internal
@@ -251,21 +277,21 @@ module accelerator_scalar_float_divider #(
             end
 
             // FSM Control
-            divider_ctrl_fsm_int <= ENDER_STATE;
+            divider_ctrl_fsm_int <= STATE_ENDER;
           end else begin
             // Data Internal
-            data_mantissa_int    <= {data_mantissa_int[MANTISSA_SIZE:0], data_quotient_int[MANTISSA_SIZE+1]};
-            data_quotient_int    <= {data_quotient_int[MANTISSA_SIZE:0], 1'b0};
+            data_mantissa_int <= {data_mantissa_int[MANTISSA_SIZE:0], data_quotient_int[MANTISSA_SIZE+1]};
+            data_quotient_int <= {data_quotient_int[MANTISSA_SIZE:0], 1'b0};
 
             // Control Internal
-            index_loop           <= index_loop - 1;
+            index_loop <= index_loop - 1;
 
             // FSM Control
-            divider_ctrl_fsm_int <= OPERATION_STATE;
+            divider_ctrl_fsm_int <= STATE_OPERATION;
           end
 
         end
-        ENDER_STATE: begin
+        STATE_ENDER: begin
 
           // Data Internal
           if (data_exponent_int == ZERO_EXPONENT) begin
@@ -286,15 +312,15 @@ module accelerator_scalar_float_divider #(
           end
 
           // Control Outputs
-          READY                <= 1'b1;
+          READY <= 1'b1;
 
           // FSM Control
-          divider_ctrl_fsm_int <= STARTER_STATE;
+          divider_ctrl_fsm_int <= STATE_STARTER;
 
         end
         default: begin
           // FSM Control
-          divider_ctrl_fsm_int <= STARTER_STATE;
+          divider_ctrl_fsm_int <= STATE_STARTER;
         end
       endcase
     end
@@ -303,4 +329,4 @@ module accelerator_scalar_float_divider #(
   // Data Outputs
   assign DATA_OUT = {data_out_sign_int, data_out_exponent_int, data_out_mantissa_int[MANTISSA_SIZE-1:0]};
 
-endmodule
+endmodule : accelerator_scalar_float_divider

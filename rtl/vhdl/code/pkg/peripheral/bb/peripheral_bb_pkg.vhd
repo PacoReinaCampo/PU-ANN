@@ -40,13 +40,15 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
 
+-- Define the BackBone interface parameters used by peripheral adapters.
 package peripheral_bb_pkg is
 
-  constant AW : integer := 14;
-  constant DW : integer := 16;
+  -- Peripheral address and data widths and memory size.
+  constant AW          : integer                       := 14;
+  constant DW          : integer                       := 16;
   constant MEMORY_SIZE : std_logic_vector(31 downto 0) := x"00008000";
 
-end peripheral_bb_pkg;
+end package peripheral_bb_pkg;

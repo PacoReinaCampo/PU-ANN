@@ -37,10 +37,11 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Group the FNN controller interface declarations for use by dependent design units.
 package accelerator_fnn_controller_verilog_pkg;
 
   import accelerator_arithmetic_verilog_pkg::*;
   import accelerator_math_verilog_pkg::*;
 
   // Component interfaces are declared on the SystemVerilog modules.
-endpackage
+endpackage : accelerator_fnn_controller_verilog_pkg

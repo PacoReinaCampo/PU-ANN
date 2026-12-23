@@ -39,43 +39,58 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
 
 -- AMBA APB4. Zero wait states. Writes commit only in the access phase.
+-- Adapt APB4 transactions to the single processing unit.
+
 entity accelerator_pu_apb4 is
   generic (
-    ENABLE_ACCELERATOR_TOP : boolean := true;
-    BASE_ADDR : std_logic_vector(31 downto 0) := x"00000000"
-    );
+    -- Select neural processing and set the register base address.
+    ENABLE_ACCELERATOR_TOP : boolean                       := true;
+    BASE_ADDR              : std_logic_vector(31 downto 0) := x"00000000"
+  );
   port (
-    pclk : in  std_logic;
-    presetn : in  std_logic;
-    psel : in  std_logic;
-    penable : in  std_logic;
-    paddr : in  std_logic_vector(31 downto 0);
-    pwrite : in  std_logic;
-    pprot : in  std_logic_vector(2 downto 0);
-    pwdata : in  std_logic_vector(31 downto 0);
-    pstrb : in  std_logic_vector(3 downto 0);
-    prdata : out std_logic_vector(31 downto 0);
-    pready : out std_logic;
-    pslverr : out std_logic;
-    irq : out std_logic
-    );
-end entity;
+    -- APB register access, response and interrupt.
+    pclk    : in    std_logic;
+    presetn : in    std_logic;
+    psel    : in    std_logic;
+    penable : in    std_logic;
+    paddr   : in    std_logic_vector(31 downto 0);
+    pwrite  : in    std_logic;
+    pprot   : in    std_logic_vector(2 downto 0);
+    pwdata  : in    std_logic_vector(31 downto 0);
+    pstrb   : in    std_logic_vector(3 downto 0);
+    prdata  : out   std_logic_vector(31 downto 0);
+    pready  : out   std_logic;
+    pslverr : out   std_logic;
+    irq     : out   std_logic
+  );
+end entity accelerator_pu_apb4;
+
+-- Translate the selected APB access phase into a register transfer.
 
 architecture accelerator_pu_apb4_architecture of accelerator_pu_apb4 is
-  signal addr, wdata, rdata : std_logic_vector(31 downto 0);
-  signal strb : std_logic_vector(3 downto 0);
-  signal access_en, wr, error, rst_n : std_logic;
+
+  -- Translated register request, byte lanes and response status.
+  signal addr      : std_logic_vector(31 downto 0);
+  signal wdata     : std_logic_vector(31 downto 0);
+  signal rdata     : std_logic_vector(31 downto 0);
+  signal strb      : std_logic_vector(3 downto 0);
+  signal access_en : std_logic;
+  signal wr        : std_logic;
+  signal error     : std_logic;
+  signal rst_n     : std_logic;
 
 begin
+
   rst_n <= presetn;
 
   -- Capture the setup address before the zero-wait access phase.
-  setup : process(pclk, presetn)
+  p_setup : process (pclk, presetn)
   begin
+
     if presetn = '0' then
       addr <= (others => '0');
     elsif rising_edge(pclk) then
@@ -83,21 +98,33 @@ begin
         addr <= std_logic_vector(unsigned(paddr) - unsigned(BASE_ADDR));
       end if;
     end if;
-  end process;
-  wdata <= pwdata;
-  wr <= pwrite;
-  strb <= pstrb;
-  pready <= rst_n;
-  access_en <= psel and penable and pready;
-  pslverr <= access_en and error;
-  prdata <= rdata when access_en = '1' and pwrite = '0' and error = '0' else (others => '0');
 
-  registers : entity work.accelerator_top
+  end process p_setup;
+
+  wdata     <= pwdata;
+  wr        <= pwrite;
+  strb      <= pstrb;
+  pready    <= rst_n;
+  access_en <= psel and penable and pready;
+  pslverr   <= access_en and error;
+  prdata    <= rdata when access_en = '1' and pwrite = '0' and error = '0' else (others => '0');
+
+  -- Route accepted accesses to the register bank.
+  u_registers : entity work.accelerator_top
     generic map (
       ENABLE_ACCELERATOR_TOP => ENABLE_ACCELERATOR_TOP
-      )
+    )
     port map (
-      clk => pclk, rst_n => rst_n, access_en => access_en, wr => wr,
-      addr => addr, wdata => wdata, strb => strb, rdata => rdata, error => error, irq => irq
-      );
-end architecture;
+      clk       => pclk,
+      rst_n     => rst_n,
+      access_en => access_en,
+      wr        => wr,
+      addr      => addr,
+      wdata     => wdata,
+      strb      => strb,
+      rdata     => rdata,
+      error     => error,
+      irq       => irq
+    );
+
+end architecture accelerator_pu_apb4_architecture;

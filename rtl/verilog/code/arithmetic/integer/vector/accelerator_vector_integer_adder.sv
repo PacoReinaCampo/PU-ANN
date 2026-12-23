@@ -37,30 +37,38 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Perform integer addition or subtraction on vector operands.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
+// CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 module accelerator_vector_integer_adder #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
+  // Rising-edge clock and active-low reset.
   input CLK,
   input RST,
 
-  // CONTROL
+  // START requests an operation and READY indicates completion.
   input      START,
   output reg READY,
 
+  // Select addition or subtraction for the operand pair.
   input OPERATION,
 
+  // Qualify incoming samples for the active stream dimensions.
   input DATA_A_IN_ENABLE,
   input DATA_B_IN_ENABLE,
 
+  // Coordinate outgoing transfers along the active stream dimensions.
   output reg DATA_OUT_ENABLE,
 
-  // DATA
+  // Dimension limits and data words for the active streams.
   input [CONTROL_SIZE-1:0] SIZE_IN,
   input [   DATA_SIZE-1:0] DATA_A_IN,
   input [   DATA_SIZE-1:0] DATA_B_IN,
 
+  // Result word and overflow indicator.
   output reg [DATA_SIZE-1:0] DATA_OUT,
   output reg                 OVERFLOW_OUT
 );
@@ -71,42 +79,43 @@ module accelerator_vector_integer_adder #(
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
+  // State encoding for the adder sequencer.
   typedef enum logic [1:0] {
-    STARTER_STATE,
-    INPUT_STATE,
-    ENDER_STATE
-  } adder_ctrl_fsm;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
+    STATE_STARTER,
+    STATE_INPUT,
+    STATE_ENDER
+  } adder_ctrl_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
   // Finite State Machine
-  adder_ctrl_fsm                    adder_ctrl_fsm_int;
+  adder_ctrl_fsm_t adder_ctrl_fsm_int;
 
   // Data Internal
-  reg            [CONTROL_SIZE-1:0] index_loop;
+  reg [CONTROL_SIZE-1:0] index_loop;
 
-  reg                               data_a_in_adder_int;
-  reg                               data_b_in_adder_int;
+  // Track received operand samples until the element operation can start.
+  reg data_a_in_adder_int;
+  reg data_b_in_adder_int;
 
   // SCALAR ADDER
-  // CONTROL
-  reg                               start_scalar_integer_adder;
-  wire                              ready_scalar_integer_adder;
+  // Launch an element operation on the integer adder.
+  reg  start_scalar_integer_adder;
+  // Completion from the integer adder.
+  wire ready_scalar_integer_adder;
 
-  reg                               operation_scalar_integer_adder;
+  // Retain the add or subtract selection for the current element.
+  reg operation_scalar_integer_adder;
 
-  // DATA
-  reg            [   DATA_SIZE-1:0] data_a_in_scalar_integer_adder;
-  reg            [   DATA_SIZE-1:0] data_b_in_scalar_integer_adder;
+  // Operand storage for the integer adder.
+  reg [DATA_SIZE-1:0] data_a_in_scalar_integer_adder;
+  reg [DATA_SIZE-1:0] data_b_in_scalar_integer_adder;
 
-  wire           [   DATA_SIZE-1:0] data_out_scalar_integer_adder;
-  wire                              overflow_out_scalar_integer_adder;
+  // Result from the integer adder with overflow status.
+  wire [DATA_SIZE-1:0] data_out_scalar_integer_adder;
+  wire                 overflow_out_scalar_integer_adder;
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
@@ -114,29 +123,29 @@ module accelerator_vector_integer_adder #(
 
   // DATA_OUT = DATA_A_IN ± DATA_B_IN
 
-  // CONTROL
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  // Advance the operation state and coordinate data transfers on each clock edge.
+  always @(posedge CLK or negedge RST) begin : p_control
     if (RST == 1'b0) begin
-      adder_ctrl_fsm_int <= STARTER_STATE;
+      adder_ctrl_fsm_int <= STATE_STARTER;
 
       // Data Outputs
-      DATA_OUT                       <= ZERO_DATA;
-      OVERFLOW_OUT                   <= 1'b0;
+      DATA_OUT     <= ZERO_DATA;
+      OVERFLOW_OUT <= 1'b0;
 
       // Control Outputs
-      READY                          <= 1'b0;
+      READY <= 1'b0;
 
-      DATA_OUT_ENABLE                <= 1'b0;
+      DATA_OUT_ENABLE <= 1'b0;
 
       // Control Internal
-      start_scalar_integer_adder     <= 1'b0;
+      start_scalar_integer_adder <= 1'b0;
 
       operation_scalar_integer_adder <= 1'b0;
 
-      index_loop                     <= ZERO_CONTROL;
+      index_loop <= ZERO_CONTROL;
 
-      data_a_in_adder_int            <= 1'b0;
-      data_b_in_adder_int            <= 1'b0;
+      data_a_in_adder_int <= 1'b0;
+      data_b_in_adder_int <= 1'b0;
 
       // Data Internal
       data_a_in_scalar_integer_adder <= ZERO_DATA;
@@ -144,33 +153,33 @@ module accelerator_vector_integer_adder #(
 
     end else begin
       case (adder_ctrl_fsm_int)
-        STARTER_STATE: begin  // STEP 0
+        STATE_STARTER: begin  // STEP 0
           // Control Outputs
           READY <= 1'b0;
 
           if (START == 1'b1) begin
             // Control Outputs
-            DATA_OUT_ENABLE    <= 1'b1;
+            DATA_OUT_ENABLE <= 1'b1;
 
             // Control Internal
-            index_loop         <= ZERO_CONTROL;
+            index_loop <= ZERO_CONTROL;
 
             // FSM Control
-            adder_ctrl_fsm_int <= INPUT_STATE;
+            adder_ctrl_fsm_int <= STATE_INPUT;
           end else begin
             // Control Outputs
             DATA_OUT_ENABLE <= 1'b0;
           end
 
         end
-        INPUT_STATE: begin  // STEP 1
+        STATE_INPUT: begin  // STEP 1
 
           if (DATA_A_IN_ENABLE == 1'b1) begin
             // Data Inputs
             data_a_in_scalar_integer_adder <= DATA_A_IN;
 
             // Control Internal
-            data_a_in_adder_int            <= 1'b1;
+            data_a_in_adder_int <= 1'b1;
           end
 
           if (DATA_B_IN_ENABLE == 1'b1) begin
@@ -178,49 +187,49 @@ module accelerator_vector_integer_adder #(
             data_b_in_scalar_integer_adder <= DATA_B_IN;
 
             // Control Internal
-            data_b_in_adder_int            <= 1'b1;
+            data_b_in_adder_int <= 1'b1;
           end
 
           if (data_a_in_adder_int == 1'b1 && data_b_in_adder_int == 1'b1) begin
             // Control Internal
-            start_scalar_integer_adder     <= 1'b1;
+            start_scalar_integer_adder <= 1'b1;
 
-            data_a_in_adder_int            <= 1'b0;
-            data_b_in_adder_int            <= 1'b0;
+            data_a_in_adder_int <= 1'b0;
+            data_b_in_adder_int <= 1'b0;
 
             operation_scalar_integer_adder <= OPERATION;
 
             // FSM Control
-            adder_ctrl_fsm_int             <= ENDER_STATE;
+            adder_ctrl_fsm_int <= STATE_ENDER;
           end
 
           // Control Outputs
           DATA_OUT_ENABLE <= 1'b0;
 
         end
-        ENDER_STATE: begin  // STEP 2
+        STATE_ENDER: begin  // STEP 2
 
           if (ready_scalar_integer_adder == 1'b1) begin
             if (index_loop == SIZE_IN - ONE_CONTROL) begin
               // Control Outputs
-              READY              <= 1'b1;
+              READY <= 1'b1;
 
               // Control Internal
-              index_loop         <= ZERO_CONTROL;
+              index_loop <= ZERO_CONTROL;
 
               // FSM Control
-              adder_ctrl_fsm_int <= STARTER_STATE;
+              adder_ctrl_fsm_int <= STATE_STARTER;
             end else begin
               // Control Internal
-              index_loop         <= index_loop + ONE_CONTROL;
+              index_loop <= index_loop + ONE_CONTROL;
 
               // FSM Control
-              adder_ctrl_fsm_int <= INPUT_STATE;
+              adder_ctrl_fsm_int <= STATE_INPUT;
             end
 
             // Data Outputs
-            DATA_OUT        <= data_out_scalar_integer_adder;
-            OVERFLOW_OUT    <= overflow_out_scalar_integer_adder;
+            DATA_OUT     <= data_out_scalar_integer_adder;
+            OVERFLOW_OUT <= overflow_out_scalar_integer_adder;
 
             // Control Outputs
             DATA_OUT_ENABLE <= 1'b1;
@@ -228,14 +237,14 @@ module accelerator_vector_integer_adder #(
             // Control Internal
             start_scalar_integer_adder <= 1'b0;
 
-            data_a_in_adder_int        <= 1'b0;
-            data_b_in_adder_int        <= 1'b0;
+            data_a_in_adder_int <= 1'b0;
+            data_b_in_adder_int <= 1'b0;
           end
 
         end
         default: begin
           // FSM Control
-          adder_ctrl_fsm_int <= STARTER_STATE;
+          adder_ctrl_fsm_int <= STATE_STARTER;
         end
       endcase
     end
@@ -245,7 +254,7 @@ module accelerator_vector_integer_adder #(
   accelerator_scalar_integer_adder #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) scalar_integer_adder (
+  ) u_scalar_integer_adder (
     // GLOBAL
     .CLK(CLK),
     .RST(RST),
@@ -264,4 +273,4 @@ module accelerator_vector_integer_adder #(
     .OVERFLOW_OUT(overflow_out_scalar_integer_adder)
   );
 
-endmodule
+endmodule : accelerator_vector_integer_adder

@@ -39,57 +39,66 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.accelerator_arithmetic_vhdl_pkg.all;
+  use work.accelerator_math_vhdl_pkg.all;
+-- Preserve the original dot-product interface, including its full-width sample count.
 
-use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_math_vhdl_pkg.all;
 entity accelerator_vector_transpose is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
+  );
   port (
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    DATA_A_IN_ENABLE : in std_logic;
-    DATA_B_IN_ENABLE : in std_logic;
+    -- Operand transfer strobes.
+    data_a_in_enable : in    std_logic;
+    data_b_in_enable : in    std_logic;
 
-    DATA_OUT_ENABLE : out std_logic;
+    -- Result transfer strobe.
+    data_out_enable : out   std_logic;
 
-    -- DATA
-    LENGTH_IN : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_A_IN : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_B_IN : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_OUT  : out std_logic_vector(DATA_SIZE-1 downto 0)
-    );
-end entity;
+    -- Length parameter and data words.
+    length_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_out  : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+  );
+end entity accelerator_vector_transpose;
 
 -- The legacy name denotes a running dot product with a full-width length.
+
 architecture accelerator_vector_transpose_architecture of accelerator_vector_transpose is
+
 begin
-  dot_product : entity work.accelerator_dot_product
+
+  -- Reduce paired vector elements to a single result.
+  u_dot_product : entity work.accelerator_dot_product
     generic map (
-      DATA_SIZE => DATA_SIZE,
+      DATA_SIZE    => DATA_SIZE,
       CONTROL_SIZE => DATA_SIZE
-      )
+    )
     port map (
-      CLK => CLK,
-      RST => RST,
-      START => START,
-      READY => READY,
-      DATA_A_IN_ENABLE => DATA_A_IN_ENABLE,
-      DATA_B_IN_ENABLE => DATA_B_IN_ENABLE,
-      DATA_OUT_ENABLE => DATA_OUT_ENABLE,
-      LENGTH_IN => LENGTH_IN,
-      DATA_A_IN => DATA_A_IN,
-      DATA_B_IN => DATA_B_IN,
-      DATA_OUT => DATA_OUT
-      );
-end architecture;
+      clk              => clk,
+      rst              => rst,
+      start            => start,
+      ready            => ready,
+      data_a_in_enable => data_a_in_enable,
+      data_b_in_enable => data_b_in_enable,
+      data_out_enable  => data_out_enable,
+      length_in        => length_in,
+      data_a_in        => data_a_in,
+      data_b_in        => data_b_in,
+      data_out         => data_out
+    );
+
+end architecture accelerator_vector_transpose_architecture;

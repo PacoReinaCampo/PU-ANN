@@ -37,11 +37,12 @@
 --------------------------------------------------------------------------------
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.accelerator_arithmetic_vhdl_pkg.all;
+  use work.accelerator_float_pkg.all;
 
-use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_float_pkg.all;
+-- Connect the float stimulus to the selected test instances.
 
 entity accelerator_float_testbench is
   generic (
@@ -49,78 +50,94 @@ entity accelerator_float_testbench is
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4;
 
-    X : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- x in 0 to X-1
-    Y : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- y in 0 to Y-1
-    N : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- j in 0 to N-1
-    W : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- k in 0 to W-1
-    L : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- l in 0 to L-1
-    R : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- i in 0 to R-1
+    X : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- x in 0 to X-1
+    Y : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- y in 0 to Y-1
+    N : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- j in 0 to N-1
+    W : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- k in 0 to W-1
+    L : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- l in 0 to L-1
+    R : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- i in 0 to R-1
 
     -- SCALAR-FUNCTIONALITY
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_TEST      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_TEST : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_TEST    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_0      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_0 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_0    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_1      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_1 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_1    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_2      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_2 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_2    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_3      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_3 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_3    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_4      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_4 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_4    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_5      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_5 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_5    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_6      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_6 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_6    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_7      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_7 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_7    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_8      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_8 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_8    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_9      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_9 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_9    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_10      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_10 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_10    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_11      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_11 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_11    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_12      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_12 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_12    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_13      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_13 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_13    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_14      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_14 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_14    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_CASE_15      : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_CASE_15 : boolean := false;
     ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_CASE_15    : boolean := false;
@@ -130,10 +147,12 @@ entity accelerator_float_testbench is
     ENABLE_ACCELERATOR_VECTOR_FLOAT_MULTIPLIER_TEST : boolean := false;
     ENABLE_ACCELERATOR_VECTOR_FLOAT_DIVIDER_TEST    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_VECTOR_FLOAT_ADDER_CASE_0      : boolean := false;
     ENABLE_ACCELERATOR_VECTOR_FLOAT_MULTIPLIER_CASE_0 : boolean := false;
     ENABLE_ACCELERATOR_VECTOR_FLOAT_DIVIDER_CASE_0    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_VECTOR_FLOAT_ADDER_CASE_1      : boolean := false;
     ENABLE_ACCELERATOR_VECTOR_FLOAT_MULTIPLIER_CASE_1 : boolean := false;
     ENABLE_ACCELERATOR_VECTOR_FLOAT_DIVIDER_CASE_1    : boolean := false;
@@ -143,10 +162,12 @@ entity accelerator_float_testbench is
     ENABLE_ACCELERATOR_MATRIX_FLOAT_MULTIPLIER_TEST : boolean := false;
     ENABLE_ACCELERATOR_MATRIX_FLOAT_DIVIDER_TEST    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_MATRIX_FLOAT_ADDER_CASE_0      : boolean := false;
     ENABLE_ACCELERATOR_MATRIX_FLOAT_MULTIPLIER_CASE_0 : boolean := false;
     ENABLE_ACCELERATOR_MATRIX_FLOAT_DIVIDER_CASE_0    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_MATRIX_FLOAT_ADDER_CASE_1      : boolean := false;
     ENABLE_ACCELERATOR_MATRIX_FLOAT_MULTIPLIER_CASE_1 : boolean := false;
     ENABLE_ACCELERATOR_MATRIX_FLOAT_DIVIDER_CASE_1    : boolean := false;
@@ -156,15 +177,19 @@ entity accelerator_float_testbench is
     ENABLE_ACCELERATOR_TENSOR_FLOAT_MULTIPLIER_TEST : boolean := false;
     ENABLE_ACCELERATOR_TENSOR_FLOAT_DIVIDER_TEST    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_TENSOR_FLOAT_ADDER_CASE_0      : boolean := false;
     ENABLE_ACCELERATOR_TENSOR_FLOAT_MULTIPLIER_CASE_0 : boolean := false;
     ENABLE_ACCELERATOR_TENSOR_FLOAT_DIVIDER_CASE_0    : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_TENSOR_FLOAT_ADDER_CASE_1      : boolean := false;
     ENABLE_ACCELERATOR_TENSOR_FLOAT_MULTIPLIER_CASE_1 : boolean := false;
     ENABLE_ACCELERATOR_TENSOR_FLOAT_DIVIDER_CASE_1    : boolean := false
-    );
+  );
 end accelerator_float_testbench;
+
+-- Connect stimulus and response signals for the selected test cases.
 
 architecture accelerator_float_testbench_architecture of accelerator_float_testbench is
 
@@ -173,8 +198,9 @@ architecture accelerator_float_testbench_architecture of accelerator_float_testb
   ------------------------------------------------------------------------------
 
   -- GLOBAL
-  signal CLK : std_logic;
-  signal RST : std_logic;
+  -- Time the stimulus and reset sequence with the test clock.
+  signal clk : std_logic;
+  signal rst : std_logic;
 
   ------------------------------------------------------------------------------
   -- SCALAR
@@ -182,40 +208,50 @@ architecture accelerator_float_testbench_architecture of accelerator_float_testb
 
   -- SCALAR FLOAT ADDER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_scalar_float_adder : std_logic;
   signal ready_scalar_float_adder : std_logic;
 
+  -- Select the arithmetic operation for this operand pair.
   signal operation_scalar_float_adder : std_logic;
 
   -- DATA
-  signal data_a_in_scalar_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_scalar_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry the operand bits between the stimulus and the data path.
+  signal data_a_in_scalar_float_adder : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_scalar_float_adder : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_scalar_float_adder     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry the result bits back to the test driver.
+  signal data_out_scalar_float_adder     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_scalar_float_adder : std_logic;
 
   -- SCALAR FLOAT MULTIPLIER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_scalar_float_multiplier : std_logic;
   signal ready_scalar_float_multiplier : std_logic;
 
   -- DATA
-  signal data_a_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry the operand bits between the stimulus and the data path.
+  signal data_a_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_scalar_float_multiplier     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry the result bits back to the test driver.
+  signal data_out_scalar_float_multiplier     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_scalar_float_multiplier : std_logic;
 
   -- SCALAR FLOAT DIVIDER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_scalar_float_divider : std_logic;
   signal ready_scalar_float_divider : std_logic;
 
   -- DATA
-  signal data_a_in_scalar_float_divider : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_scalar_float_divider : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry the operand bits between the stimulus and the data path.
+  signal data_a_in_scalar_float_divider : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_scalar_float_divider : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_scalar_float_divider     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry the result bits back to the test driver.
+  signal data_out_scalar_float_divider     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_scalar_float_divider : std_logic;
 
   ------------------------------------------------------------------------------
@@ -224,58 +260,74 @@ architecture accelerator_float_testbench_architecture of accelerator_float_testb
 
   -- VECTOR FLOAT ADDER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_vector_float_adder : std_logic;
   signal ready_vector_float_adder : std_logic;
 
+  -- Select the arithmetic operation for this operand pair.
   signal operation_vector_float_adder : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal data_a_in_enable_vector_float_adder : std_logic;
   signal data_b_in_enable_vector_float_adder : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal data_out_enable_vector_float_adder : std_logic;
 
   -- DATA
-  signal size_in_vector_float_adder   : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal data_a_in_vector_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_vector_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_in_vector_float_adder   : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal data_a_in_vector_float_adder : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_vector_float_adder : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_vector_float_adder     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry the result bits back to the test driver.
+  signal data_out_vector_float_adder     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_vector_float_adder : std_logic;
 
   -- VECTOR FLOAT MULTIPLIER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_vector_float_multiplier : std_logic;
   signal ready_vector_float_multiplier : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal data_a_in_enable_vector_float_multiplier : std_logic;
   signal data_b_in_enable_vector_float_multiplier : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal data_out_enable_vector_float_multiplier : std_logic;
 
   -- DATA
-  signal size_in_vector_float_multiplier   : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal data_a_in_vector_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_vector_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_in_vector_float_multiplier   : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal data_a_in_vector_float_multiplier : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_vector_float_multiplier : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_vector_float_multiplier     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry the result bits back to the test driver.
+  signal data_out_vector_float_multiplier     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_vector_float_multiplier : std_logic;
 
   -- VECTOR FLOAT DIVIDER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_vector_float_divider : std_logic;
   signal ready_vector_float_divider : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal data_a_in_enable_vector_float_divider : std_logic;
   signal data_b_in_enable_vector_float_divider : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal data_out_enable_vector_float_divider : std_logic;
 
   -- DATA
-  signal size_in_vector_float_divider   : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal data_a_in_vector_float_divider : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_vector_float_divider : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_in_vector_float_divider   : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal data_a_in_vector_float_divider : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_vector_float_divider : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_vector_float_divider     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry the result bits back to the test driver.
+  signal data_out_vector_float_divider     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_vector_float_divider : std_logic;
 
   ------------------------------------------------------------------------------
@@ -284,70 +336,86 @@ architecture accelerator_float_testbench_architecture of accelerator_float_testb
 
   -- MATRIX FLOAT ADDER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_matrix_float_adder : std_logic;
   signal ready_matrix_float_adder : std_logic;
 
+  -- Select the arithmetic operation for this operand pair.
   signal operation_matrix_float_adder : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal data_a_in_i_enable_matrix_float_adder : std_logic;
   signal data_a_in_j_enable_matrix_float_adder : std_logic;
   signal data_b_in_i_enable_matrix_float_adder : std_logic;
   signal data_b_in_j_enable_matrix_float_adder : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal data_out_i_enable_matrix_float_adder : std_logic;
   signal data_out_j_enable_matrix_float_adder : std_logic;
 
   -- DATA
-  signal size_i_in_matrix_float_adder : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_j_in_matrix_float_adder : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal data_a_in_matrix_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_matrix_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_i_in_matrix_float_adder : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_j_in_matrix_float_adder : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal data_a_in_matrix_float_adder : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_matrix_float_adder : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_matrix_float_adder     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry the result bits back to the test driver.
+  signal data_out_matrix_float_adder     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_matrix_float_adder : std_logic;
 
   -- MATRIX FLOAT MULTIPLIER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_matrix_float_multiplier : std_logic;
   signal ready_matrix_float_multiplier : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal data_a_in_i_enable_matrix_float_multiplier : std_logic;
   signal data_a_in_j_enable_matrix_float_multiplier : std_logic;
   signal data_b_in_i_enable_matrix_float_multiplier : std_logic;
   signal data_b_in_j_enable_matrix_float_multiplier : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal data_out_i_enable_matrix_float_multiplier : std_logic;
   signal data_out_j_enable_matrix_float_multiplier : std_logic;
 
   -- DATA
-  signal size_i_in_matrix_float_multiplier : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_j_in_matrix_float_multiplier : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal data_a_in_matrix_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_matrix_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_i_in_matrix_float_multiplier : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_j_in_matrix_float_multiplier : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal data_a_in_matrix_float_multiplier : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_matrix_float_multiplier : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_matrix_float_multiplier     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry the result bits back to the test driver.
+  signal data_out_matrix_float_multiplier     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_matrix_float_multiplier : std_logic;
 
   -- MATRIX FLOAT DIVIDER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_matrix_float_divider : std_logic;
   signal ready_matrix_float_divider : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal data_a_in_i_enable_matrix_float_divider : std_logic;
   signal data_a_in_j_enable_matrix_float_divider : std_logic;
   signal data_b_in_i_enable_matrix_float_divider : std_logic;
   signal data_b_in_j_enable_matrix_float_divider : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal data_out_i_enable_matrix_float_divider : std_logic;
   signal data_out_j_enable_matrix_float_divider : std_logic;
 
   -- DATA
-  signal size_i_in_matrix_float_divider : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_j_in_matrix_float_divider : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal data_a_in_matrix_float_divider : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_matrix_float_divider : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_i_in_matrix_float_divider : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_j_in_matrix_float_divider : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal data_a_in_matrix_float_divider : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_matrix_float_divider : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_matrix_float_divider     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry the result bits back to the test driver.
+  signal data_out_matrix_float_divider     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_matrix_float_divider : std_logic;
 
   ------------------------------------------------------------------------------
@@ -356,11 +424,14 @@ architecture accelerator_float_testbench_architecture of accelerator_float_testb
 
   -- TENSOR FLOAT ADDER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_tensor_float_adder : std_logic;
   signal ready_tensor_float_adder : std_logic;
 
+  -- Select the arithmetic operation for this operand pair.
   signal operation_tensor_float_adder : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal data_a_in_i_enable_tensor_float_adder : std_logic;
   signal data_a_in_j_enable_tensor_float_adder : std_logic;
   signal data_a_in_k_enable_tensor_float_adder : std_logic;
@@ -368,25 +439,30 @@ architecture accelerator_float_testbench_architecture of accelerator_float_testb
   signal data_b_in_j_enable_tensor_float_adder : std_logic;
   signal data_b_in_k_enable_tensor_float_adder : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal data_out_i_enable_tensor_float_adder : std_logic;
   signal data_out_j_enable_tensor_float_adder : std_logic;
   signal data_out_k_enable_tensor_float_adder : std_logic;
 
   -- DATA
-  signal size_i_in_tensor_float_adder : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_j_in_tensor_float_adder : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_k_in_tensor_float_adder : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal data_a_in_tensor_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_tensor_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_i_in_tensor_float_adder : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_j_in_tensor_float_adder : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_k_in_tensor_float_adder : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal data_a_in_tensor_float_adder : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_tensor_float_adder : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_tensor_float_adder     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry the result bits back to the test driver.
+  signal data_out_tensor_float_adder     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_tensor_float_adder : std_logic;
 
   -- TENSOR FLOAT MULTIPLIER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_tensor_float_multiplier : std_logic;
   signal ready_tensor_float_multiplier : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal data_a_in_i_enable_tensor_float_multiplier : std_logic;
   signal data_a_in_j_enable_tensor_float_multiplier : std_logic;
   signal data_a_in_k_enable_tensor_float_multiplier : std_logic;
@@ -394,25 +470,30 @@ architecture accelerator_float_testbench_architecture of accelerator_float_testb
   signal data_b_in_j_enable_tensor_float_multiplier : std_logic;
   signal data_b_in_k_enable_tensor_float_multiplier : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal data_out_i_enable_tensor_float_multiplier : std_logic;
   signal data_out_j_enable_tensor_float_multiplier : std_logic;
   signal data_out_k_enable_tensor_float_multiplier : std_logic;
 
   -- DATA
-  signal size_i_in_tensor_float_multiplier : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_j_in_tensor_float_multiplier : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_k_in_tensor_float_multiplier : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal data_a_in_tensor_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_tensor_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_i_in_tensor_float_multiplier : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_j_in_tensor_float_multiplier : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_k_in_tensor_float_multiplier : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal data_a_in_tensor_float_multiplier : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_tensor_float_multiplier : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_tensor_float_multiplier     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry the result bits back to the test driver.
+  signal data_out_tensor_float_multiplier     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_tensor_float_multiplier : std_logic;
 
   -- TENSOR FLOAT DIVIDER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_tensor_float_divider : std_logic;
   signal ready_tensor_float_divider : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal data_a_in_i_enable_tensor_float_divider : std_logic;
   signal data_a_in_j_enable_tensor_float_divider : std_logic;
   signal data_a_in_k_enable_tensor_float_divider : std_logic;
@@ -420,18 +501,21 @@ architecture accelerator_float_testbench_architecture of accelerator_float_testb
   signal data_b_in_j_enable_tensor_float_divider : std_logic;
   signal data_b_in_k_enable_tensor_float_divider : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal data_out_i_enable_tensor_float_divider : std_logic;
   signal data_out_j_enable_tensor_float_divider : std_logic;
   signal data_out_k_enable_tensor_float_divider : std_logic;
 
   -- DATA
-  signal size_i_in_tensor_float_divider : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_j_in_tensor_float_divider : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_k_in_tensor_float_divider : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal data_a_in_tensor_float_divider : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_tensor_float_divider : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_i_in_tensor_float_divider : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_j_in_tensor_float_divider : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_k_in_tensor_float_divider : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal data_a_in_tensor_float_divider : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_tensor_float_divider : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_tensor_float_divider     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry the result bits back to the test driver.
+  signal data_out_tensor_float_divider     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_tensor_float_divider : std_logic;
 
 begin
@@ -440,7 +524,8 @@ begin
   -- Body
   ------------------------------------------------------------------------------
 
-  float_stimulus : accelerator_float_stimulus
+  -- Drive the float cases through the shared test signals.
+  u_float_stimulus : accelerator_float_stimulus
     generic map (
       -- SYSTEM-SIZE
       DATA_SIZE    => DATA_SIZE,
@@ -452,11 +537,11 @@ begin
       W => W,
       L => L,
       R => R
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       ------------------------------------------------------------------------------
       -- STIMULUS SCALAR FLOAT
@@ -464,38 +549,38 @@ begin
 
       -- SCALAR FLOAT ADDER
       -- CONTROL
-      SCALAR_FLOAT_ADDER_START => start_scalar_float_adder,
-      SCALAR_FLOAT_ADDER_READY => ready_scalar_float_adder,
+      scalar_float_adder_start => start_scalar_float_adder,
+      scalar_float_adder_ready => ready_scalar_float_adder,
 
-      SCALAR_FLOAT_ADDER_OPERATION => operation_scalar_float_adder,
+      scalar_float_adder_operation => operation_scalar_float_adder,
 
       -- DATA
-      SCALAR_FLOAT_ADDER_DATA_A_IN    => data_a_in_scalar_float_adder,
-      SCALAR_FLOAT_ADDER_DATA_B_IN    => data_b_in_scalar_float_adder,
-      SCALAR_FLOAT_ADDER_DATA_OUT     => data_out_scalar_float_adder,
-      SCALAR_FLOAT_ADDER_OVERFLOW_OUT => overflow_out_scalar_float_adder,
+      scalar_float_adder_data_a_in    => data_a_in_scalar_float_adder,
+      scalar_float_adder_data_b_in    => data_b_in_scalar_float_adder,
+      scalar_float_adder_data_out     => data_out_scalar_float_adder,
+      scalar_float_adder_overflow_out => overflow_out_scalar_float_adder,
 
       -- SCALAR FLOAT MULTIPLIER
       -- CONTROL
-      SCALAR_FLOAT_MULTIPLIER_START => start_scalar_float_multiplier,
-      SCALAR_FLOAT_MULTIPLIER_READY => ready_scalar_float_multiplier,
+      scalar_float_multiplier_start => start_scalar_float_multiplier,
+      scalar_float_multiplier_ready => ready_scalar_float_multiplier,
 
       -- DATA
-      SCALAR_FLOAT_MULTIPLIER_DATA_A_IN    => data_a_in_scalar_float_multiplier,
-      SCALAR_FLOAT_MULTIPLIER_DATA_B_IN    => data_b_in_scalar_float_multiplier,
-      SCALAR_FLOAT_MULTIPLIER_DATA_OUT     => data_out_scalar_float_multiplier,
-      SCALAR_FLOAT_MULTIPLIER_OVERFLOW_OUT => overflow_out_scalar_float_multiplier,
+      scalar_float_multiplier_data_a_in    => data_a_in_scalar_float_multiplier,
+      scalar_float_multiplier_data_b_in    => data_b_in_scalar_float_multiplier,
+      scalar_float_multiplier_data_out     => data_out_scalar_float_multiplier,
+      scalar_float_multiplier_overflow_out => overflow_out_scalar_float_multiplier,
 
       -- SCALAR FLOAT DIVIDER
       -- CONTROL
-      SCALAR_FLOAT_DIVIDER_START => start_scalar_float_divider,
-      SCALAR_FLOAT_DIVIDER_READY => ready_scalar_float_divider,
+      scalar_float_divider_start => start_scalar_float_divider,
+      scalar_float_divider_ready => ready_scalar_float_divider,
 
       -- DATA
-      SCALAR_FLOAT_DIVIDER_DATA_A_IN    => data_a_in_scalar_float_divider,
-      SCALAR_FLOAT_DIVIDER_DATA_B_IN    => data_b_in_scalar_float_divider,
-      SCALAR_FLOAT_DIVIDER_DATA_OUT     => data_out_scalar_float_divider,
-      SCALAR_FLOAT_DIVIDER_OVERFLOW_OUT => overflow_out_scalar_float_divider,
+      scalar_float_divider_data_a_in    => data_a_in_scalar_float_divider,
+      scalar_float_divider_data_b_in    => data_b_in_scalar_float_divider,
+      scalar_float_divider_data_out     => data_out_scalar_float_divider,
+      scalar_float_divider_overflow_out => overflow_out_scalar_float_divider,
 
       ------------------------------------------------------------------------------
       -- STIMULUS VECTOR FLOAT
@@ -503,56 +588,56 @@ begin
 
       -- VECTOR FLOAT ADDER
       -- CONTROL
-      VECTOR_FLOAT_ADDER_START => start_vector_float_adder,
-      VECTOR_FLOAT_ADDER_READY => ready_vector_float_adder,
+      vector_float_adder_start => start_vector_float_adder,
+      vector_float_adder_ready => ready_vector_float_adder,
 
-      VECTOR_FLOAT_ADDER_OPERATION => operation_vector_float_adder,
+      vector_float_adder_operation => operation_vector_float_adder,
 
-      VECTOR_FLOAT_ADDER_DATA_A_IN_ENABLE => data_a_in_enable_vector_float_adder,
-      VECTOR_FLOAT_ADDER_DATA_B_IN_ENABLE => data_b_in_enable_vector_float_adder,
+      vector_float_adder_data_a_in_enable => data_a_in_enable_vector_float_adder,
+      vector_float_adder_data_b_in_enable => data_b_in_enable_vector_float_adder,
 
-      VECTOR_FLOAT_ADDER_DATA_OUT_ENABLE => data_out_enable_vector_float_adder,
+      vector_float_adder_data_out_enable => data_out_enable_vector_float_adder,
 
       -- DATA
-      VECTOR_FLOAT_ADDER_SIZE_IN      => size_in_vector_float_adder,
-      VECTOR_FLOAT_ADDER_DATA_A_IN    => data_a_in_vector_float_adder,
-      VECTOR_FLOAT_ADDER_DATA_B_IN    => data_b_in_vector_float_adder,
-      VECTOR_FLOAT_ADDER_DATA_OUT     => data_out_vector_float_adder,
-      VECTOR_FLOAT_ADDER_OVERFLOW_OUT => overflow_out_vector_float_adder,
+      vector_float_adder_size_in      => size_in_vector_float_adder,
+      vector_float_adder_data_a_in    => data_a_in_vector_float_adder,
+      vector_float_adder_data_b_in    => data_b_in_vector_float_adder,
+      vector_float_adder_data_out     => data_out_vector_float_adder,
+      vector_float_adder_overflow_out => overflow_out_vector_float_adder,
 
       -- VECTOR FLOAT MULTIPLIER
       -- CONTROL
-      VECTOR_FLOAT_MULTIPLIER_START => start_vector_float_multiplier,
-      VECTOR_FLOAT_MULTIPLIER_READY => ready_vector_float_multiplier,
+      vector_float_multiplier_start => start_vector_float_multiplier,
+      vector_float_multiplier_ready => ready_vector_float_multiplier,
 
-      VECTOR_FLOAT_MULTIPLIER_DATA_A_IN_ENABLE => data_a_in_enable_vector_float_multiplier,
-      VECTOR_FLOAT_MULTIPLIER_DATA_B_IN_ENABLE => data_b_in_enable_vector_float_multiplier,
+      vector_float_multiplier_data_a_in_enable => data_a_in_enable_vector_float_multiplier,
+      vector_float_multiplier_data_b_in_enable => data_b_in_enable_vector_float_multiplier,
 
-      VECTOR_FLOAT_MULTIPLIER_DATA_OUT_ENABLE => data_out_enable_vector_float_multiplier,
+      vector_float_multiplier_data_out_enable => data_out_enable_vector_float_multiplier,
 
       -- DATA
-      VECTOR_FLOAT_MULTIPLIER_SIZE_IN      => size_in_vector_float_multiplier,
-      VECTOR_FLOAT_MULTIPLIER_DATA_A_IN    => data_a_in_vector_float_multiplier,
-      VECTOR_FLOAT_MULTIPLIER_DATA_B_IN    => data_b_in_vector_float_multiplier,
-      VECTOR_FLOAT_MULTIPLIER_DATA_OUT     => data_out_vector_float_multiplier,
-      VECTOR_FLOAT_MULTIPLIER_OVERFLOW_OUT => overflow_out_vector_float_multiplier,
+      vector_float_multiplier_size_in      => size_in_vector_float_multiplier,
+      vector_float_multiplier_data_a_in    => data_a_in_vector_float_multiplier,
+      vector_float_multiplier_data_b_in    => data_b_in_vector_float_multiplier,
+      vector_float_multiplier_data_out     => data_out_vector_float_multiplier,
+      vector_float_multiplier_overflow_out => overflow_out_vector_float_multiplier,
 
       -- VECTOR FLOAT DIVIDER
       -- CONTROL
-      VECTOR_FLOAT_DIVIDER_START => start_vector_float_divider,
-      VECTOR_FLOAT_DIVIDER_READY => ready_vector_float_divider,
+      vector_float_divider_start => start_vector_float_divider,
+      vector_float_divider_ready => ready_vector_float_divider,
 
-      VECTOR_FLOAT_DIVIDER_DATA_A_IN_ENABLE => data_a_in_enable_vector_float_divider,
-      VECTOR_FLOAT_DIVIDER_DATA_B_IN_ENABLE => data_b_in_enable_vector_float_divider,
+      vector_float_divider_data_a_in_enable => data_a_in_enable_vector_float_divider,
+      vector_float_divider_data_b_in_enable => data_b_in_enable_vector_float_divider,
 
-      VECTOR_FLOAT_DIVIDER_DATA_OUT_ENABLE => data_out_enable_vector_float_divider,
+      vector_float_divider_data_out_enable => data_out_enable_vector_float_divider,
 
       -- DATA
-      VECTOR_FLOAT_DIVIDER_SIZE_IN      => size_in_vector_float_divider,
-      VECTOR_FLOAT_DIVIDER_DATA_A_IN    => data_a_in_vector_float_divider,
-      VECTOR_FLOAT_DIVIDER_DATA_B_IN    => data_b_in_vector_float_divider,
-      VECTOR_FLOAT_DIVIDER_DATA_OUT     => data_out_vector_float_divider,
-      VECTOR_FLOAT_DIVIDER_OVERFLOW_OUT => overflow_out_vector_float_divider,
+      vector_float_divider_size_in      => size_in_vector_float_divider,
+      vector_float_divider_data_a_in    => data_a_in_vector_float_divider,
+      vector_float_divider_data_b_in    => data_b_in_vector_float_divider,
+      vector_float_divider_data_out     => data_out_vector_float_divider,
+      vector_float_divider_overflow_out => overflow_out_vector_float_divider,
 
       ------------------------------------------------------------------------------
       -- STIMULUS MATRIX FLOAT
@@ -560,68 +645,68 @@ begin
 
       -- MATRIX FLOAT ADDER
       -- CONTROL
-      MATRIX_FLOAT_ADDER_START => start_matrix_float_adder,
-      MATRIX_FLOAT_ADDER_READY => ready_matrix_float_adder,
+      matrix_float_adder_start => start_matrix_float_adder,
+      matrix_float_adder_ready => ready_matrix_float_adder,
 
-      MATRIX_FLOAT_ADDER_OPERATION => operation_matrix_float_adder,
+      matrix_float_adder_operation => operation_matrix_float_adder,
 
-      MATRIX_FLOAT_ADDER_DATA_A_IN_I_ENABLE => data_a_in_i_enable_matrix_float_adder,
-      MATRIX_FLOAT_ADDER_DATA_A_IN_J_ENABLE => data_a_in_j_enable_matrix_float_adder,
-      MATRIX_FLOAT_ADDER_DATA_B_IN_I_ENABLE => data_b_in_i_enable_matrix_float_adder,
-      MATRIX_FLOAT_ADDER_DATA_B_IN_J_ENABLE => data_b_in_j_enable_matrix_float_adder,
+      matrix_float_adder_data_a_in_i_enable => data_a_in_i_enable_matrix_float_adder,
+      matrix_float_adder_data_a_in_j_enable => data_a_in_j_enable_matrix_float_adder,
+      matrix_float_adder_data_b_in_i_enable => data_b_in_i_enable_matrix_float_adder,
+      matrix_float_adder_data_b_in_j_enable => data_b_in_j_enable_matrix_float_adder,
 
-      MATRIX_FLOAT_ADDER_DATA_OUT_I_ENABLE => data_out_i_enable_matrix_float_adder,
-      MATRIX_FLOAT_ADDER_DATA_OUT_J_ENABLE => data_out_j_enable_matrix_float_adder,
+      matrix_float_adder_data_out_i_enable => data_out_i_enable_matrix_float_adder,
+      matrix_float_adder_data_out_j_enable => data_out_j_enable_matrix_float_adder,
 
       -- DATA
-      MATRIX_FLOAT_ADDER_SIZE_I_IN    => size_i_in_matrix_float_adder,
-      MATRIX_FLOAT_ADDER_SIZE_J_IN    => size_j_in_matrix_float_adder,
-      MATRIX_FLOAT_ADDER_DATA_A_IN    => data_a_in_matrix_float_adder,
-      MATRIX_FLOAT_ADDER_DATA_B_IN    => data_b_in_matrix_float_adder,
-      MATRIX_FLOAT_ADDER_DATA_OUT     => data_out_matrix_float_adder,
-      MATRIX_FLOAT_ADDER_OVERFLOW_OUT => overflow_out_matrix_float_adder,
+      matrix_float_adder_size_i_in    => size_i_in_matrix_float_adder,
+      matrix_float_adder_size_j_in    => size_j_in_matrix_float_adder,
+      matrix_float_adder_data_a_in    => data_a_in_matrix_float_adder,
+      matrix_float_adder_data_b_in    => data_b_in_matrix_float_adder,
+      matrix_float_adder_data_out     => data_out_matrix_float_adder,
+      matrix_float_adder_overflow_out => overflow_out_matrix_float_adder,
 
       -- MATRIX FLOAT MULTIPLIER
       -- CONTROL
-      MATRIX_FLOAT_MULTIPLIER_START => start_matrix_float_multiplier,
-      MATRIX_FLOAT_MULTIPLIER_READY => ready_matrix_float_multiplier,
+      matrix_float_multiplier_start => start_matrix_float_multiplier,
+      matrix_float_multiplier_ready => ready_matrix_float_multiplier,
 
-      MATRIX_FLOAT_MULTIPLIER_DATA_A_IN_I_ENABLE => data_a_in_i_enable_matrix_float_multiplier,
-      MATRIX_FLOAT_MULTIPLIER_DATA_A_IN_J_ENABLE => data_a_in_j_enable_matrix_float_multiplier,
-      MATRIX_FLOAT_MULTIPLIER_DATA_B_IN_I_ENABLE => data_b_in_i_enable_matrix_float_multiplier,
-      MATRIX_FLOAT_MULTIPLIER_DATA_B_IN_J_ENABLE => data_b_in_j_enable_matrix_float_multiplier,
+      matrix_float_multiplier_data_a_in_i_enable => data_a_in_i_enable_matrix_float_multiplier,
+      matrix_float_multiplier_data_a_in_j_enable => data_a_in_j_enable_matrix_float_multiplier,
+      matrix_float_multiplier_data_b_in_i_enable => data_b_in_i_enable_matrix_float_multiplier,
+      matrix_float_multiplier_data_b_in_j_enable => data_b_in_j_enable_matrix_float_multiplier,
 
-      MATRIX_FLOAT_MULTIPLIER_DATA_OUT_I_ENABLE => data_out_i_enable_matrix_float_multiplier,
-      MATRIX_FLOAT_MULTIPLIER_DATA_OUT_J_ENABLE => data_out_j_enable_matrix_float_multiplier,
+      matrix_float_multiplier_data_out_i_enable => data_out_i_enable_matrix_float_multiplier,
+      matrix_float_multiplier_data_out_j_enable => data_out_j_enable_matrix_float_multiplier,
 
       -- DATA
-      MATRIX_FLOAT_MULTIPLIER_SIZE_I_IN    => size_i_in_matrix_float_multiplier,
-      MATRIX_FLOAT_MULTIPLIER_SIZE_J_IN    => size_j_in_matrix_float_multiplier,
-      MATRIX_FLOAT_MULTIPLIER_DATA_A_IN    => data_a_in_matrix_float_multiplier,
-      MATRIX_FLOAT_MULTIPLIER_DATA_B_IN    => data_b_in_matrix_float_multiplier,
-      MATRIX_FLOAT_MULTIPLIER_DATA_OUT     => data_out_matrix_float_multiplier,
-      MATRIX_FLOAT_MULTIPLIER_OVERFLOW_OUT => overflow_out_matrix_float_multiplier,
+      matrix_float_multiplier_size_i_in    => size_i_in_matrix_float_multiplier,
+      matrix_float_multiplier_size_j_in    => size_j_in_matrix_float_multiplier,
+      matrix_float_multiplier_data_a_in    => data_a_in_matrix_float_multiplier,
+      matrix_float_multiplier_data_b_in    => data_b_in_matrix_float_multiplier,
+      matrix_float_multiplier_data_out     => data_out_matrix_float_multiplier,
+      matrix_float_multiplier_overflow_out => overflow_out_matrix_float_multiplier,
 
       -- MATRIX FLOAT DIVIDER
       -- CONTROL
-      MATRIX_FLOAT_DIVIDER_START => start_matrix_float_divider,
-      MATRIX_FLOAT_DIVIDER_READY => ready_matrix_float_divider,
+      matrix_float_divider_start => start_matrix_float_divider,
+      matrix_float_divider_ready => ready_matrix_float_divider,
 
-      MATRIX_FLOAT_DIVIDER_DATA_A_IN_I_ENABLE => data_a_in_i_enable_matrix_float_divider,
-      MATRIX_FLOAT_DIVIDER_DATA_A_IN_J_ENABLE => data_a_in_j_enable_matrix_float_divider,
-      MATRIX_FLOAT_DIVIDER_DATA_B_IN_I_ENABLE => data_b_in_i_enable_matrix_float_divider,
-      MATRIX_FLOAT_DIVIDER_DATA_B_IN_J_ENABLE => data_b_in_j_enable_matrix_float_divider,
+      matrix_float_divider_data_a_in_i_enable => data_a_in_i_enable_matrix_float_divider,
+      matrix_float_divider_data_a_in_j_enable => data_a_in_j_enable_matrix_float_divider,
+      matrix_float_divider_data_b_in_i_enable => data_b_in_i_enable_matrix_float_divider,
+      matrix_float_divider_data_b_in_j_enable => data_b_in_j_enable_matrix_float_divider,
 
-      MATRIX_FLOAT_DIVIDER_DATA_OUT_I_ENABLE => data_out_i_enable_matrix_float_divider,
-      MATRIX_FLOAT_DIVIDER_DATA_OUT_J_ENABLE => data_out_j_enable_matrix_float_divider,
+      matrix_float_divider_data_out_i_enable => data_out_i_enable_matrix_float_divider,
+      matrix_float_divider_data_out_j_enable => data_out_j_enable_matrix_float_divider,
 
       -- DATA
-      MATRIX_FLOAT_DIVIDER_SIZE_I_IN    => size_i_in_matrix_float_divider,
-      MATRIX_FLOAT_DIVIDER_SIZE_J_IN    => size_j_in_matrix_float_divider,
-      MATRIX_FLOAT_DIVIDER_DATA_A_IN    => data_a_in_matrix_float_divider,
-      MATRIX_FLOAT_DIVIDER_DATA_B_IN    => data_b_in_matrix_float_divider,
-      MATRIX_FLOAT_DIVIDER_DATA_OUT     => data_out_matrix_float_divider,
-      MATRIX_FLOAT_DIVIDER_OVERFLOW_OUT => overflow_out_matrix_float_divider,
+      matrix_float_divider_size_i_in    => size_i_in_matrix_float_divider,
+      matrix_float_divider_size_j_in    => size_j_in_matrix_float_divider,
+      matrix_float_divider_data_a_in    => data_a_in_matrix_float_divider,
+      matrix_float_divider_data_b_in    => data_b_in_matrix_float_divider,
+      matrix_float_divider_data_out     => data_out_matrix_float_divider,
+      matrix_float_divider_overflow_out => overflow_out_matrix_float_divider,
 
       ------------------------------------------------------------------------------
       -- STIMULUS TENSOR
@@ -629,496 +714,544 @@ begin
 
       -- TENSOR FLOAT ADDER
       -- CONTROL
-      TENSOR_FLOAT_ADDER_START => start_tensor_float_adder,
-      TENSOR_FLOAT_ADDER_READY => ready_tensor_float_adder,
+      tensor_float_adder_start => start_tensor_float_adder,
+      tensor_float_adder_ready => ready_tensor_float_adder,
 
-      TENSOR_FLOAT_ADDER_OPERATION => operation_tensor_float_adder,
+      tensor_float_adder_operation => operation_tensor_float_adder,
 
-      TENSOR_FLOAT_ADDER_DATA_A_IN_I_ENABLE => data_a_in_i_enable_tensor_float_adder,
-      TENSOR_FLOAT_ADDER_DATA_A_IN_J_ENABLE => data_a_in_j_enable_tensor_float_adder,
-      TENSOR_FLOAT_ADDER_DATA_A_IN_K_ENABLE => data_a_in_k_enable_tensor_float_adder,
-      TENSOR_FLOAT_ADDER_DATA_B_IN_I_ENABLE => data_b_in_i_enable_tensor_float_adder,
-      TENSOR_FLOAT_ADDER_DATA_B_IN_J_ENABLE => data_b_in_j_enable_tensor_float_adder,
-      TENSOR_FLOAT_ADDER_DATA_B_IN_K_ENABLE => data_b_in_k_enable_tensor_float_adder,
+      tensor_float_adder_data_a_in_i_enable => data_a_in_i_enable_tensor_float_adder,
+      tensor_float_adder_data_a_in_j_enable => data_a_in_j_enable_tensor_float_adder,
+      tensor_float_adder_data_a_in_k_enable => data_a_in_k_enable_tensor_float_adder,
+      tensor_float_adder_data_b_in_i_enable => data_b_in_i_enable_tensor_float_adder,
+      tensor_float_adder_data_b_in_j_enable => data_b_in_j_enable_tensor_float_adder,
+      tensor_float_adder_data_b_in_k_enable => data_b_in_k_enable_tensor_float_adder,
 
-      TENSOR_FLOAT_ADDER_DATA_OUT_I_ENABLE => data_out_i_enable_tensor_float_adder,
-      TENSOR_FLOAT_ADDER_DATA_OUT_J_ENABLE => data_out_j_enable_tensor_float_adder,
-      TENSOR_FLOAT_ADDER_DATA_OUT_K_ENABLE => data_out_k_enable_tensor_float_adder,
+      tensor_float_adder_data_out_i_enable => data_out_i_enable_tensor_float_adder,
+      tensor_float_adder_data_out_j_enable => data_out_j_enable_tensor_float_adder,
+      tensor_float_adder_data_out_k_enable => data_out_k_enable_tensor_float_adder,
 
       -- DATA
-      TENSOR_FLOAT_ADDER_SIZE_I_IN => size_i_in_tensor_float_adder,
-      TENSOR_FLOAT_ADDER_SIZE_J_IN => size_j_in_tensor_float_adder,
-      TENSOR_FLOAT_ADDER_SIZE_K_IN => size_k_in_tensor_float_adder,
-      TENSOR_FLOAT_ADDER_DATA_A_IN => data_a_in_tensor_float_adder,
-      TENSOR_FLOAT_ADDER_DATA_B_IN => data_b_in_tensor_float_adder,
+      tensor_float_adder_size_i_in => size_i_in_tensor_float_adder,
+      tensor_float_adder_size_j_in => size_j_in_tensor_float_adder,
+      tensor_float_adder_size_k_in => size_k_in_tensor_float_adder,
+      tensor_float_adder_data_a_in => data_a_in_tensor_float_adder,
+      tensor_float_adder_data_b_in => data_b_in_tensor_float_adder,
 
-      TENSOR_FLOAT_ADDER_DATA_OUT     => data_out_tensor_float_adder,
-      TENSOR_FLOAT_ADDER_OVERFLOW_OUT => overflow_out_tensor_float_adder,
+      tensor_float_adder_data_out     => data_out_tensor_float_adder,
+      tensor_float_adder_overflow_out => overflow_out_tensor_float_adder,
 
       -- TENSOR FLOAT MULTIPLIER
       -- CONTROL
-      TENSOR_FLOAT_MULTIPLIER_START => start_tensor_float_multiplier,
-      TENSOR_FLOAT_MULTIPLIER_READY => ready_tensor_float_multiplier,
+      tensor_float_multiplier_start => start_tensor_float_multiplier,
+      tensor_float_multiplier_ready => ready_tensor_float_multiplier,
 
-      TENSOR_FLOAT_MULTIPLIER_DATA_A_IN_I_ENABLE => data_a_in_i_enable_tensor_float_multiplier,
-      TENSOR_FLOAT_MULTIPLIER_DATA_A_IN_J_ENABLE => data_a_in_j_enable_tensor_float_multiplier,
-      TENSOR_FLOAT_MULTIPLIER_DATA_A_IN_K_ENABLE => data_a_in_k_enable_tensor_float_multiplier,
-      TENSOR_FLOAT_MULTIPLIER_DATA_B_IN_I_ENABLE => data_b_in_i_enable_tensor_float_multiplier,
-      TENSOR_FLOAT_MULTIPLIER_DATA_B_IN_J_ENABLE => data_b_in_j_enable_tensor_float_multiplier,
-      TENSOR_FLOAT_MULTIPLIER_DATA_B_IN_K_ENABLE => data_b_in_k_enable_tensor_float_multiplier,
+      tensor_float_multiplier_data_a_in_i_enable => data_a_in_i_enable_tensor_float_multiplier,
+      tensor_float_multiplier_data_a_in_j_enable => data_a_in_j_enable_tensor_float_multiplier,
+      tensor_float_multiplier_data_a_in_k_enable => data_a_in_k_enable_tensor_float_multiplier,
+      tensor_float_multiplier_data_b_in_i_enable => data_b_in_i_enable_tensor_float_multiplier,
+      tensor_float_multiplier_data_b_in_j_enable => data_b_in_j_enable_tensor_float_multiplier,
+      tensor_float_multiplier_data_b_in_k_enable => data_b_in_k_enable_tensor_float_multiplier,
 
-      TENSOR_FLOAT_MULTIPLIER_DATA_OUT_I_ENABLE => data_out_i_enable_tensor_float_multiplier,
-      TENSOR_FLOAT_MULTIPLIER_DATA_OUT_J_ENABLE => data_out_j_enable_tensor_float_multiplier,
-      TENSOR_FLOAT_MULTIPLIER_DATA_OUT_K_ENABLE => data_out_k_enable_tensor_float_multiplier,
+      tensor_float_multiplier_data_out_i_enable => data_out_i_enable_tensor_float_multiplier,
+      tensor_float_multiplier_data_out_j_enable => data_out_j_enable_tensor_float_multiplier,
+      tensor_float_multiplier_data_out_k_enable => data_out_k_enable_tensor_float_multiplier,
 
       -- DATA
-      TENSOR_FLOAT_MULTIPLIER_SIZE_I_IN => size_i_in_tensor_float_multiplier,
-      TENSOR_FLOAT_MULTIPLIER_SIZE_J_IN => size_j_in_tensor_float_multiplier,
-      TENSOR_FLOAT_MULTIPLIER_SIZE_K_IN => size_k_in_tensor_float_multiplier,
-      TENSOR_FLOAT_MULTIPLIER_DATA_A_IN => data_a_in_tensor_float_multiplier,
-      TENSOR_FLOAT_MULTIPLIER_DATA_B_IN => data_b_in_tensor_float_multiplier,
+      tensor_float_multiplier_size_i_in => size_i_in_tensor_float_multiplier,
+      tensor_float_multiplier_size_j_in => size_j_in_tensor_float_multiplier,
+      tensor_float_multiplier_size_k_in => size_k_in_tensor_float_multiplier,
+      tensor_float_multiplier_data_a_in => data_a_in_tensor_float_multiplier,
+      tensor_float_multiplier_data_b_in => data_b_in_tensor_float_multiplier,
 
-      TENSOR_FLOAT_MULTIPLIER_DATA_OUT     => data_out_tensor_float_multiplier,
-      TENSOR_FLOAT_MULTIPLIER_OVERFLOW_OUT => overflow_out_tensor_float_multiplier,
+      tensor_float_multiplier_data_out     => data_out_tensor_float_multiplier,
+      tensor_float_multiplier_overflow_out => overflow_out_tensor_float_multiplier,
 
       -- TENSOR FLOAT DIVIDER
       -- CONTROL
-      TENSOR_FLOAT_DIVIDER_START => start_tensor_float_divider,
-      TENSOR_FLOAT_DIVIDER_READY => ready_tensor_float_divider,
+      tensor_float_divider_start => start_tensor_float_divider,
+      tensor_float_divider_ready => ready_tensor_float_divider,
 
-      TENSOR_FLOAT_DIVIDER_DATA_A_IN_I_ENABLE => data_a_in_i_enable_tensor_float_divider,
-      TENSOR_FLOAT_DIVIDER_DATA_A_IN_J_ENABLE => data_a_in_j_enable_tensor_float_divider,
-      TENSOR_FLOAT_DIVIDER_DATA_A_IN_K_ENABLE => data_a_in_k_enable_tensor_float_divider,
-      TENSOR_FLOAT_DIVIDER_DATA_B_IN_I_ENABLE => data_b_in_i_enable_tensor_float_divider,
-      TENSOR_FLOAT_DIVIDER_DATA_B_IN_J_ENABLE => data_b_in_j_enable_tensor_float_divider,
-      TENSOR_FLOAT_DIVIDER_DATA_B_IN_K_ENABLE => data_b_in_k_enable_tensor_float_divider,
+      tensor_float_divider_data_a_in_i_enable => data_a_in_i_enable_tensor_float_divider,
+      tensor_float_divider_data_a_in_j_enable => data_a_in_j_enable_tensor_float_divider,
+      tensor_float_divider_data_a_in_k_enable => data_a_in_k_enable_tensor_float_divider,
+      tensor_float_divider_data_b_in_i_enable => data_b_in_i_enable_tensor_float_divider,
+      tensor_float_divider_data_b_in_j_enable => data_b_in_j_enable_tensor_float_divider,
+      tensor_float_divider_data_b_in_k_enable => data_b_in_k_enable_tensor_float_divider,
 
-      TENSOR_FLOAT_DIVIDER_DATA_OUT_I_ENABLE => data_out_i_enable_tensor_float_divider,
-      TENSOR_FLOAT_DIVIDER_DATA_OUT_J_ENABLE => data_out_j_enable_tensor_float_divider,
-      TENSOR_FLOAT_DIVIDER_DATA_OUT_K_ENABLE => data_out_k_enable_tensor_float_divider,
+      tensor_float_divider_data_out_i_enable => data_out_i_enable_tensor_float_divider,
+      tensor_float_divider_data_out_j_enable => data_out_j_enable_tensor_float_divider,
+      tensor_float_divider_data_out_k_enable => data_out_k_enable_tensor_float_divider,
 
       -- DATA
-      TENSOR_FLOAT_DIVIDER_SIZE_I_IN => size_i_in_tensor_float_divider,
-      TENSOR_FLOAT_DIVIDER_SIZE_J_IN => size_j_in_tensor_float_divider,
-      TENSOR_FLOAT_DIVIDER_SIZE_K_IN => size_k_in_tensor_float_divider,
-      TENSOR_FLOAT_DIVIDER_DATA_A_IN => data_a_in_tensor_float_divider,
-      TENSOR_FLOAT_DIVIDER_DATA_B_IN => data_b_in_tensor_float_divider,
+      tensor_float_divider_size_i_in => size_i_in_tensor_float_divider,
+      tensor_float_divider_size_j_in => size_j_in_tensor_float_divider,
+      tensor_float_divider_size_k_in => size_k_in_tensor_float_divider,
+      tensor_float_divider_data_a_in => data_a_in_tensor_float_divider,
+      tensor_float_divider_data_b_in => data_b_in_tensor_float_divider,
 
-      TENSOR_FLOAT_DIVIDER_DATA_OUT     => data_out_tensor_float_divider,
-      TENSOR_FLOAT_DIVIDER_OVERFLOW_OUT => overflow_out_tensor_float_divider
-      );
+      tensor_float_divider_data_out     => data_out_tensor_float_divider,
+      tensor_float_divider_overflow_out => overflow_out_tensor_float_divider
+    );
 
   ------------------------------------------------------------------------------
   -- SCALAR
   ------------------------------------------------------------------------------
 
   -- SCALAR FLOAT ADDER
-  accelerator_scalar_float_adder_test : if (ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_TEST) generate
-    scalar_float_adder : accelerator_scalar_float_adder
+
+  gen_scalar_float_adder : if (ENABLE_ACCELERATOR_SCALAR_FLOAT_ADDER_TEST) generate
+
+    -- Connect the scalar float adder path to its stimulus and response signals.
+    u_scalar_float_adder : accelerator_scalar_float_adder
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_scalar_float_adder,
-        READY => ready_scalar_float_adder,
+        start => start_scalar_float_adder,
+        ready => ready_scalar_float_adder,
 
-        OPERATION => operation_scalar_float_adder,
+        operation => operation_scalar_float_adder,
 
         -- DATA
-        DATA_A_IN => data_a_in_scalar_float_adder,
-        DATA_B_IN => data_b_in_scalar_float_adder,
+        data_a_in => data_a_in_scalar_float_adder,
+        data_b_in => data_b_in_scalar_float_adder,
 
-        DATA_OUT => data_out_scalar_float_adder
-        );
-  end generate accelerator_scalar_float_adder_test;
+        data_out => data_out_scalar_float_adder
+      );
+
+  end generate gen_scalar_float_adder;
 
   -- SCALAR FLOAT MULTIPLIER
-  accelerator_scalar_float_multiplier_test : if (ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_TEST) generate
-    scalar_float_multiplier : accelerator_scalar_float_multiplier
+
+  gen_scalar_float_multiplier : if (ENABLE_ACCELERATOR_SCALAR_FLOAT_MULTIPLIER_TEST) generate
+
+    -- Connect the scalar float multiplier path to its stimulus and response signals.
+    u_scalar_float_multiplier : accelerator_scalar_float_multiplier
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_scalar_float_multiplier,
-        READY => ready_scalar_float_multiplier,
+        start => start_scalar_float_multiplier,
+        ready => ready_scalar_float_multiplier,
 
         -- DATA
-        DATA_A_IN => data_a_in_scalar_float_multiplier,
-        DATA_B_IN => data_b_in_scalar_float_multiplier,
+        data_a_in => data_a_in_scalar_float_multiplier,
+        data_b_in => data_b_in_scalar_float_multiplier,
 
-        DATA_OUT     => data_out_scalar_float_multiplier,
-        OVERFLOW_OUT => overflow_out_scalar_float_multiplier
-        );
-  end generate accelerator_scalar_float_multiplier_test;
+        data_out     => data_out_scalar_float_multiplier,
+        overflow_out => overflow_out_scalar_float_multiplier
+      );
+
+  end generate gen_scalar_float_multiplier;
 
   -- SCALAR FLOAT DIVIDER
-  accelerator_scalar_float_divider_test : if (ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_TEST) generate
-    scalar_float_divider : accelerator_scalar_float_divider
+
+  gen_scalar_float_divider : if (ENABLE_ACCELERATOR_SCALAR_FLOAT_DIVIDER_TEST) generate
+
+    -- Connect the scalar float divider path to its stimulus and response signals.
+    u_scalar_float_divider : accelerator_scalar_float_divider
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_scalar_float_divider,
-        READY => ready_scalar_float_divider,
+        start => start_scalar_float_divider,
+        ready => ready_scalar_float_divider,
 
         -- DATA
-        DATA_A_IN => data_a_in_scalar_float_divider,
-        DATA_B_IN => data_b_in_scalar_float_divider,
+        data_a_in => data_a_in_scalar_float_divider,
+        data_b_in => data_b_in_scalar_float_divider,
 
-        DATA_OUT     => data_out_scalar_float_divider,
-        OVERFLOW_OUT => overflow_out_scalar_float_divider
-        );
-  end generate accelerator_scalar_float_divider_test;
+        data_out     => data_out_scalar_float_divider,
+        overflow_out => overflow_out_scalar_float_divider
+      );
+
+  end generate gen_scalar_float_divider;
 
   ------------------------------------------------------------------------------
   -- VECTOR
   ------------------------------------------------------------------------------
 
   -- VECTOR FLOAT ADDER
-  accelerator_vector_float_adder_test : if (ENABLE_ACCELERATOR_VECTOR_FLOAT_ADDER_TEST) generate
-    vector_float_adder : accelerator_vector_float_adder
+
+  gen_vector_float_adder : if (ENABLE_ACCELERATOR_VECTOR_FLOAT_ADDER_TEST) generate
+
+    -- Connect the vector float adder path to its stimulus and response signals.
+    u_vector_float_adder : accelerator_vector_float_adder
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_vector_float_adder,
-        READY => ready_vector_float_adder,
+        start => start_vector_float_adder,
+        ready => ready_vector_float_adder,
 
-        OPERATION => operation_vector_float_adder,
+        operation => operation_vector_float_adder,
 
-        DATA_A_IN_ENABLE => data_a_in_enable_vector_float_adder,
-        DATA_B_IN_ENABLE => data_b_in_enable_vector_float_adder,
+        data_a_in_enable => data_a_in_enable_vector_float_adder,
+        data_b_in_enable => data_b_in_enable_vector_float_adder,
 
-        DATA_OUT_ENABLE => data_out_enable_vector_float_adder,
+        data_out_enable => data_out_enable_vector_float_adder,
 
         -- DATA
         SIZE_IN   => size_in_vector_float_adder,
-        DATA_A_IN => data_a_in_vector_float_adder,
-        DATA_B_IN => data_b_in_vector_float_adder,
+        data_a_in => data_a_in_vector_float_adder,
+        data_b_in => data_b_in_vector_float_adder,
 
-        DATA_OUT     => data_out_vector_float_adder,
-        OVERFLOW_OUT => overflow_out_vector_float_adder
-        );
-  end generate accelerator_vector_float_adder_test;
+        data_out     => data_out_vector_float_adder,
+        overflow_out => overflow_out_vector_float_adder
+      );
+
+  end generate gen_vector_float_adder;
 
   -- VECTOR FLOAT MULTIPLIER
-  accelerator_vector_float_multiplier_test : if (ENABLE_ACCELERATOR_VECTOR_FLOAT_MULTIPLIER_TEST) generate
-    vector_float_multiplier : accelerator_vector_float_multiplier
+
+  gen_vector_float_multiplier : if (ENABLE_ACCELERATOR_VECTOR_FLOAT_MULTIPLIER_TEST) generate
+
+    -- Connect the vector float multiplier path to its stimulus and response signals.
+    u_vector_float_multiplier : accelerator_vector_float_multiplier
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_vector_float_multiplier,
-        READY => ready_vector_float_multiplier,
+        start => start_vector_float_multiplier,
+        ready => ready_vector_float_multiplier,
 
-        DATA_A_IN_ENABLE => data_a_in_enable_vector_float_multiplier,
-        DATA_B_IN_ENABLE => data_b_in_enable_vector_float_multiplier,
+        data_a_in_enable => data_a_in_enable_vector_float_multiplier,
+        data_b_in_enable => data_b_in_enable_vector_float_multiplier,
 
-        DATA_OUT_ENABLE => data_out_enable_vector_float_multiplier,
+        data_out_enable => data_out_enable_vector_float_multiplier,
 
         -- DATA
         SIZE_IN   => size_in_vector_float_multiplier,
-        DATA_A_IN => data_a_in_vector_float_multiplier,
-        DATA_B_IN => data_b_in_vector_float_multiplier,
+        data_a_in => data_a_in_vector_float_multiplier,
+        data_b_in => data_b_in_vector_float_multiplier,
 
-        DATA_OUT     => data_out_vector_float_multiplier,
-        OVERFLOW_OUT => overflow_out_vector_float_multiplier
-        );
-  end generate accelerator_vector_float_multiplier_test;
+        data_out     => data_out_vector_float_multiplier,
+        overflow_out => overflow_out_vector_float_multiplier
+      );
+
+  end generate gen_vector_float_multiplier;
 
   -- VECTOR FLOAT DIVIDER
-  accelerator_vector_float_divider_test : if (ENABLE_ACCELERATOR_VECTOR_FLOAT_DIVIDER_TEST) generate
-    vector_float_divider : accelerator_vector_float_divider
+
+  gen_vector_float_divider : if (ENABLE_ACCELERATOR_VECTOR_FLOAT_DIVIDER_TEST) generate
+
+    -- Connect the vector float divider path to its stimulus and response signals.
+    u_vector_float_divider : accelerator_vector_float_divider
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_vector_float_divider,
-        READY => ready_vector_float_divider,
+        start => start_vector_float_divider,
+        ready => ready_vector_float_divider,
 
-        DATA_A_IN_ENABLE => data_a_in_enable_vector_float_divider,
-        DATA_B_IN_ENABLE => data_b_in_enable_vector_float_divider,
+        data_a_in_enable => data_a_in_enable_vector_float_divider,
+        data_b_in_enable => data_b_in_enable_vector_float_divider,
 
-        DATA_OUT_ENABLE => data_out_enable_vector_float_divider,
+        data_out_enable => data_out_enable_vector_float_divider,
 
         -- DATA
         SIZE_IN   => size_in_vector_float_divider,
-        DATA_A_IN => data_a_in_vector_float_divider,
-        DATA_B_IN => data_b_in_vector_float_divider,
+        data_a_in => data_a_in_vector_float_divider,
+        data_b_in => data_b_in_vector_float_divider,
 
-        DATA_OUT     => data_out_vector_float_divider,
-        OVERFLOW_OUT => overflow_out_vector_float_divider
-        );
-  end generate accelerator_vector_float_divider_test;
+        data_out     => data_out_vector_float_divider,
+        overflow_out => overflow_out_vector_float_divider
+      );
+
+  end generate gen_vector_float_divider;
 
   ------------------------------------------------------------------------------
   -- MATRIX
   ------------------------------------------------------------------------------
 
   -- MATRIX FLOAT ADDER
-  accelerator_matrix_float_adder_test : if (ENABLE_ACCELERATOR_MATRIX_FLOAT_ADDER_TEST) generate
-    matrix_float_adder : accelerator_matrix_float_adder
+
+  gen_matrix_float_adder : if (ENABLE_ACCELERATOR_MATRIX_FLOAT_ADDER_TEST) generate
+
+    -- Connect the matrix float adder path to its stimulus and response signals.
+    u_matrix_float_adder : accelerator_matrix_float_adder
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_matrix_float_adder,
-        READY => ready_matrix_float_adder,
+        start => start_matrix_float_adder,
+        ready => ready_matrix_float_adder,
 
-        OPERATION => operation_matrix_float_adder,
+        operation => operation_matrix_float_adder,
 
-        DATA_A_IN_I_ENABLE => data_a_in_i_enable_matrix_float_adder,
-        DATA_A_IN_J_ENABLE => data_a_in_j_enable_matrix_float_adder,
-        DATA_B_IN_I_ENABLE => data_b_in_i_enable_matrix_float_adder,
-        DATA_B_IN_J_ENABLE => data_b_in_j_enable_matrix_float_adder,
+        data_a_in_i_enable => data_a_in_i_enable_matrix_float_adder,
+        data_a_in_j_enable => data_a_in_j_enable_matrix_float_adder,
+        data_b_in_i_enable => data_b_in_i_enable_matrix_float_adder,
+        data_b_in_j_enable => data_b_in_j_enable_matrix_float_adder,
 
-        DATA_OUT_I_ENABLE => data_out_i_enable_matrix_float_adder,
-        DATA_OUT_J_ENABLE => data_out_j_enable_matrix_float_adder,
+        data_out_i_enable => data_out_i_enable_matrix_float_adder,
+        data_out_j_enable => data_out_j_enable_matrix_float_adder,
 
         -- DATA
         SIZE_I_IN => size_i_in_matrix_float_adder,
         SIZE_J_IN => size_j_in_matrix_float_adder,
-        DATA_A_IN => data_a_in_matrix_float_adder,
-        DATA_B_IN => data_b_in_matrix_float_adder,
+        data_a_in => data_a_in_matrix_float_adder,
+        data_b_in => data_b_in_matrix_float_adder,
 
-        DATA_OUT     => data_out_matrix_float_adder,
-        OVERFLOW_OUT => overflow_out_matrix_float_adder
-        );
-  end generate accelerator_matrix_float_adder_test;
+        data_out     => data_out_matrix_float_adder,
+        overflow_out => overflow_out_matrix_float_adder
+      );
+
+  end generate gen_matrix_float_adder;
 
   -- MATRIX FLOAT MULTIPLIER
-  accelerator_matrix_float_multiplier_test : if (ENABLE_ACCELERATOR_MATRIX_FLOAT_MULTIPLIER_TEST) generate
-    matrix_float_multiplier : accelerator_matrix_float_multiplier
+
+  gen_matrix_float_multiplier : if (ENABLE_ACCELERATOR_MATRIX_FLOAT_MULTIPLIER_TEST) generate
+
+    -- Connect the matrix float multiplier path to its stimulus and response signals.
+    u_matrix_float_multiplier : accelerator_matrix_float_multiplier
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_matrix_float_multiplier,
-        READY => ready_matrix_float_multiplier,
+        start => start_matrix_float_multiplier,
+        ready => ready_matrix_float_multiplier,
 
-        DATA_A_IN_I_ENABLE => data_a_in_i_enable_matrix_float_multiplier,
-        DATA_A_IN_J_ENABLE => data_a_in_j_enable_matrix_float_multiplier,
-        DATA_B_IN_I_ENABLE => data_b_in_i_enable_matrix_float_multiplier,
-        DATA_B_IN_J_ENABLE => data_b_in_j_enable_matrix_float_multiplier,
+        data_a_in_i_enable => data_a_in_i_enable_matrix_float_multiplier,
+        data_a_in_j_enable => data_a_in_j_enable_matrix_float_multiplier,
+        data_b_in_i_enable => data_b_in_i_enable_matrix_float_multiplier,
+        data_b_in_j_enable => data_b_in_j_enable_matrix_float_multiplier,
 
-        DATA_OUT_I_ENABLE => data_out_i_enable_matrix_float_multiplier,
-        DATA_OUT_J_ENABLE => data_out_j_enable_matrix_float_multiplier,
+        data_out_i_enable => data_out_i_enable_matrix_float_multiplier,
+        data_out_j_enable => data_out_j_enable_matrix_float_multiplier,
 
         -- DATA
         SIZE_I_IN => size_i_in_matrix_float_multiplier,
         SIZE_J_IN => size_j_in_matrix_float_multiplier,
-        DATA_A_IN => data_a_in_matrix_float_multiplier,
-        DATA_B_IN => data_b_in_matrix_float_multiplier,
+        data_a_in => data_a_in_matrix_float_multiplier,
+        data_b_in => data_b_in_matrix_float_multiplier,
 
-        DATA_OUT     => data_out_matrix_float_multiplier,
-        OVERFLOW_OUT => overflow_out_matrix_float_multiplier
-        );
-  end generate accelerator_matrix_float_multiplier_test;
+        data_out     => data_out_matrix_float_multiplier,
+        overflow_out => overflow_out_matrix_float_multiplier
+      );
+
+  end generate gen_matrix_float_multiplier;
 
   -- MATRIX FLOAT DIVIDER
-  accelerator_matrix_float_divider_test : if (ENABLE_ACCELERATOR_MATRIX_FLOAT_DIVIDER_TEST) generate
-    matrix_float_divider : accelerator_matrix_float_divider
+
+  gen_matrix_float_divider : if (ENABLE_ACCELERATOR_MATRIX_FLOAT_DIVIDER_TEST) generate
+
+    -- Connect the matrix float divider path to its stimulus and response signals.
+    u_matrix_float_divider : accelerator_matrix_float_divider
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_matrix_float_divider,
-        READY => ready_matrix_float_divider,
+        start => start_matrix_float_divider,
+        ready => ready_matrix_float_divider,
 
-        DATA_A_IN_I_ENABLE => data_a_in_i_enable_matrix_float_divider,
-        DATA_A_IN_J_ENABLE => data_a_in_j_enable_matrix_float_divider,
-        DATA_B_IN_I_ENABLE => data_b_in_i_enable_matrix_float_divider,
-        DATA_B_IN_J_ENABLE => data_b_in_j_enable_matrix_float_divider,
+        data_a_in_i_enable => data_a_in_i_enable_matrix_float_divider,
+        data_a_in_j_enable => data_a_in_j_enable_matrix_float_divider,
+        data_b_in_i_enable => data_b_in_i_enable_matrix_float_divider,
+        data_b_in_j_enable => data_b_in_j_enable_matrix_float_divider,
 
-        DATA_OUT_I_ENABLE => data_out_i_enable_matrix_float_divider,
-        DATA_OUT_J_ENABLE => data_out_j_enable_matrix_float_divider,
+        data_out_i_enable => data_out_i_enable_matrix_float_divider,
+        data_out_j_enable => data_out_j_enable_matrix_float_divider,
 
         -- DATA
         SIZE_I_IN => size_i_in_matrix_float_divider,
         SIZE_J_IN => size_j_in_matrix_float_divider,
-        DATA_A_IN => data_a_in_matrix_float_divider,
-        DATA_B_IN => data_b_in_matrix_float_divider,
+        data_a_in => data_a_in_matrix_float_divider,
+        data_b_in => data_b_in_matrix_float_divider,
 
-        DATA_OUT     => data_out_matrix_float_divider,
-        OVERFLOW_OUT => overflow_out_matrix_float_divider
-        );
-  end generate accelerator_matrix_float_divider_test;
+        data_out     => data_out_matrix_float_divider,
+        overflow_out => overflow_out_matrix_float_divider
+      );
+
+  end generate gen_matrix_float_divider;
 
   ------------------------------------------------------------------------------
   -- TENSOR
   ------------------------------------------------------------------------------
 
   -- TENSOR FLOAT ADDER
-  accelerator_tensor_float_adder_test : if (ENABLE_ACCELERATOR_TENSOR_FLOAT_ADDER_TEST) generate
-    tensor_float_adder : accelerator_tensor_float_adder
+
+  gen_tensor_float_adder : if (ENABLE_ACCELERATOR_TENSOR_FLOAT_ADDER_TEST) generate
+
+    -- Connect the tensor float adder path to its stimulus and response signals.
+    u_tensor_float_adder : accelerator_tensor_float_adder
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_tensor_float_adder,
-        READY => ready_tensor_float_adder,
+        start => start_tensor_float_adder,
+        ready => ready_tensor_float_adder,
 
-        OPERATION => operation_tensor_float_adder,
+        operation => operation_tensor_float_adder,
 
-        DATA_A_IN_I_ENABLE => data_a_in_i_enable_tensor_float_adder,
-        DATA_A_IN_J_ENABLE => data_a_in_j_enable_tensor_float_adder,
-        DATA_A_IN_K_ENABLE => data_a_in_k_enable_tensor_float_adder,
-        DATA_B_IN_I_ENABLE => data_b_in_i_enable_tensor_float_adder,
-        DATA_B_IN_J_ENABLE => data_b_in_j_enable_tensor_float_adder,
-        DATA_B_IN_K_ENABLE => data_b_in_k_enable_tensor_float_adder,
+        data_a_in_i_enable => data_a_in_i_enable_tensor_float_adder,
+        data_a_in_j_enable => data_a_in_j_enable_tensor_float_adder,
+        data_a_in_k_enable => data_a_in_k_enable_tensor_float_adder,
+        data_b_in_i_enable => data_b_in_i_enable_tensor_float_adder,
+        data_b_in_j_enable => data_b_in_j_enable_tensor_float_adder,
+        data_b_in_k_enable => data_b_in_k_enable_tensor_float_adder,
 
-        DATA_OUT_I_ENABLE => data_out_i_enable_tensor_float_adder,
-        DATA_OUT_J_ENABLE => data_out_j_enable_tensor_float_adder,
-        DATA_OUT_K_ENABLE => data_out_k_enable_tensor_float_adder,
+        data_out_i_enable => data_out_i_enable_tensor_float_adder,
+        data_out_j_enable => data_out_j_enable_tensor_float_adder,
+        data_out_k_enable => data_out_k_enable_tensor_float_adder,
 
         -- DATA
         SIZE_I_IN => size_i_in_tensor_float_adder,
         SIZE_J_IN => size_j_in_tensor_float_adder,
         SIZE_K_IN => size_k_in_tensor_float_adder,
-        DATA_A_IN => data_a_in_tensor_float_adder,
-        DATA_B_IN => data_b_in_tensor_float_adder,
+        data_a_in => data_a_in_tensor_float_adder,
+        data_b_in => data_b_in_tensor_float_adder,
 
-        DATA_OUT     => data_out_tensor_float_adder,
-        OVERFLOW_OUT => overflow_out_tensor_float_adder
-        );
-  end generate accelerator_tensor_float_adder_test;
+        data_out     => data_out_tensor_float_adder,
+        overflow_out => overflow_out_tensor_float_adder
+      );
+
+  end generate gen_tensor_float_adder;
 
   -- TENSOR FLOAT MULTIPLIER
-  accelerator_tensor_float_multiplier_test : if (ENABLE_ACCELERATOR_TENSOR_FLOAT_MULTIPLIER_TEST) generate
-    tensor_float_multiplier : accelerator_tensor_float_multiplier
+
+  gen_tensor_float_multiplier : if (ENABLE_ACCELERATOR_TENSOR_FLOAT_MULTIPLIER_TEST) generate
+
+    -- Connect the tensor float multiplier path to its stimulus and response signals.
+    u_tensor_float_multiplier : accelerator_tensor_float_multiplier
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_tensor_float_multiplier,
-        READY => ready_tensor_float_multiplier,
+        start => start_tensor_float_multiplier,
+        ready => ready_tensor_float_multiplier,
 
-        DATA_A_IN_I_ENABLE => data_a_in_i_enable_tensor_float_multiplier,
-        DATA_A_IN_J_ENABLE => data_a_in_j_enable_tensor_float_multiplier,
-        DATA_A_IN_K_ENABLE => data_a_in_k_enable_tensor_float_multiplier,
-        DATA_B_IN_I_ENABLE => data_b_in_i_enable_tensor_float_multiplier,
-        DATA_B_IN_J_ENABLE => data_b_in_j_enable_tensor_float_multiplier,
-        DATA_B_IN_K_ENABLE => data_b_in_k_enable_tensor_float_multiplier,
+        data_a_in_i_enable => data_a_in_i_enable_tensor_float_multiplier,
+        data_a_in_j_enable => data_a_in_j_enable_tensor_float_multiplier,
+        data_a_in_k_enable => data_a_in_k_enable_tensor_float_multiplier,
+        data_b_in_i_enable => data_b_in_i_enable_tensor_float_multiplier,
+        data_b_in_j_enable => data_b_in_j_enable_tensor_float_multiplier,
+        data_b_in_k_enable => data_b_in_k_enable_tensor_float_multiplier,
 
-        DATA_OUT_I_ENABLE => data_out_i_enable_tensor_float_multiplier,
-        DATA_OUT_J_ENABLE => data_out_j_enable_tensor_float_multiplier,
-        DATA_OUT_K_ENABLE => data_out_k_enable_tensor_float_multiplier,
+        data_out_i_enable => data_out_i_enable_tensor_float_multiplier,
+        data_out_j_enable => data_out_j_enable_tensor_float_multiplier,
+        data_out_k_enable => data_out_k_enable_tensor_float_multiplier,
 
         -- DATA
         SIZE_I_IN => size_i_in_tensor_float_multiplier,
         SIZE_J_IN => size_j_in_tensor_float_multiplier,
         SIZE_K_IN => size_k_in_tensor_float_multiplier,
-        DATA_A_IN => data_a_in_tensor_float_multiplier,
-        DATA_B_IN => data_b_in_tensor_float_multiplier,
+        data_a_in => data_a_in_tensor_float_multiplier,
+        data_b_in => data_b_in_tensor_float_multiplier,
 
-        DATA_OUT     => data_out_tensor_float_multiplier,
-        OVERFLOW_OUT => overflow_out_tensor_float_multiplier
-        );
-  end generate accelerator_tensor_float_multiplier_test;
+        data_out     => data_out_tensor_float_multiplier,
+        overflow_out => overflow_out_tensor_float_multiplier
+      );
+
+  end generate gen_tensor_float_multiplier;
 
   -- TENSOR FLOAT DIVIDER
-  accelerator_tensor_float_divider_test : if (ENABLE_ACCELERATOR_TENSOR_FLOAT_DIVIDER_TEST) generate
-    tensor_float_divider : accelerator_tensor_float_divider
+
+  gen_tensor_float_divider : if (ENABLE_ACCELERATOR_TENSOR_FLOAT_DIVIDER_TEST) generate
+
+    -- Connect the tensor float divider path to its stimulus and response signals.
+    u_tensor_float_divider : accelerator_tensor_float_divider
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_tensor_float_divider,
-        READY => ready_tensor_float_divider,
+        start => start_tensor_float_divider,
+        ready => ready_tensor_float_divider,
 
-        DATA_A_IN_I_ENABLE => data_a_in_i_enable_tensor_float_divider,
-        DATA_A_IN_J_ENABLE => data_a_in_j_enable_tensor_float_divider,
-        DATA_A_IN_K_ENABLE => data_a_in_k_enable_tensor_float_divider,
-        DATA_B_IN_I_ENABLE => data_b_in_i_enable_tensor_float_divider,
-        DATA_B_IN_J_ENABLE => data_b_in_j_enable_tensor_float_divider,
-        DATA_B_IN_K_ENABLE => data_b_in_k_enable_tensor_float_divider,
+        data_a_in_i_enable => data_a_in_i_enable_tensor_float_divider,
+        data_a_in_j_enable => data_a_in_j_enable_tensor_float_divider,
+        data_a_in_k_enable => data_a_in_k_enable_tensor_float_divider,
+        data_b_in_i_enable => data_b_in_i_enable_tensor_float_divider,
+        data_b_in_j_enable => data_b_in_j_enable_tensor_float_divider,
+        data_b_in_k_enable => data_b_in_k_enable_tensor_float_divider,
 
-        DATA_OUT_I_ENABLE => data_out_i_enable_tensor_float_divider,
-        DATA_OUT_J_ENABLE => data_out_j_enable_tensor_float_divider,
-        DATA_OUT_K_ENABLE => data_out_k_enable_tensor_float_divider,
+        data_out_i_enable => data_out_i_enable_tensor_float_divider,
+        data_out_j_enable => data_out_j_enable_tensor_float_divider,
+        data_out_k_enable => data_out_k_enable_tensor_float_divider,
 
         -- DATA
         SIZE_I_IN => size_i_in_tensor_float_divider,
         SIZE_J_IN => size_j_in_tensor_float_divider,
         SIZE_K_IN => size_k_in_tensor_float_divider,
-        DATA_A_IN => data_a_in_tensor_float_divider,
-        DATA_B_IN => data_b_in_tensor_float_divider,
+        data_a_in => data_a_in_tensor_float_divider,
+        data_b_in => data_b_in_tensor_float_divider,
 
-        DATA_OUT     => data_out_tensor_float_divider,
-        OVERFLOW_OUT => overflow_out_tensor_float_divider
-        );
-  end generate accelerator_tensor_float_divider_test;
+        data_out     => data_out_tensor_float_divider,
+        overflow_out => overflow_out_tensor_float_divider
+      );
+
+  end generate gen_tensor_float_divider;
 
 end accelerator_float_testbench_architecture;

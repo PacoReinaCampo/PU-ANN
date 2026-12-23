@@ -37,18 +37,23 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Perform fixed-point division on tensor operands.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
+// CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 module accelerator_tensor_fixed_divider #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
+  // Rising-edge clock and active-low reset.
   input CLK,
   input RST,
 
-  // CONTROL
+  // START requests an operation and READY indicates completion.
   input      START,
   output reg READY,
 
+  // Qualify incoming samples for the active stream dimensions.
   input DATA_A_IN_I_ENABLE,
   input DATA_A_IN_J_ENABLE,
   input DATA_A_IN_K_ENABLE,
@@ -56,17 +61,19 @@ module accelerator_tensor_fixed_divider #(
   input DATA_B_IN_J_ENABLE,
   input DATA_B_IN_K_ENABLE,
 
+  // Coordinate outgoing transfers along the active stream dimensions.
   output reg DATA_OUT_I_ENABLE,
   output reg DATA_OUT_J_ENABLE,
   output reg DATA_OUT_K_ENABLE,
 
-  // DATA
+  // Dimension limits and data words for the active streams.
   input [CONTROL_SIZE-1:0] SIZE_I_IN,
   input [CONTROL_SIZE-1:0] SIZE_J_IN,
   input [CONTROL_SIZE-1:0] SIZE_K_IN,
   input [   DATA_SIZE-1:0] DATA_A_IN,
   input [   DATA_SIZE-1:0] DATA_B_IN,
 
+  // Result word and overflow indicator.
   output reg [DATA_SIZE-1:0] DATA_OUT,
   output reg                 OVERFLOW_OUT
 );
@@ -77,50 +84,50 @@ module accelerator_tensor_fixed_divider #(
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
+  // State encoding for the divider sequencer.
   typedef enum logic [2:0] {
-    STARTER_STATE,
-    INPUT_I_STATE,
-    INPUT_J_STATE,
-    INPUT_K_STATE,
-    ENDER_I_STATE,
-    ENDER_J_STATE,
-    ENDER_K_STATE
-  } divider_ctrl_fsm;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
+    STATE_STARTER,
+    STATE_INPUT_I,
+    STATE_INPUT_J,
+    STATE_INPUT_K,
+    STATE_ENDER_I,
+    STATE_ENDER_J,
+    STATE_ENDER_K
+  } divider_ctrl_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
   // Finite State Machine
-  divider_ctrl_fsm                    divider_ctrl_fsm_int;
+  divider_ctrl_fsm_t divider_ctrl_fsm_int;
 
   // Data Internal
-  reg              [CONTROL_SIZE-1:0] index_i_loop;
-  reg              [CONTROL_SIZE-1:0] index_j_loop;
-  reg              [CONTROL_SIZE-1:0] index_k_loop;
+  reg [CONTROL_SIZE-1:0] index_i_loop;
+  reg [CONTROL_SIZE-1:0] index_j_loop;
+  reg [CONTROL_SIZE-1:0] index_k_loop;
 
-  reg                                 data_a_in_i_fixed_divider_int;
-  reg                                 data_a_in_j_fixed_divider_int;
-  reg                                 data_a_in_k_fixed_divider_int;
-  reg                                 data_b_in_i_fixed_divider_int;
-  reg                                 data_b_in_j_fixed_divider_int;
-  reg                                 data_b_in_k_fixed_divider_int;
+  // Track received operand samples until the element operation can start.
+  reg data_a_in_i_fixed_divider_int;
+  reg data_a_in_j_fixed_divider_int;
+  reg data_a_in_k_fixed_divider_int;
+  reg data_b_in_i_fixed_divider_int;
+  reg data_b_in_j_fixed_divider_int;
+  reg data_b_in_k_fixed_divider_int;
 
   // SCALAR DIVIDER
-  // CONTROL
-  reg                                 start_scalar_fixed_divider;
-  wire                                ready_scalar_fixed_divider;
+  // Launch an element operation on the fixed-point divider.
+  reg  start_scalar_fixed_divider;
+  // Completion from the fixed-point divider.
+  wire ready_scalar_fixed_divider;
 
-  // DATA
-  reg              [   DATA_SIZE-1:0] data_a_in_scalar_fixed_divider;
-  reg              [   DATA_SIZE-1:0] data_b_in_scalar_fixed_divider;
+  // Operand storage for the fixed-point divider.
+  reg [DATA_SIZE-1:0] data_a_in_scalar_fixed_divider;
+  reg [DATA_SIZE-1:0] data_b_in_scalar_fixed_divider;
 
-  wire             [   DATA_SIZE-1:0] data_out_scalar_fixed_divider;
-  wire                                overflow_out_scalar_fixed_divider;
+  // Result from the fixed-point divider with overflow status.
+  wire [DATA_SIZE-1:0] data_out_scalar_fixed_divider;
+  wire                 overflow_out_scalar_fixed_divider;
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
@@ -128,35 +135,35 @@ module accelerator_tensor_fixed_divider #(
 
   // DATA_OUT = DATA_A_IN / DATA_B_IN
 
-  // CONTROL
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  // Advance the operation state and coordinate data transfers on each clock edge.
+  always @(posedge CLK or negedge RST) begin : p_control
     if (RST == 1'b0) begin
-      divider_ctrl_fsm_int <= STARTER_STATE;
+      divider_ctrl_fsm_int <= STATE_STARTER;
 
       // Data Outputs
-      DATA_OUT                       <= ZERO_DATA;
-      OVERFLOW_OUT                   <= 1'b0;
+      DATA_OUT     <= ZERO_DATA;
+      OVERFLOW_OUT <= 1'b0;
 
       // Control Outputs
-      READY                          <= 1'b0;
+      READY <= 1'b0;
 
-      DATA_OUT_I_ENABLE              <= 1'b0;
-      DATA_OUT_J_ENABLE              <= 1'b0;
-      DATA_OUT_K_ENABLE              <= 1'b0;
+      DATA_OUT_I_ENABLE <= 1'b0;
+      DATA_OUT_J_ENABLE <= 1'b0;
+      DATA_OUT_K_ENABLE <= 1'b0;
 
       // Control Internal
-      start_scalar_fixed_divider     <= 1'b0;
+      start_scalar_fixed_divider <= 1'b0;
 
-      index_i_loop                   <= ZERO_CONTROL;
-      index_j_loop                   <= ZERO_CONTROL;
-      index_k_loop                   <= ZERO_CONTROL;
+      index_i_loop <= ZERO_CONTROL;
+      index_j_loop <= ZERO_CONTROL;
+      index_k_loop <= ZERO_CONTROL;
 
-      data_a_in_i_fixed_divider_int  <= 1'b0;
-      data_a_in_j_fixed_divider_int  <= 1'b0;
-      data_a_in_k_fixed_divider_int  <= 1'b0;
-      data_b_in_i_fixed_divider_int  <= 1'b0;
-      data_b_in_j_fixed_divider_int  <= 1'b0;
-      data_b_in_k_fixed_divider_int  <= 1'b0;
+      data_a_in_i_fixed_divider_int <= 1'b0;
+      data_a_in_j_fixed_divider_int <= 1'b0;
+      data_a_in_k_fixed_divider_int <= 1'b0;
+      data_b_in_i_fixed_divider_int <= 1'b0;
+      data_b_in_j_fixed_divider_int <= 1'b0;
+      data_b_in_k_fixed_divider_int <= 1'b0;
 
       // Data Internal
       data_a_in_scalar_fixed_divider <= ZERO_DATA;
@@ -164,23 +171,23 @@ module accelerator_tensor_fixed_divider #(
 
     end else begin
       case (divider_ctrl_fsm_int)
-        STARTER_STATE: begin  // STEP 0
+        STATE_STARTER: begin  // STEP 0
           // Control Outputs
           READY <= 1'b0;
 
           if (START == 1'b1) begin
             // Control Outputs
-            DATA_OUT_I_ENABLE    <= 1'b1;
-            DATA_OUT_J_ENABLE    <= 1'b1;
-            DATA_OUT_K_ENABLE    <= 1'b1;
+            DATA_OUT_I_ENABLE <= 1'b1;
+            DATA_OUT_J_ENABLE <= 1'b1;
+            DATA_OUT_K_ENABLE <= 1'b1;
 
             // Assignations
-            index_i_loop         <= ZERO_CONTROL;
-            index_j_loop         <= ZERO_CONTROL;
-            index_k_loop         <= ZERO_CONTROL;
+            index_i_loop <= ZERO_CONTROL;
+            index_j_loop <= ZERO_CONTROL;
+            index_k_loop <= ZERO_CONTROL;
 
             // FSM Control
-            divider_ctrl_fsm_int <= INPUT_I_STATE;
+            divider_ctrl_fsm_int <= STATE_INPUT_I;
           end else begin
             // Control Outputs
             DATA_OUT_I_ENABLE <= 1'b0;
@@ -189,16 +196,16 @@ module accelerator_tensor_fixed_divider #(
           end
 
         end
-        INPUT_I_STATE: begin  // STEP 1
+        STATE_INPUT_I: begin  // STEP 1
 
           if ((DATA_A_IN_I_ENABLE == 1'b1) && (DATA_A_IN_J_ENABLE == 1'b1) && (DATA_A_IN_K_ENABLE == 1'b1)) begin
             // Data Inputs
             data_a_in_scalar_fixed_divider <= DATA_A_IN;
 
             // Control Internal
-            data_a_in_i_fixed_divider_int  <= 1'b1;
-            data_a_in_j_fixed_divider_int  <= 1'b1;
-            data_a_in_k_fixed_divider_int  <= 1'b1;
+            data_a_in_i_fixed_divider_int <= 1'b1;
+            data_a_in_j_fixed_divider_int <= 1'b1;
+            data_a_in_k_fixed_divider_int <= 1'b1;
           end
 
           if ((DATA_B_IN_I_ENABLE == 1'b1) && (DATA_B_IN_J_ENABLE == 1'b1) && (DATA_B_IN_K_ENABLE == 1'b1)) begin
@@ -206,9 +213,9 @@ module accelerator_tensor_fixed_divider #(
             data_b_in_scalar_fixed_divider <= DATA_B_IN;
 
             // Control Internal
-            data_b_in_i_fixed_divider_int  <= 1'b1;
-            data_b_in_j_fixed_divider_int  <= 1'b1;
-            data_b_in_k_fixed_divider_int  <= 1'b1;
+            data_b_in_i_fixed_divider_int <= 1'b1;
+            data_b_in_j_fixed_divider_int <= 1'b1;
+            data_b_in_k_fixed_divider_int <= 1'b1;
           end
 
           // Control Outputs
@@ -216,9 +223,11 @@ module accelerator_tensor_fixed_divider #(
           DATA_OUT_J_ENABLE <= 1'b0;
           DATA_OUT_K_ENABLE <= 1'b0;
 
-          if (data_a_in_i_fixed_divider_int == 1'b1 && data_a_in_j_fixed_divider_int == 1'b1 && data_a_in_k_fixed_divider_int == 1'b1 && data_b_in_i_fixed_divider_int == 1'b1 && data_b_in_j_fixed_divider_int == 1'b1 && data_b_in_k_fixed_divider_int == 1'b1) begin
+          if (data_a_in_i_fixed_divider_int == 1'b1 && data_a_in_j_fixed_divider_int == 1'b1 &&
+              data_a_in_k_fixed_divider_int == 1'b1 && data_b_in_i_fixed_divider_int == 1'b1 &&
+              data_b_in_j_fixed_divider_int == 1'b1 && data_b_in_k_fixed_divider_int == 1'b1) begin
             // Control Internal
-            start_scalar_fixed_divider    <= 1'b1;
+            start_scalar_fixed_divider <= 1'b1;
 
             data_a_in_i_fixed_divider_int <= 1'b0;
             data_a_in_j_fixed_divider_int <= 1'b0;
@@ -229,24 +238,24 @@ module accelerator_tensor_fixed_divider #(
 
             // FSM Control
             if ((index_j_loop == SIZE_J_IN - ONE_CONTROL) && (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
-              divider_ctrl_fsm_int <= ENDER_I_STATE;
+              divider_ctrl_fsm_int <= STATE_ENDER_I;
             end else if (index_k_loop == SIZE_K_IN - ONE_CONTROL) begin
-              divider_ctrl_fsm_int <= ENDER_J_STATE;
+              divider_ctrl_fsm_int <= STATE_ENDER_J;
             end else begin
-              divider_ctrl_fsm_int <= ENDER_K_STATE;
+              divider_ctrl_fsm_int <= STATE_ENDER_K;
             end
           end
 
         end
-        INPUT_J_STATE: begin  // STEP 2
+        STATE_INPUT_J: begin  // STEP 2
 
           if ((DATA_A_IN_J_ENABLE == 1'b1) && (DATA_A_IN_K_ENABLE == 1'b1)) begin
             // Data Inputs
             data_a_in_scalar_fixed_divider <= DATA_A_IN;
 
             // Control Internal
-            data_a_in_j_fixed_divider_int  <= 1'b1;
-            data_a_in_k_fixed_divider_int  <= 1'b1;
+            data_a_in_j_fixed_divider_int <= 1'b1;
+            data_a_in_k_fixed_divider_int <= 1'b1;
           end
 
           if ((DATA_B_IN_J_ENABLE == 1'b1) && (DATA_B_IN_K_ENABLE == 1'b1)) begin
@@ -254,17 +263,18 @@ module accelerator_tensor_fixed_divider #(
             data_b_in_scalar_fixed_divider <= DATA_B_IN;
 
             // Control Internal
-            data_b_in_j_fixed_divider_int  <= 1'b1;
-            data_b_in_k_fixed_divider_int  <= 1'b1;
+            data_b_in_j_fixed_divider_int <= 1'b1;
+            data_b_in_k_fixed_divider_int <= 1'b1;
           end
 
           // Control Outputs
           DATA_OUT_J_ENABLE <= 1'b0;
           DATA_OUT_K_ENABLE <= 1'b0;
 
-          if (data_a_in_j_fixed_divider_int == 1'b1 && data_a_in_k_fixed_divider_int == 1'b1 && data_b_in_j_fixed_divider_int == 1'b1 && data_b_in_k_fixed_divider_int == 1'b1) begin
+          if (data_a_in_j_fixed_divider_int == 1'b1 && data_a_in_k_fixed_divider_int == 1'b1 &&
+              data_b_in_j_fixed_divider_int == 1'b1 && data_b_in_k_fixed_divider_int == 1'b1) begin
             // Control Internal
-            start_scalar_fixed_divider    <= 1'b1;
+            start_scalar_fixed_divider <= 1'b1;
 
             data_a_in_j_fixed_divider_int <= 1'b0;
             data_a_in_k_fixed_divider_int <= 1'b0;
@@ -273,23 +283,23 @@ module accelerator_tensor_fixed_divider #(
 
             // FSM Control
             if ((index_j_loop == SIZE_J_IN - ONE_CONTROL) && (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
-              divider_ctrl_fsm_int <= ENDER_I_STATE;
+              divider_ctrl_fsm_int <= STATE_ENDER_I;
             end else if (index_k_loop == SIZE_K_IN - ONE_CONTROL) begin
-              divider_ctrl_fsm_int <= ENDER_J_STATE;
+              divider_ctrl_fsm_int <= STATE_ENDER_J;
             end else begin
-              divider_ctrl_fsm_int <= ENDER_K_STATE;
+              divider_ctrl_fsm_int <= STATE_ENDER_K;
             end
           end
 
         end
-        INPUT_K_STATE: begin  // STEP 3
+        STATE_INPUT_K: begin  // STEP 3
 
           if (DATA_A_IN_K_ENABLE == 1'b1) begin
             // Data Inputs
             data_a_in_scalar_fixed_divider <= DATA_A_IN;
 
             // Control Internal
-            data_a_in_k_fixed_divider_int  <= 1'b1;
+            data_a_in_k_fixed_divider_int <= 1'b1;
           end
 
           if (DATA_B_IN_K_ENABLE == 1'b1) begin
@@ -297,7 +307,7 @@ module accelerator_tensor_fixed_divider #(
             data_b_in_scalar_fixed_divider <= DATA_B_IN;
 
             // Control Internal
-            data_b_in_k_fixed_divider_int  <= 1'b1;
+            data_b_in_k_fixed_divider_int <= 1'b1;
           end
 
           // Control Outputs
@@ -305,61 +315,63 @@ module accelerator_tensor_fixed_divider #(
 
           if (data_a_in_k_fixed_divider_int == 1'b1 && data_b_in_k_fixed_divider_int == 1'b1) begin
             // Control Internal
-            start_scalar_fixed_divider    <= 1'b1;
+            start_scalar_fixed_divider <= 1'b1;
 
             data_a_in_k_fixed_divider_int <= 1'b0;
             data_b_in_k_fixed_divider_int <= 1'b0;
 
             // FSM Control
             if ((index_j_loop == SIZE_J_IN - ONE_CONTROL) && (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
-              divider_ctrl_fsm_int <= ENDER_I_STATE;
+              divider_ctrl_fsm_int <= STATE_ENDER_I;
             end else if (index_k_loop == SIZE_K_IN - ONE_CONTROL) begin
-              divider_ctrl_fsm_int <= ENDER_J_STATE;
+              divider_ctrl_fsm_int <= STATE_ENDER_J;
             end else begin
-              divider_ctrl_fsm_int <= ENDER_K_STATE;
+              divider_ctrl_fsm_int <= STATE_ENDER_K;
             end
           end
 
         end
-        ENDER_I_STATE: begin  // STEP 4
+        STATE_ENDER_I: begin  // STEP 4
 
           if (ready_scalar_fixed_divider == 1'b1) begin
-            if ((index_i_loop == SIZE_I_IN - ONE_CONTROL) && (index_j_loop == SIZE_J_IN - ONE_CONTROL) && (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
+            if ((index_i_loop == SIZE_I_IN - ONE_CONTROL) && (index_j_loop == SIZE_J_IN - ONE_CONTROL) &&
+                (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
               // Data Outputs
-              DATA_OUT             <= data_out_scalar_fixed_divider;
-              OVERFLOW_OUT         <= overflow_out_scalar_fixed_divider;
+              DATA_OUT     <= data_out_scalar_fixed_divider;
+              OVERFLOW_OUT <= overflow_out_scalar_fixed_divider;
 
               // Control Outputs
-              DATA_OUT_I_ENABLE    <= 1'b1;
-              DATA_OUT_J_ENABLE    <= 1'b1;
-              DATA_OUT_K_ENABLE    <= 1'b1;
+              DATA_OUT_I_ENABLE <= 1'b1;
+              DATA_OUT_J_ENABLE <= 1'b1;
+              DATA_OUT_K_ENABLE <= 1'b1;
 
-              READY                <= 1'b1;
+              READY <= 1'b1;
 
               // Control Internal
-              index_i_loop         <= ZERO_CONTROL;
-              index_j_loop         <= ZERO_CONTROL;
-              index_k_loop         <= ZERO_CONTROL;
+              index_i_loop <= ZERO_CONTROL;
+              index_j_loop <= ZERO_CONTROL;
+              index_k_loop <= ZERO_CONTROL;
 
               // FSM Control
-              divider_ctrl_fsm_int <= STARTER_STATE;
-            end else if ((index_i_loop < SIZE_I_IN - ONE_CONTROL) && (index_j_loop == SIZE_J_IN - ONE_CONTROL) && (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
+              divider_ctrl_fsm_int <= STATE_STARTER;
+            end else if ((index_i_loop < SIZE_I_IN - ONE_CONTROL) && (index_j_loop == SIZE_J_IN - ONE_CONTROL) &&
+                         (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
               // Data Outputs
-              DATA_OUT             <= data_out_scalar_fixed_divider;
-              OVERFLOW_OUT         <= overflow_out_scalar_fixed_divider;
+              DATA_OUT     <= data_out_scalar_fixed_divider;
+              OVERFLOW_OUT <= overflow_out_scalar_fixed_divider;
 
               // Control Outputs
-              DATA_OUT_I_ENABLE    <= 1'b1;
-              DATA_OUT_J_ENABLE    <= 1'b1;
-              DATA_OUT_K_ENABLE    <= 1'b1;
+              DATA_OUT_I_ENABLE <= 1'b1;
+              DATA_OUT_J_ENABLE <= 1'b1;
+              DATA_OUT_K_ENABLE <= 1'b1;
 
               // Control Internal
-              index_i_loop         <= index_i_loop + ONE_CONTROL;
-              index_j_loop         <= ZERO_CONTROL;
-              index_k_loop         <= ZERO_CONTROL;
+              index_i_loop <= index_i_loop + ONE_CONTROL;
+              index_j_loop <= ZERO_CONTROL;
+              index_k_loop <= ZERO_CONTROL;
 
               // FSM Control
-              divider_ctrl_fsm_int <= INPUT_I_STATE;
+              divider_ctrl_fsm_int <= STATE_INPUT_I;
             end
           end else begin
             // Control Internal
@@ -367,24 +379,24 @@ module accelerator_tensor_fixed_divider #(
           end
 
         end
-        ENDER_J_STATE: begin  // STEP 5
+        STATE_ENDER_J: begin  // STEP 5
 
           if (ready_scalar_fixed_divider == 1'b1) begin
             if ((index_j_loop < SIZE_J_IN - ONE_CONTROL) && (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
               // Data Outputs
-              DATA_OUT             <= data_out_scalar_fixed_divider;
-              OVERFLOW_OUT         <= overflow_out_scalar_fixed_divider;
+              DATA_OUT     <= data_out_scalar_fixed_divider;
+              OVERFLOW_OUT <= overflow_out_scalar_fixed_divider;
 
               // Control Outputs
-              DATA_OUT_J_ENABLE    <= 1'b1;
-              DATA_OUT_K_ENABLE    <= 1'b1;
+              DATA_OUT_J_ENABLE <= 1'b1;
+              DATA_OUT_K_ENABLE <= 1'b1;
 
               // Control Internal
-              index_j_loop         <= index_j_loop + ONE_CONTROL;
-              index_k_loop         <= ZERO_CONTROL;
+              index_j_loop <= index_j_loop + ONE_CONTROL;
+              index_k_loop <= ZERO_CONTROL;
 
               // FSM Control
-              divider_ctrl_fsm_int <= INPUT_J_STATE;
+              divider_ctrl_fsm_int <= STATE_INPUT_J;
             end
           end else begin
             // Control Internal
@@ -392,22 +404,22 @@ module accelerator_tensor_fixed_divider #(
           end
 
         end
-        ENDER_K_STATE: begin  // STEP 6
+        STATE_ENDER_K: begin  // STEP 6
 
           if (ready_scalar_fixed_divider == 1'b1) begin
             if (index_k_loop < SIZE_K_IN - ONE_CONTROL) begin
               // Data Outputs
-              DATA_OUT             <= data_out_scalar_fixed_divider;
-              OVERFLOW_OUT         <= overflow_out_scalar_fixed_divider;
+              DATA_OUT     <= data_out_scalar_fixed_divider;
+              OVERFLOW_OUT <= overflow_out_scalar_fixed_divider;
 
               // Control Outputs
-              DATA_OUT_K_ENABLE    <= 1'b1;
+              DATA_OUT_K_ENABLE <= 1'b1;
 
               // Control Internal
-              index_k_loop         <= index_k_loop + ONE_CONTROL;
+              index_k_loop <= index_k_loop + ONE_CONTROL;
 
               // FSM Control
-              divider_ctrl_fsm_int <= INPUT_K_STATE;
+              divider_ctrl_fsm_int <= STATE_INPUT_K;
             end
           end else begin
             // Control Internal
@@ -417,7 +429,7 @@ module accelerator_tensor_fixed_divider #(
         end
         default: begin
           // FSM Control
-          divider_ctrl_fsm_int <= STARTER_STATE;
+          divider_ctrl_fsm_int <= STATE_STARTER;
         end
       endcase
     end
@@ -427,7 +439,7 @@ module accelerator_tensor_fixed_divider #(
   accelerator_scalar_fixed_divider #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) scalar_fixed_divider (
+  ) u_scalar_fixed_divider (
     // GLOBAL
     .CLK(CLK),
     .RST(RST),
@@ -444,4 +456,4 @@ module accelerator_tensor_fixed_divider #(
     .OVERFLOW_OUT(overflow_out_scalar_fixed_divider)
   );
 
-endmodule
+endmodule : accelerator_tensor_fixed_divider

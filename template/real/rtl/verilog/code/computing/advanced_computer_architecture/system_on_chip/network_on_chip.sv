@@ -37,44 +37,49 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Use the start and ready handshake around an iterative modular product.
 module accelerator_template #(
+  // Width of each sample word in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 64
 ) (
-  // GLOBAL
-  input CLK,
-  input RST,
+  // Clock and reset for the current test.
+  input clk,
+  input rst,
 
-  // CONTROL
-  input      START,
-  output reg READY,
+  // Start and completion handshake for the test transaction.
+  input      start,
+  output reg ready,
 
-  // DATA
-  input      [DATA_SIZE-1:0] DATA_A_IN,
-  input      [DATA_SIZE-1:0] DATA_B_IN,
-  input      [DATA_SIZE-1:0] DATA_X_IN,
-  output reg [DATA_SIZE-1:0] DATA_OUT
+  // Operands and result words for the test transaction.
+  input      [DATA_SIZE-1:0] data_a_in,
+  input      [DATA_SIZE-1:0] data_b_in,
+  input      [DATA_SIZE-1:0] data_x_in,
+  output reg [DATA_SIZE-1:0] data_out
 );
 
   //////////////////////////////////////////////////////////////////////////////
-  // Types
+  // Controller states
   //////////////////////////////////////////////////////////////////////////////
 
-  parameter [2:0] STARTER_STATE = 0;
-  parameter [2:0] FIRST_STATE = 1;
-  parameter [2:0] SECOND_STATE = 2;
-  parameter [2:0] THIRD_STATE = 3;
-  parameter [2:0] ENDER_STATE = 4;
+  // Controller state encodings including the initial idle state.
+  parameter [2:0] STATE_IDLE = 0;
+  parameter [2:0] STATE_CHECK_ADDEND = 1;
+  parameter [2:0] STATE_REDUCE_ADDEND = 2;
+  parameter [2:0] STATE_ACCUMULATE = 3;
+  parameter [2:0] STATE_FINISH = 4;
 
   //////////////////////////////////////////////////////////////////////////////
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
+  // Width-matched constants for control and indexing.
   parameter ZERO_CONTROL = 0;
   parameter ONE_CONTROL = 1;
   parameter TWO_CONTROL = 2;
   parameter THREE_CONTROL = 3;
 
+  // Encoded data constants for the stimulus patterns.
   parameter ZERO_DATA = 0;
   parameter ONE_DATA = 1;
   parameter TWO_DATA = 2;
@@ -85,110 +90,112 @@ module accelerator_template #(
   //////////////////////////////////////////////////////////////////////////////
 
   // Finite State Machine
-  reg [        2:0] template_ctrl_fsm_int;
+  reg [2:0] current_state;
 
   // Data Internal
-  reg [DATA_SIZE:0] variable_u_int;
-  reg [DATA_SIZE:0] variable_v_int;
+  reg [DATA_SIZE:0] multiplier;
+  reg [DATA_SIZE:0] addend;
 
-  reg [DATA_SIZE:0] template_int;
+  // Retain the running arithmetic result.
+  reg [DATA_SIZE:0] accumulator;
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  // DATA_OUT = DATA_A_IN · DATA_B_IN mod DATA_X_IN
+  // data_out = data_a_in · data_b_in mod data_x_in
 
   // CONTROL
-  always @(posedge CLK or posedge RST) begin
-    if (RST == 1'b0) begin
+  // The original sensitivity includes reset release. Preserve the low-level reset test.
+  always @(posedge clk or posedge rst) begin : p_modular_product
+    if (rst == 1'b0) begin
       // Data Outputs
-      DATA_OUT       <= ZERO_DATA;
+      data_out <= ZERO_DATA;
 
       // Control Outputs
-      READY          <= 1'b0;
+      ready <= 1'b0;
 
       // Assignation
-      variable_u_int <= ZERO_DATA;
-      variable_v_int <= ZERO_DATA;
+      multiplier <= ZERO_DATA;
+      addend     <= ZERO_DATA;
 
-      template_int   <= ZERO_DATA;
+      accumulator <= ZERO_DATA;
     end else begin
-      case (template_ctrl_fsm_int)
-        STARTER_STATE: begin  // STEP 0
+      case (current_state)
+        STATE_IDLE: begin  // STEP 0
           // Control Outputs
-          READY <= 1'b0;
+          ready <= 1'b0;
 
-          if (START == 1'b1) begin
+          if (start == 1'b1) begin
             // Assignation
-            variable_u_int <= {1'b0, DATA_A_IN};
-            variable_v_int <= {1'b0, DATA_B_IN};
+            multiplier <= {1'b0, data_a_in};
+            addend     <= {1'b0, data_b_in};
 
-            if (DATA_A_IN[0] == 1'b1) begin
-              template_int <= {1'b0, DATA_B_IN};
+            if (data_a_in[0] == 1'b1) begin
+              accumulator <= {1'b0, data_b_in};
             end else begin
-              template_int <= ZERO_DATA;
+              accumulator <= ZERO_DATA;
             end
 
             // FSM Control
-            template_ctrl_fsm_int <= FIRST_STATE;
+            current_state <= STATE_CHECK_ADDEND;
           end
         end
-        FIRST_STATE: begin  // STEP 1
+        STATE_CHECK_ADDEND: begin  // STEP 1
           // Assignation
-          variable_u_int <= variable_u_int;
-          variable_v_int <= variable_v_int;
+          multiplier <= multiplier;
+          addend     <= addend;
 
           // FSM Control
-          if (variable_v_int < {1'b0, DATA_X_IN}) begin
-            template_ctrl_fsm_int <= THIRD_STATE;
+          if (addend < {1'b0, data_x_in}) begin
+            current_state <= STATE_ACCUMULATE;
           end else begin
-            template_ctrl_fsm_int <= SECOND_STATE;
+            current_state <= STATE_REDUCE_ADDEND;
           end
         end
-        SECOND_STATE: begin  // STEP 2
-          if (variable_v_int < {1'b0, DATA_X_IN}) begin
+        STATE_REDUCE_ADDEND: begin  // STEP 2
+          if (addend < {1'b0, data_x_in}) begin
             // FSM Control
-            template_ctrl_fsm_int <= THIRD_STATE;
+            current_state <= STATE_ACCUMULATE;
           end else begin
             // Assignation
-            variable_v_int <= (variable_v_int - {1'b0, DATA_X_IN});
+            addend <= (addend - {1'b0, data_x_in});
           end
         end
-        THIRD_STATE: begin  // STEP 3
+        STATE_ACCUMULATE: begin  // STEP 3
           // Assignation
-          if (variable_u_int[0] == 1'b1) begin
-            if ((template_int + variable_v_int) < {1'b0, DATA_X_IN}) begin
-              template_int <= (template_int + variable_v_int);
+          if (multiplier[0] == 1'b1) begin
+            if ((accumulator + addend) < {1'b0, data_x_in}) begin
+              accumulator <= (accumulator + addend);
             end else begin
-              template_int <= (template_int + variable_v_int - {1'b0, DATA_X_IN});
+              accumulator <= (accumulator + addend - {1'b0, data_x_in});
             end
           end else begin
-            if (template_int >= {1'b0, DATA_X_IN}) begin
-              template_int <= (template_int - DATA_X_IN);
+            if (accumulator >= {1'b0, data_x_in}) begin
+              accumulator <= (accumulator - data_x_in);
             end
           end
           // FSM Control
-          template_ctrl_fsm_int <= ENDER_STATE;
+          current_state <= STATE_FINISH;
         end
-        ENDER_STATE: begin  // STEP 4
-          if (variable_u_int == {1'b0, ONE_CONTROL}) begin
+        STATE_FINISH: begin  // STEP 4
+          if (multiplier == {1'b0, ONE_CONTROL}) begin
             // Data Outputs
-            DATA_OUT              <= template_int[DATA_SIZE-1:0];
+            data_out <= accumulator[DATA_SIZE-1:0];
 
             // Control Outputs
-            READY                 <= 1'b1;
+            ready <= 1'b1;
 
             // FSM Control
-            template_ctrl_fsm_int <= STARTER_STATE;
+            current_state <= STATE_IDLE;
           end else begin
             // FSM Control
-            template_ctrl_fsm_int <= FIRST_STATE;
+            current_state <= STATE_CHECK_ADDEND;
           end
         end
         default: begin
           // FSM Control
-          template_ctrl_fsm_int <= STARTER_STATE;
+          current_state <= STATE_IDLE;
         end
       endcase
     end

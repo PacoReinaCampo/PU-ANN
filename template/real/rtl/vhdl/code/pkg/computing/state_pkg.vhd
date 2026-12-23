@@ -37,22 +37,25 @@
 --------------------------------------------------------------------------------
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
 
+-- Share the bit-vector input and output signals.
 package traditional_state_pkg is
 
   ------------------------------------------------------------------------------
   -- Constants
   ------------------------------------------------------------------------------
 
-  constant DATA_BIT_SIZE integer := 128;
+  -- Set the width of each test operand.
+  constant DATA_BIT_SIZE : integer := 128;
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
-  signal data_in  : std_logic_vector(DATA_BIT_SIZE-1 downto 0);;
-  signal data_out : std_logic_vector(DATA_BIT_SIZE-1 downto 0);;
+  -- Carry the operand bits between the stimulus and the data path.
+  signal data_in  : std_logic_vector(DATA_BIT_SIZE - 1 downto 0);
+  signal data_out : std_logic_vector(DATA_BIT_SIZE - 1 downto 0);
 
-end traditional_state_pkg;
+end package traditional_state_pkg;

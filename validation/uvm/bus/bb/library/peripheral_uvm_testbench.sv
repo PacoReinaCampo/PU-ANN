@@ -3,28 +3,31 @@
 `include "peripheral_uvm_pkg.sv"
 `include "peripheral_uvm_if.sv"
 
+// Connect the bus fixture and publish its interface before the UVM run phase.
 module peripheral_uvm_testbench;
   import uvm_pkg::*;
   import peripheral_uvm_pkg::*;
   `include "peripheral_uvm_test_library.sv"
 
   // SystemVerilog Interface
-  peripheral_uvm_if vif ();
+  peripheral_uvm_if u_vif ();
 
-  peripheral_design dut (
-    vif.mclk,
-    vif.rst,
+  // Connect the design under test to the stimulus and response signals.
+  peripheral_design u_dut (
+    u_vif.mclk,
+    u_vif.rst,
 
-    vif.wen,
-    vif.cen,
-    vif.addr,
-    vif.din,
-    vif.dout
+    u_vif.wen,
+    u_vif.cen,
+    u_vif.addr,
+    u_vif.din,
+    u_vif.dout
   );
 
-  initial begin
-    // Passing the interface handle to lower heirarchy using set method
-    uvm_config_db#(virtual peripheral_uvm_if)::set(uvm_root::get(), "*", "vif", vif);
+  // Publish the interface handle for the UVM components.
+  initial begin : p_configure_interface
+    // Share the virtual interface through the UVM configuration database.
+    uvm_config_db#(virtual peripheral_uvm_if)::set(uvm_root::get(), "*", "vif", u_vif);
 
     // Enable wave dump
     $dumpfile("dump.vcd");
@@ -32,22 +35,25 @@ module peripheral_uvm_testbench;
   end
 
   // Calling TestCase
-  initial begin
-    run_test();
+  initial begin : p_run_test
+    run_test();  // Start the selected UVM test.
   end
 
   // Generate Reset
-  initial begin
-    vif.rst <= 1'b1;
+  initial begin : p_reset
+    u_vif.rst <= 1'b1;
     #50;
-    vif.rst <= 1'b0;
+    u_vif.rst <= 1'b0;
   end
 
   // Generate Clock
-  always #5 vif.mclk = ~vif.mclk;
+  always begin : p_clock
+    #5 u_vif.mclk = ~u_vif.mclk;
+  end
 
-  initial begin
-    vif.mclk <= 1'b1;
+  // Establish the initial clock level before periodic toggling.
+  initial begin : p_initialize_clock
+    u_vif.mclk <= 1'b1;
   end
 
 endmodule

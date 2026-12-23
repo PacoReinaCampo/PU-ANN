@@ -39,37 +39,44 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.accelerator_arithmetic_vhdl_pkg.all;
+  use work.accelerator_math_vhdl_pkg.all;
+-- Accumulate pairs of input samples and emit a running sum for each completed pair.
+-- Sample START on the rising clock edge. READY indicates completion and RST is active low.
 
-use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_math_vhdl_pkg.all;
 entity accelerator_dot_product is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
+  );
   port (
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    DATA_A_IN_ENABLE : in std_logic;
-    DATA_B_IN_ENABLE : in std_logic;
+    -- Operand transfer strobes.
+    data_a_in_enable : in    std_logic;
+    data_b_in_enable : in    std_logic;
 
-    DATA_OUT_ENABLE : out std_logic;
+    -- Result transfer strobe.
+    data_out_enable : out   std_logic;
 
-    -- DATA
-    LENGTH_IN : in  std_logic_vector(CONTROL_SIZE-1 downto 0);
-    DATA_A_IN : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_B_IN : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_OUT  : out std_logic_vector(DATA_SIZE-1 downto 0)
-    );
-end entity;
+    -- Active extent and data words.
+    length_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_out  : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+  );
+end entity accelerator_dot_product;
+
+-- Buffer incoming samples and sequence computation and result transfers.
 
 architecture accelerator_dot_product_architecture of accelerator_dot_product is
 
@@ -77,16 +84,22 @@ architecture accelerator_dot_product_architecture of accelerator_dot_product is
   -- Types
   ------------------------------------------------------------------------------
 
-  type controller_fsm is (STARTER_STATE, INPUT_STATE, ACCUMULATE_STATE, OUTPUT_STATE);
+  -- Control phases for accepting requests and producing results.
+
+  type controller_fsm_t is (STATE_STARTER, STATE_INPUT, STATE_ACCUMULATE, STATE_OUTPUT);
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
-  signal state : controller_fsm;
-  signal remaining : unsigned(CONTROL_SIZE-1 downto 0);
-  signal have_a, have_b : std_logic;
-  signal sample_a, sample_b, total : ann_word;
+  -- Current phase, active dimensions and traversal counters.
+  signal state     : controller_fsm_t;
+  signal remaining : unsigned(CONTROL_SIZE - 1 downto 0);
+  signal have_a    : std_logic;
+  signal have_b    : std_logic;
+  signal sample_a  : ann_word_t;
+  signal sample_b  : ann_word_t;
+  signal total     : ann_word_t;
 
 begin
 
@@ -96,62 +109,72 @@ begin
 
   -- Cumulative dot product. READY qualifies the final sum.
   -- Hold each input independently until the pair is complete.
-  ctrl_fsm : process(CLK, RST)
+  p_control : process (clk, rst)
   begin
-    if RST = '0' then
-      state <= STARTER_STATE;
-      READY <= '0';
-      DATA_OUT <= ZERO_DATA;
-      DATA_OUT_ENABLE <= '0';
-      have_a <= '0';
-      have_b <= '0';
-    elsif rising_edge(CLK) then
-      READY <= '0';
-      DATA_OUT_ENABLE <= '0';
+
+    if rst = '0' then
+      state           <= STATE_STARTER;
+      ready           <= '0';
+      data_out        <= ZERO_DATA;
+      data_out_enable <= '0';
+      have_a          <= '0';
+      have_b          <= '0';
+    elsif rising_edge(clk) then
+      ready           <= '0';
+      data_out_enable <= '0';
+
       case state is
-        when STARTER_STATE =>
-          if START = '1' then
-            remaining <= unsigned(LENGTH_IN);
-            total <= ZERO_DATA;
-            if unsigned(LENGTH_IN) = 0 then
-              DATA_OUT <= ZERO_DATA;
-              READY <= '1';
+
+        when STATE_STARTER =>
+
+          if start = '1' then
+            remaining <= unsigned(length_in);
+            total     <= ZERO_DATA;
+            if unsigned(length_in) = 0 then
+              data_out <= ZERO_DATA;
+              ready    <= '1';
             else
-              state <= INPUT_STATE;
+              state <= STATE_INPUT;
             end if;
           end if;
 
-        when INPUT_STATE =>
-          if have_a = '0' and DATA_A_IN_ENABLE = '1' then
-            sample_a <= DATA_A_IN;
-            have_a <= '1';
+        when STATE_INPUT =>
+
+          if have_a = '0' and data_a_in_enable = '1' then
+            sample_a <= data_a_in;
+            have_a   <= '1';
           end if;
-          if have_b = '0' and DATA_B_IN_ENABLE = '1' then
-            sample_b <= DATA_B_IN;
-            have_b <= '1';
+          if have_b = '0' and data_b_in_enable = '1' then
+            sample_b <= data_b_in;
+            have_b   <= '1';
           end if;
-          if (have_a or DATA_A_IN_ENABLE) = '1' and (have_b or DATA_B_IN_ENABLE) = '1' then
-            state <= ACCUMULATE_STATE;
+          if (have_a or data_a_in_enable) = '1' and (have_b or data_b_in_enable) = '1' then
+            state <= STATE_ACCUMULATE;
           end if;
 
-        when ACCUMULATE_STATE =>
+        when STATE_ACCUMULATE =>
+
           have_a <= '0';
           have_b <= '0';
-          total <= fp_add(total, fp_mul(sample_a, sample_b));
-          state <= OUTPUT_STATE;
+          total  <= fp_add(total, fp_mul(sample_a, sample_b));
+          state  <= STATE_OUTPUT;
 
-        when OUTPUT_STATE =>
-          DATA_OUT_ENABLE <= '1';
-          DATA_OUT <= total;
+        when STATE_OUTPUT =>
+
+          data_out_enable <= '1';
+          data_out        <= total;
           if remaining = 1 then
-            READY <= '1';
-            state <= STARTER_STATE;
+            ready <= '1';
+            state <= STATE_STARTER;
           else
             remaining <= remaining - 1;
-            state <= INPUT_STATE;
+            state     <= STATE_INPUT;
           end if;
-      end case;
-    end if;
-  end process;
 
-end architecture;
+      end case;
+
+    end if;
+
+  end process p_control;
+
+end architecture accelerator_dot_product_architecture;

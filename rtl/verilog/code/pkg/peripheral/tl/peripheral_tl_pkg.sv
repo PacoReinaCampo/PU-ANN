@@ -38,8 +38,10 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Define the TileLink interface parameters used by peripheral adapters.
 package peripheral_tl_pkg;
 
+  // TileLink widths and supported request and acknowledgement opcodes.
   localparam TL_ADDR_WIDTH = 32;
   localparam TL_DATA_WIDTH = 32;
   localparam TL_SOURCE_WIDTH = 4;
@@ -49,4 +51,4 @@ package peripheral_tl_pkg;
   localparam [2:0] TL_ACCESS_ACK = 3'b000;
   localparam [2:0] TL_ACCESS_ACK_DATA = 3'b001;
 
-endpackage
+endpackage : peripheral_tl_pkg

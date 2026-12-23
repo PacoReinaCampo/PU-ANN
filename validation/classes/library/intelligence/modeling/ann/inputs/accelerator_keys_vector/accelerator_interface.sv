@@ -37,14 +37,18 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Share byte operands and the nine-bit sum between the driver, monitor and adder.
 interface peripheral_design_if (
+  // Clock and reset for the current test.
   input logic clk,
   input logic rst
 );
 
+  // Switch input and output transaction fields.
   logic [7:0] ip1;
   logic [7:0] ip2;
 
+  // Output samples from the design under test.
   logic [8:0] out;
 
   // clocking driver_cb @(posedge clk);

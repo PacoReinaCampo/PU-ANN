@@ -39,28 +39,31 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.model_math_vhdl_pkg.all;
 
-use work.model_math_vhdl_pkg.all;
+-- Drive clock, reset and start for the ANN test instances.
 
 entity model_ann_stimulus is
-end entity;
+end entity model_ann_stimulus;
+
+-- Sequence input samples and observe the completion controls.
 
 architecture model_ann_stimulus_architecture of model_ann_stimulus is
 
-  ------------------------------------------------------------------------------
-  -- Types
-  ------------------------------------------------------------------------------
+------------------------------------------------------------------------------
+-- Types
+------------------------------------------------------------------------------
 
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
+------------------------------------------------------------------------------
+-- Constants
+------------------------------------------------------------------------------
 
 begin
 
-  ------------------------------------------------------------------------------
-  -- Body
-  ------------------------------------------------------------------------------
+------------------------------------------------------------------------------
+-- Body
+------------------------------------------------------------------------------
 
-end architecture;
+end architecture model_ann_stimulus_architecture;

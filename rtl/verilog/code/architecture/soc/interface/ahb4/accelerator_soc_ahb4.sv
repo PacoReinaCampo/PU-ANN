@@ -39,73 +39,94 @@
 
 
 // AMBA AHB. One pipelined address stage, byte/halfword/word transfers and two-cycle ERROR.
+// Adapt AHB4 transactions to the SIMD register banks.
 module accelerator_soc_ahb4 #(
-  parameter ENABLE_ACCELERATOR_TOP = 1'b1,
-  parameter [31:0] BASE_ADDR = 32'h00000000
+  // Select the neural datapath and the base address for register decoding.
+  parameter        ENABLE_ACCELERATOR_TOP = 1'b1,
+  parameter [31:0] BASE_ADDR              = 32'h00000000
 ) (
-  input  wire hclk,
-  input  wire hresetn,
-  input  wire hsel,
+  // AHB address and data phases with completion interrupt.
+  input  wire        hclk,
+  input  wire        hresetn,
+  input  wire        hsel,
   input  wire [31:0] haddr,
-  input  wire [1:0] htrans,
-  input  wire hwrite,
-  input  wire [2:0] hsize,
-  input  wire [2:0] hburst,
-  input  wire [3:0] hprot,
-  input  wire hmastlock,
-  input  wire hready,
+  input  wire [ 1:0] htrans,
+  input  wire        hwrite,
+  input  wire [ 2:0] hsize,
+  input  wire [ 2:0] hburst,
+  input  wire [ 3:0] hprot,
+  input  wire        hmastlock,
+  input  wire        hready,
   input  wire [31:0] hwdata,
   output wire [31:0] hrdata,
-  output wire hreadyout,
-  output wire hresp,
-  output wire irq
+  output wire        hreadyout,
+  output wire        hresp,
+  output wire        irq
 );
-  wire [31:0] addr, wdata, rdata;
-  wire [3:0] strb;
-  wire access_en, wr, error;
-  wire rst_n = hresetn;
+  // Register address, byte strobes and data returned by the register bank.
+  wire [31:0] addr;
+  wire [31:0] wdata;
+  wire [31:0] rdata;
+  wire [ 3:0] strb;
+  wire        access_en;
+  wire        wr;
+  wire        error;
+  wire        rst_n = hresetn;
 
-  reg active, write_q, second;
+  // Transfer attributes retained between AHB address and data phases.
+  reg        active;
+  reg        write_q;
+  reg        second;
   reg [31:0] address_q;
-  reg [3:0] lanes;
+  reg [ 3:0] lanes;
 
-  assign addr = {address_q[31:2], 2'b00};
-  assign wr = write_q;
-  assign strb = lanes;
-  assign wdata = hwdata;
-  assign hresp = active && (second || error || lanes == 0);
+  assign addr      = {address_q[31:2], 2'b00};
+  assign wr        = write_q;
+  assign strb      = lanes;
+  assign wdata     = hwdata;
+  assign hresp     = active && (second || error || lanes == 0);
   assign hreadyout = !hresp || second;
   assign access_en = active && hready && !hresp;
-  assign hrdata = active && !wr && !hresp ? rdata : 0;
+  assign hrdata    = active && !wr && !hresp ? rdata : 0;
 
-  always @(posedge hclk or negedge rst_n) begin
+  // Capture transfer attributes for the data phase and extend error responses over two cycles.
+  always @(posedge hclk or negedge rst_n) begin : p_address_phase
     if (!rst_n) begin
-      active <= 0;
-      second <= 0;
-      write_q <= 0;
+      active    <= 0;
+      second    <= 0;
+      write_q   <= 0;
       address_q <= 0;
-      lanes <= 0;
+      lanes     <= 0;
     end else if (hresp && !second) begin
       second <= 1;
     end else if (hready) begin
-      active <= hsel && htrans[1];
-      second <= 0;
+      active    <= hsel && htrans[1];
+      second    <= 0;
       address_q <= haddr - BASE_ADDR;
-      write_q <= hwrite;
+      write_q   <= hwrite;
       case (hsize)
-        0: lanes <= 4'b0001 << haddr[1:0];
-        1: lanes <= haddr[0] ? 0 : (4'b0011 << haddr[1:0]);
-        2: lanes <= haddr[1:0] == 0 ? 4'b1111 : 0;
+        0:       lanes <= 4'b0001 << haddr[1:0];
+        1:       lanes <= haddr[0] ? 0 : (4'b0011 << haddr[1:0]);
+        2:       lanes <= haddr[1:0] == 0 ? 4'b1111 : 0;
         default: lanes <= 0;
       endcase
     end
   end
 
+  // Route accepted accesses to the accelerator register bank.
   accelerator_soc #(
     .ENABLE_ACCELERATOR_TOP(ENABLE_ACCELERATOR_TOP)
-  ) registers (
-    .clk(hclk), .rst_n(rst_n), .access_en(access_en), .wr(wr),
-    .addr(addr), .wdata(wdata), .strb(strb), .rdata(rdata), .error(error), .irq(irq)
+  ) u_registers (
+    .clk      (hclk),
+    .rst_n    (rst_n),
+    .access_en(access_en),
+    .wr       (wr),
+    .addr     (addr),
+    .wdata    (wdata),
+    .strb     (strb),
+    .rdata    (rdata),
+    .error    (error),
+    .irq      (irq)
   );
 
-endmodule
+endmodule : accelerator_soc_ahb4

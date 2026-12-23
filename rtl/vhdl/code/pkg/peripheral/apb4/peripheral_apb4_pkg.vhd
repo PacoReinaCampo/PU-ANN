@@ -40,13 +40,15 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
 
+-- Define the APB4 interface parameters used by peripheral adapters.
 package peripheral_apb4_pkg is
 
-  constant PADDR_SIZE : integer := 32;
-  constant PDATA_SIZE : integer := 32;
+  -- APB signal widths and test address.
+  constant PADDR_SIZE       : integer                       := 32;
+  constant PDATA_SIZE       : integer                       := 32;
   constant APB_ADDRESS_TEST : std_logic_vector(31 downto 0) := x"0000000F";
 
-end peripheral_apb4_pkg;
+end package peripheral_apb4_pkg;

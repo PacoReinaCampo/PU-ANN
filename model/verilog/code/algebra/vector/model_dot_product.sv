@@ -37,24 +37,29 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Accumulate pairs of input samples and emit a running sum for each completed pair.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
 module model_dot_product #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
+  // Rising-edge clock and active-low reset.
   input CLK,
   input RST,
 
-  // CONTROL
+  // START requests an operation and READY indicates completion.
   input      START,
   output reg READY,
 
+  // Qualify incoming samples for the active stream dimensions.
   input DATA_A_IN_ENABLE,
   input DATA_B_IN_ENABLE,
 
+  // Coordinate outgoing transfers along the active stream dimensions.
   output reg DATA_OUT_ENABLE,
 
-  // DATA
+  // Dimension limits and data words for the active streams.
   input      [CONTROL_SIZE-1:0] LENGTH_IN,
   input      [   DATA_SIZE-1:0] DATA_A_IN,
   input      [   DATA_SIZE-1:0] DATA_B_IN,
@@ -68,18 +73,27 @@ module model_dot_product #(
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
+  // State encoding for the operation sequence.
   typedef enum logic [1:0] {
-    STARTER_STATE, INPUT_STATE, ACCUMULATE_STATE, OUTPUT_STATE
-  } controller_fsm;
+    STATE_STARTER,
+    STATE_INPUT,
+    STATE_ACCUMULATE,
+    STATE_OUTPUT
+  } controller_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  controller_fsm state;
-  logic [CONTROL_SIZE-1:0] remaining;
-  logic have_a, have_b;
-  logic [DATA_SIZE-1:0] sample_a, sample_b, total;
+  // Current phase of the operation.
+  controller_fsm_t                    state;
+  // Count iterations still needed to complete the operation.
+  logic            [CONTROL_SIZE-1:0] remaining;
+  logic                               have_a;
+  logic                               have_b;
+  logic            [   DATA_SIZE-1:0] sample_a;
+  logic            [   DATA_SIZE-1:0] sample_b;
+  logic            [   DATA_SIZE-1:0] total;
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
@@ -87,65 +101,65 @@ module model_dot_product #(
 
   // Cumulative dot product. READY qualifies the final sum.
   // Hold each input independently until the pair is complete.
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  always @(posedge CLK or negedge RST) begin : p_control
     if (!RST) begin
-      state <= STARTER_STATE;
-      READY <= 1'b0;
-      DATA_OUT <= ZERO_DATA;
+      state           <= STATE_STARTER;
+      READY           <= 1'b0;
+      DATA_OUT        <= ZERO_DATA;
       DATA_OUT_ENABLE <= 1'b0;
-      have_a <= 1'b0;
-      have_b <= 1'b0;
+      have_a          <= 1'b0;
+      have_b          <= 1'b0;
     end else begin
-      READY <= 1'b0;
+      READY           <= 1'b0;
       DATA_OUT_ENABLE <= 1'b0;
       case (state)
-        STARTER_STATE: begin
+        STATE_STARTER: begin
           if (START) begin
             remaining <= LENGTH_IN;
-            total <= ZERO_DATA;
+            total     <= ZERO_DATA;
             if (LENGTH_IN == 0) begin
               DATA_OUT <= ZERO_DATA;
-              READY <= 1'b1;
+              READY    <= 1'b1;
             end else begin
-              state <= INPUT_STATE;
+              state <= STATE_INPUT;
             end
           end
         end
 
-        INPUT_STATE: begin
+        STATE_INPUT: begin
           if (!have_a && DATA_A_IN_ENABLE) begin
             sample_a <= DATA_A_IN;
-            have_a <= 1'b1;
+            have_a   <= 1'b1;
           end
           if (!have_b && DATA_B_IN_ENABLE) begin
             sample_b <= DATA_B_IN;
-            have_b <= 1'b1;
+            have_b   <= 1'b1;
           end
           if ((have_a || DATA_A_IN_ENABLE) && (have_b || DATA_B_IN_ENABLE)) begin
-            state <= ACCUMULATE_STATE;
+            state <= STATE_ACCUMULATE;
           end
         end
 
-        ACCUMULATE_STATE: begin
+        STATE_ACCUMULATE: begin
           have_a <= 1'b0;
           have_b <= 1'b0;
-          total <= function_scalar_float_adder(1'b0, total, function_scalar_float_multiplier(sample_a, sample_b));
-          state <= OUTPUT_STATE;
+          total  <= function_scalar_float_adder(1'b0, total, function_scalar_float_multiplier(sample_a, sample_b));
+          state  <= STATE_OUTPUT;
         end
 
-        OUTPUT_STATE: begin
+        STATE_OUTPUT: begin
           DATA_OUT_ENABLE <= 1'b1;
-          DATA_OUT <= total;
+          DATA_OUT        <= total;
           if (remaining == 1) begin
             READY <= 1'b1;
-            state <= STARTER_STATE;
+            state <= STATE_STARTER;
           end else begin
             remaining <= remaining - 1'b1;
-            state <= INPUT_STATE;
+            state     <= STATE_INPUT;
           end
         end
       endcase
     end
   end
 
-endmodule
+endmodule : model_dot_product

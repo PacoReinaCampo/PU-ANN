@@ -37,24 +37,29 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Perform floating-point addition or subtraction on scalar operands.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
 module model_scalar_float_adder #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
+  // Rising-edge clock and active-low reset.
   input CLK,
   input RST,
 
-  // CONTROL
+  // START requests an operation and READY indicates completion.
   input      START,
   output reg READY,
 
+  // Select addition or subtraction for the operand pair.
   input OPERATION,
 
-  // DATA
+  // Operand words for the current operation.
   input [DATA_SIZE-1:0] DATA_A_IN,
   input [DATA_SIZE-1:0] DATA_B_IN,
 
+  // Result word and overflow indicator.
   output reg [DATA_SIZE-1:0] DATA_OUT,
   output reg                 OVERFLOW_OUT
 );
@@ -65,60 +70,58 @@ module model_scalar_float_adder #(
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
+  // State encoding for the adder sequencer.
   typedef enum logic [0:0] {
-    STARTER_STATE,
-    ENDER_STATE
-  } adder_ctrl_fsm;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
+    STATE_STARTER,
+    STATE_ENDER
+  } adder_ctrl_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
   // Finite State Machine
-  adder_ctrl_fsm adder_ctrl_fsm_int;
+  adder_ctrl_fsm_t adder_ctrl_fsm_int;
 
   // Data Internal
-  real           data_a_int;
-  real           data_b_int;
+  real data_a_int;
+  real data_b_int;
 
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  // Advance the operation state and coordinate data transfers on each clock edge.
+  always @(posedge CLK or negedge RST) begin : p_control
     if (RST == 1'b0) begin
-      adder_ctrl_fsm_int <= STARTER_STATE;
+      adder_ctrl_fsm_int <= STATE_STARTER;
 
       // Data Outputs
-      DATA_OUT     <= ZERO_DATA;
+      DATA_OUT <= ZERO_DATA;
 
       OVERFLOW_OUT <= 1'b0;
 
       // Control Outputs
-      READY        <= 1'b0;
+      READY <= 1'b0;
 
       // Data Internal
-      data_a_int   <= ZERO_REAL;
-      data_b_int   <= ZERO_REAL;
+      data_a_int <= ZERO_REAL;
+      data_b_int <= ZERO_REAL;
 
     end else begin
 
       case (adder_ctrl_fsm_int)
-        STARTER_STATE: begin
+        STATE_STARTER: begin
           // Control Outputs
           READY <= 1'b0;
 
           if (START == 1'b1) begin
             // Data Internal
-            data_a_int         <= float_to_real(DATA_A_IN);
-            data_b_int         <= float_to_real(DATA_B_IN);
+            data_a_int <= float_to_real(DATA_A_IN);
+            data_b_int <= float_to_real(DATA_B_IN);
 
             // FSM Control
-            adder_ctrl_fsm_int <= ENDER_STATE;
+            adder_ctrl_fsm_int <= STATE_ENDER;
           end
 
         end
-        ENDER_STATE: begin
+        STATE_ENDER: begin
 
           // Data Outputs
           if (OPERATION == 1'b1) begin
@@ -127,21 +130,21 @@ module model_scalar_float_adder #(
             DATA_OUT <= $realtobits(data_a_int + data_b_int);
           end
 
-          OVERFLOW_OUT       <= 1'b0;
+          OVERFLOW_OUT <= 1'b0;
 
           // Control Outputs
-          READY              <= 1'b1;
+          READY <= 1'b1;
 
           // FSM Control
-          adder_ctrl_fsm_int <= STARTER_STATE;
+          adder_ctrl_fsm_int <= STATE_STARTER;
 
         end
         default: begin
           // FSM Control
-          adder_ctrl_fsm_int <= STARTER_STATE;
+          adder_ctrl_fsm_int <= STATE_STARTER;
         end
       endcase
     end
   end
 
-endmodule
+endmodule : model_scalar_float_adder

@@ -1,7 +1,13 @@
-`timescale 1ns/1ps
+`timescale 1ns / 1ps
 
-module ann_model_soc_procedures_clock (input wire finished, output bit clk);
-  initial begin
+// Generate clock edges for the SoC procedures bench until the stimulus finishes.
+module ann_model_soc_procedures_clock (
+  // Signal test completion to the clock generator.
+  input  wire finished,
+  output bit  clk
+);
+  // Bound the test duration while generating the clock.
+  initial begin : p_clock_watchdog
     clk = 0;
     while (!finished) begin
       #5 clk = ~clk;

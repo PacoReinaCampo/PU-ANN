@@ -37,11 +37,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Expose clock, reset and start for the algebra test instances.
 module model_algebra_stimulus #(
   // SYSTEM-SIZE
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4,
 
+  // Dimension limits used to construct the stimulus sequences.
   parameter X = 64,
   parameter Y = 64,
   parameter N = 64,
@@ -53,9 +55,11 @@ module model_algebra_stimulus #(
   parameter STIMULUS_ACCELERATOR_DOT_PRODUCT_TEST      = 0,
   parameter STIMULUS_ACCELERATOR_VECTOR_TRANSPOSE_TEST = 0,
 
+  // Enable case 0 for the dot test operations.
   parameter STIMULUS_ACCELERATOR_DOT_PRODUCT_CASE_0      = 0,
   parameter STIMULUS_ACCELERATOR_VECTOR_TRANSPOSE_CASE_0 = 0,
 
+  // Enable case 1 for the dot test operations.
   parameter STIMULUS_ACCELERATOR_DOT_PRODUCT_CASE_1      = 0,
   parameter STIMULUS_ACCELERATOR_VECTOR_TRANSPOSE_CASE_1 = 0,
 
@@ -63,9 +67,11 @@ module model_algebra_stimulus #(
   parameter STIMULUS_ACCELERATOR_MATRIX_PRODUCT_TEST   = 0,
   parameter STIMULUS_ACCELERATOR_MATRIX_TRANSPOSE_TEST = 0,
 
+  // Enable case 0 for the matrix test operations.
   parameter STIMULUS_ACCELERATOR_MATRIX_PRODUCT_CASE_0   = 0,
   parameter STIMULUS_ACCELERATOR_MATRIX_TRANSPOSE_CASE_0 = 0,
 
+  // Enable case 1 for the matrix test operations.
   parameter STIMULUS_ACCELERATOR_MATRIX_PRODUCT_CASE_1   = 0,
   parameter STIMULUS_ACCELERATOR_MATRIX_TRANSPOSE_CASE_1 = 0,
 
@@ -73,122 +79,122 @@ module model_algebra_stimulus #(
   parameter STIMULUS_ACCELERATOR_TENSOR_TRANSPOSE_TEST = 0,
   parameter STIMULUS_ACCELERATOR_TENSOR_PRODUCT_TEST   = 0,
 
+  // Enable case 0 for the tensor test operations.
   parameter STIMULUS_ACCELERATOR_TENSOR_TRANSPOSE_CASE_0 = 0,
   parameter STIMULUS_ACCELERATOR_TENSOR_PRODUCT_CASE_0   = 0,
 
+  // Enable case 1 for the tensor test operations.
   parameter STIMULUS_ACCELERATOR_TENSOR_TRANSPOSE_CASE_1 = 0,
   parameter STIMULUS_ACCELERATOR_TENSOR_PRODUCT_CASE_1   = 0
 ) (
-  // GLOBAL
-  input CLK,
-  input RST,
+  // Clock and reset for the current test.
+  input clk,
+  input rst,
 
   // DOT PRODUCT
-  // CONTROL
-  input  DOT_PRODUCT_START,
-  output DOT_PRODUCT_READY,
+  // Start and completion handshake for the dot product test.
+  input  dot_product_start,
+  output dot_product_ready,
 
-  input  DOT_PRODUCT_DATA_A_IN_ENABLE,
-  input  DOT_PRODUCT_DATA_B_IN_ENABLE,
-  output DOT_PRODUCT_DATA_OUT_ENABLE,
+  // Qualify incoming samples on the A stream.
+  input  dot_product_data_a_in_enable,
+  input  dot_product_data_b_in_enable,
+  output dot_product_data_out_enable,
 
-  // DATA
-  input  [DATA_SIZE-1:0] DOT_PRODUCT_LENGTH_IN,
-  input  [DATA_SIZE-1:0] DOT_PRODUCT_DATA_A_IN,
-  input  [DATA_SIZE-1:0] DOT_PRODUCT_DATA_B_IN,
-  output [DATA_SIZE-1:0] DOT_PRODUCT_DATA_OUT,
+  // Active dimensions and sample words for the test operands.
+  input  [DATA_SIZE-1:0] dot_product_length_in,
+  input  [DATA_SIZE-1:0] dot_product_data_a_in,
+  input  [DATA_SIZE-1:0] dot_product_data_b_in,
+  output [DATA_SIZE-1:0] dot_product_data_out,
 
   // MATRIX PRODUCT
-  // CONTROL
-  input  MATRIX_PRODUCT_START,
-  output MATRIX_PRODUCT_READY,
+  // Start and completion handshake for the matrix product test.
+  input  matrix_product_start,
+  output matrix_product_ready,
 
-  input  MATRIX_PRODUCT_DATA_A_IN_I_ENABLE,
-  input  MATRIX_PRODUCT_DATA_A_IN_J_ENABLE,
-  input  MATRIX_PRODUCT_DATA_B_IN_I_ENABLE,
-  input  MATRIX_PRODUCT_DATA_B_IN_J_ENABLE,
-  output MATRIX_PRODUCT_DATA_OUT_I_ENABLE,
-  output MATRIX_PRODUCT_DATA_OUT_J_ENABLE,
+  // Qualify incoming samples on the A stream.
+  input  matrix_product_data_a_in_i_enable,
+  input  matrix_product_data_a_in_j_enable,
+  input  matrix_product_data_b_in_i_enable,
+  input  matrix_product_data_b_in_j_enable,
+  output matrix_product_data_out_i_enable,
+  output matrix_product_data_out_j_enable,
 
-  // DATA
-  input  [DATA_SIZE-1:0] MATRIX_PRODUCT_SIZE_A_I_IN,
-  input  [DATA_SIZE-1:0] MATRIX_PRODUCT_SIZE_A_J_IN,
-  input  [DATA_SIZE-1:0] MATRIX_PRODUCT_SIZE_B_I_IN,
-  input  [DATA_SIZE-1:0] MATRIX_PRODUCT_SIZE_B_J_IN,
-  input  [DATA_SIZE-1:0] MATRIX_PRODUCT_DATA_A_IN,
-  input  [DATA_SIZE-1:0] MATRIX_PRODUCT_DATA_B_IN,
-  output [DATA_SIZE-1:0] MATRIX_PRODUCT_DATA_OUT,
+  // Active dimensions and sample words for the test operands.
+  input  [DATA_SIZE-1:0] matrix_product_size_a_i_in,
+  input  [DATA_SIZE-1:0] matrix_product_size_a_j_in,
+  input  [DATA_SIZE-1:0] matrix_product_size_b_i_in,
+  input  [DATA_SIZE-1:0] matrix_product_size_b_j_in,
+  input  [DATA_SIZE-1:0] matrix_product_data_a_in,
+  input  [DATA_SIZE-1:0] matrix_product_data_b_in,
+  output [DATA_SIZE-1:0] matrix_product_data_out,
 
   // MATRIX TRANSPOSE
-  // CONTROL
-  input  MATRIX_TRANSPOSE_START,
-  output MATRIX_TRANSPOSE_READY,
+  // Start and completion handshake for the matrix transpose test.
+  input  matrix_transpose_start,
+  output matrix_transpose_ready,
 
-  input  MATRIX_TRANSPOSE_DATA_IN_I_ENABLE,
-  input  MATRIX_TRANSPOSE_DATA_IN_J_ENABLE,
-  output MATRIX_TRANSPOSE_DATA_OUT_I_ENABLE,
-  output MATRIX_TRANSPOSE_DATA_OUT_J_ENABLE,
+  // Qualify incoming samples on the sample stream.
+  input  matrix_transpose_data_in_i_enable,
+  input  matrix_transpose_data_in_j_enable,
+  output matrix_transpose_data_out_i_enable,
+  output matrix_transpose_data_out_j_enable,
 
-  // DATA
-  input  [DATA_SIZE-1:0] MATRIX_TRANSPOSE_SIZE_I_IN,
-  input  [DATA_SIZE-1:0] MATRIX_TRANSPOSE_SIZE_J_IN,
-  input  [DATA_SIZE-1:0] MATRIX_TRANSPOSE_DATA_IN,
-  output [DATA_SIZE-1:0] MATRIX_TRANSPOSE_DATA_OUT,
+  // Active dimensions and sample words for the test operands.
+  input  [DATA_SIZE-1:0] matrix_transpose_size_i_in,
+  input  [DATA_SIZE-1:0] matrix_transpose_size_j_in,
+  input  [DATA_SIZE-1:0] matrix_transpose_data_in,
+  output [DATA_SIZE-1:0] matrix_transpose_data_out,
 
   // TENSOR PRODUCT
-  // CONTROL
-  input  TENSOR_PRODUCT_START,
-  output TENSOR_PRODUCT_READY,
+  // Start and completion handshake for the tensor product test.
+  input  tensor_product_start,
+  output tensor_product_ready,
 
-  input  TENSOR_PRODUCT_DATA_A_IN_I_ENABLE,
-  input  TENSOR_PRODUCT_DATA_A_IN_J_ENABLE,
-  input  TENSOR_PRODUCT_DATA_A_IN_K_ENABLE,
-  input  TENSOR_PRODUCT_DATA_B_IN_I_ENABLE,
-  input  TENSOR_PRODUCT_DATA_B_IN_J_ENABLE,
-  input  TENSOR_PRODUCT_DATA_B_IN_K_ENABLE,
-  output TENSOR_PRODUCT_DATA_OUT_I_ENABLE,
-  output TENSOR_PRODUCT_DATA_OUT_J_ENABLE,
-  output TENSOR_PRODUCT_DATA_OUT_K_ENABLE,
+  // Qualify incoming samples on the A stream.
+  input  tensor_product_data_a_in_i_enable,
+  input  tensor_product_data_a_in_j_enable,
+  input  tensor_product_data_a_in_k_enable,
+  input  tensor_product_data_b_in_i_enable,
+  input  tensor_product_data_b_in_j_enable,
+  input  tensor_product_data_b_in_k_enable,
+  output tensor_product_data_out_i_enable,
+  output tensor_product_data_out_j_enable,
+  output tensor_product_data_out_k_enable,
 
-  // DATA
-  input  [DATA_SIZE-1:0] TENSOR_PRODUCT_SIZE_A_I_IN,
-  input  [DATA_SIZE-1:0] TENSOR_PRODUCT_SIZE_A_J_IN,
-  input  [DATA_SIZE-1:0] TENSOR_PRODUCT_SIZE_A_K_IN,
-  input  [DATA_SIZE-1:0] TENSOR_PRODUCT_SIZE_B_I_IN,
-  input  [DATA_SIZE-1:0] TENSOR_PRODUCT_SIZE_B_J_IN,
-  input  [DATA_SIZE-1:0] TENSOR_PRODUCT_SIZE_B_K_IN,
-  input  [DATA_SIZE-1:0] TENSOR_PRODUCT_DATA_A_IN,
-  input  [DATA_SIZE-1:0] TENSOR_PRODUCT_DATA_B_IN,
-  output [DATA_SIZE-1:0] TENSOR_PRODUCT_DATA_OUT,
+  // Active dimensions and sample words for the test operands.
+  input  [DATA_SIZE-1:0] tensor_product_size_a_i_in,
+  input  [DATA_SIZE-1:0] tensor_product_size_a_j_in,
+  input  [DATA_SIZE-1:0] tensor_product_size_a_k_in,
+  input  [DATA_SIZE-1:0] tensor_product_size_b_i_in,
+  input  [DATA_SIZE-1:0] tensor_product_size_b_j_in,
+  input  [DATA_SIZE-1:0] tensor_product_size_b_k_in,
+  input  [DATA_SIZE-1:0] tensor_product_data_a_in,
+  input  [DATA_SIZE-1:0] tensor_product_data_b_in,
+  output [DATA_SIZE-1:0] tensor_product_data_out,
 
   // TENSOR TRANSPOSE
-  // CONTROL
-  input  TENSOR_TRANSPOSE_START,
-  output TENSOR_TRANSPOSE_READY,
+  // Start and completion handshake for the tensor transpose test.
+  input  tensor_transpose_start,
+  output tensor_transpose_ready,
 
-  input TENSOR_TRANSPOSE_DATA_IN_I_ENABLE,
-  input TENSOR_TRANSPOSE_DATA_IN_J_ENABLE,
-  input TENSOR_TRANSPOSE_DATA_IN_K_ENABLE,
+  // Qualify incoming samples on the sample stream.
+  input tensor_transpose_data_in_i_enable,
+  input tensor_transpose_data_in_j_enable,
+  input tensor_transpose_data_in_k_enable,
 
-  output TENSOR_TRANSPOSE_DATA_OUT_I_ENABLE,
-  output TENSOR_TRANSPOSE_DATA_OUT_J_ENABLE,
-  output TENSOR_TRANSPOSE_DATA_OUT_K_ENABLE,
+  // Coordinate sample requests and responses on the sample stream.
+  output tensor_transpose_data_out_i_enable,
+  output tensor_transpose_data_out_j_enable,
+  output tensor_transpose_data_out_k_enable,
 
-  // DATA
-  input  [DATA_SIZE-1:0] TENSOR_TRANSPOSE_SIZE_I_IN,
-  input  [DATA_SIZE-1:0] TENSOR_TRANSPOSE_SIZE_J_IN,
-  input  [DATA_SIZE-1:0] TENSOR_TRANSPOSE_SIZE_K_IN,
-  input  [DATA_SIZE-1:0] TENSOR_TRANSPOSE_DATA_IN,
-  output [DATA_SIZE-1:0] TENSOR_TRANSPOSE_DATA_OUT
+  // Active dimensions and sample words for the test operands.
+  input  [DATA_SIZE-1:0] tensor_transpose_size_i_in,
+  input  [DATA_SIZE-1:0] tensor_transpose_size_j_in,
+  input  [DATA_SIZE-1:0] tensor_transpose_size_k_in,
+  input  [DATA_SIZE-1:0] tensor_transpose_data_in,
+  output [DATA_SIZE-1:0] tensor_transpose_data_out
 );
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Types
-  //////////////////////////////////////////////////////////////////////////////
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals

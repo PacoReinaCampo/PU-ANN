@@ -39,39 +39,48 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.model_arithmetic_vhdl_pkg.all;
+  use work.model_math_vhdl_pkg.all;
 
-use work.model_arithmetic_vhdl_pkg.all;
-use work.model_math_vhdl_pkg.all;
+-- Sequence the input and result transfers for vector differentiation.
+-- Sample START on the rising clock edge. READY indicates completion and RST is active low.
+-- CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 
 entity model_vector_differentiation is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
+  );
   port (
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    DATA_IN_ENABLE : in std_logic;
+    -- Operand transfer strobe.
+    data_in_enable : in    std_logic;
 
-    DATA_ENABLE : out std_logic;
+    -- Stream strobe.
+    data_enable : out   std_logic;
 
-    DATA_OUT_ENABLE : out std_logic;
+    -- Result transfer strobe.
+    data_out_enable : out   std_logic;
 
-    -- DATA
-    SIZE_IN   : in  std_logic_vector(CONTROL_SIZE-1 downto 0);
-    LENGTH_IN : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_IN   : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_OUT  : out std_logic_vector(DATA_SIZE-1 downto 0)
-    );
-end entity;
+    -- Active dimensions, input operands and result word.
+    size_in   : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    length_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_in   : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_out  : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+  );
+end entity model_vector_differentiation;
+
+-- Buffer incoming samples and sequence computation and result transfers.
 
 architecture model_vector_differentiation_architecture of model_vector_differentiation is
 
@@ -80,32 +89,30 @@ architecture model_vector_differentiation_architecture of model_vector_different
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  type differentiation_ctrl_fsm is (
-    STARTER_STATE,                      -- STEP 0
-    INPUT_STATE,                        -- STEP 1
-    ENDER_STATE,                        -- STEP 2
-    CLEAN_STATE,                        -- STEP 3
-    OPERATION_STATE                     -- STEP 4
-    );
 
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
+  type differentiation_ctrl_fsm_t is (
+    STATE_STARTER,  -- STEP 0
+    STATE_INPUT,    -- STEP 1
+    STATE_ENDER,    -- STEP 2
+    STATE_CLEAN,    -- STEP 3
+    STATE_OPERATION -- STEP 4
+  );
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  signal differentiation_ctrl_fsm_int : differentiation_ctrl_fsm;
+  signal differentiation_ctrl_fsm_int : differentiation_ctrl_fsm_t;
 
-  -- Buffer
+  -- Working storage for the current vector data.
   signal vector_in_int : vector_buffer;
 
+  -- Buffered result words for the output stream.
   signal vector_out_int : vector_buffer;
 
   -- Control Internal
-  signal index_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  signal index_loop : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
 begin
 
@@ -115,128 +122,134 @@ begin
 
   -- DATA_OUT = differentiation(DATA_IN)
 
-  -- CONTROL
-  ctrl_fsm : process(CLK, RST)
+  -- Advance on rising clock edges with asynchronous active-low reset.
+  p_control : process (clk, rst)
   begin
-    if (RST = '0') then
-      differentiation_ctrl_fsm_int <= STARTER_STATE;
+
+    if (rst = '0') then
+      differentiation_ctrl_fsm_int <= STATE_STARTER;
 
       -- Data Outputs
-      DATA_OUT <= ZERO_DATA;
+      data_out <= ZERO_DATA;
 
       -- Control Outputs
-      READY <= '0';
+      ready <= '0';
 
-      DATA_ENABLE <= '0';
-      DATA_OUT_ENABLE <= '0';
+      data_enable     <= '0';
+      data_out_enable <= '0';
 
       -- Control Internal
       index_loop <= ZERO_CONTROL;
-
-    elsif (rising_edge(CLK)) then
+    elsif (rising_edge(clk)) then
 
       case differentiation_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
+
+        when STATE_STARTER => -- STEP 0
+
           -- Control Outputs
-          READY <= '0';
+          ready <= '0';
 
-          DATA_OUT_ENABLE <= '0';
+          data_out_enable <= '0';
 
-          if (START = '1') then
+          if (start = '1') then
             -- Control Outputs
-            DATA_ENABLE <= '1';
+            data_enable <= '1';
 
             -- Control Internal
             index_loop <= ZERO_CONTROL;
 
             -- FSM Control
-            differentiation_ctrl_fsm_int <= INPUT_STATE;
+            differentiation_ctrl_fsm_int <= STATE_INPUT;
           else
             -- Control Outputs
-            DATA_ENABLE <= '0';
+            data_enable <= '0';
           end if;
 
-        when INPUT_STATE =>             -- STEP 1
+        when STATE_INPUT => -- STEP 1
 
-          if (DATA_IN_ENABLE = '1') then
+          if (data_in_enable = '1') then
             -- Data Inputs
-            vector_in_int(to_integer(unsigned(index_loop))) <= DATA_IN;
+            vector_in_int(to_integer(unsigned(index_loop))) <= data_in;
 
             -- FSM Control
-            differentiation_ctrl_fsm_int <= ENDER_STATE;
+            differentiation_ctrl_fsm_int <= STATE_ENDER;
           end if;
 
           -- Control Outputs
-          DATA_ENABLE <= '0';
+          data_enable <= '0';
 
-        when ENDER_STATE =>             -- STEP 2
+        when STATE_ENDER => -- STEP 2
 
-          if (unsigned(index_loop) = unsigned(SIZE_IN)-unsigned(ONE_CONTROL)) then
+          if (unsigned(index_loop) = unsigned(size_in) - unsigned(ONE_CONTROL)) then
             -- Control Internal
             index_loop <= ZERO_CONTROL;
 
             -- Data Internal
             vector_out_int <= function_vector_differentiation (
-              SIZE_IN => SIZE_IN,
+                                                               size_in      => size_in,
 
-              LENGTH_IN => LENGTH_IN,
+                                                               length_in    => length_in,
 
-              vector_input => vector_in_int
-              );
+                                                               vector_input => vector_in_int
+                                                             );
 
             -- FSM Control
-            differentiation_ctrl_fsm_int <= CLEAN_STATE;
+            differentiation_ctrl_fsm_int <= STATE_CLEAN;
           else
             -- Control Internal
-            index_loop <= std_logic_vector(unsigned(index_loop)+unsigned(ONE_CONTROL));
+            index_loop <= std_logic_vector(unsigned(index_loop) + unsigned(ONE_CONTROL));
 
             -- Control Outputs
-            DATA_ENABLE <= '1';
+            data_enable <= '1';
 
             -- FSM Control
-            differentiation_ctrl_fsm_int <= INPUT_STATE;
+            differentiation_ctrl_fsm_int <= STATE_INPUT;
           end if;
 
-        when CLEAN_STATE =>             -- STEP 3
+        when STATE_CLEAN => -- STEP 3
 
           -- Control Outputs
-          DATA_ENABLE <= '0';
+          data_enable <= '0';
 
-          DATA_OUT_ENABLE <= '0';
+          data_out_enable <= '0';
 
           -- FSM Control
-          differentiation_ctrl_fsm_int <= OPERATION_STATE;
+          differentiation_ctrl_fsm_int <= STATE_OPERATION;
 
-        when OPERATION_STATE =>         -- STEP 4
+        when STATE_OPERATION => -- STEP 4
 
-          if (unsigned(index_loop) = unsigned(SIZE_IN)-unsigned(ONE_CONTROL)) then
+          if (unsigned(index_loop) = unsigned(size_in) - unsigned(ONE_CONTROL)) then
             -- Control Outputs
-            READY <= '1';
+            ready <= '1';
 
             -- Control Internal
             index_loop <= ZERO_CONTROL;
 
             -- FSM Control
-            differentiation_ctrl_fsm_int <= STARTER_STATE;
+            differentiation_ctrl_fsm_int <= STATE_STARTER;
           else
             -- Control Internal
-            index_loop <= std_logic_vector(unsigned(index_loop)+unsigned(ONE_CONTROL));
+            index_loop <= std_logic_vector(unsigned(index_loop) + unsigned(ONE_CONTROL));
 
             -- FSM Control
-            differentiation_ctrl_fsm_int <= CLEAN_STATE;
+            differentiation_ctrl_fsm_int <= STATE_CLEAN;
           end if;
 
           -- Data Outputs
-          DATA_OUT <= vector_out_int(to_integer(unsigned(index_loop)));
+          data_out <= vector_out_int(to_integer(unsigned(index_loop)));
 
           -- Control Outputs
-          DATA_OUT_ENABLE <= '1';
+          data_out_enable <= '1';
 
         when others =>
-          -- FSM Control
-          differentiation_ctrl_fsm_int <= STARTER_STATE;
-      end case;
-    end if;
-  end process;
 
-end architecture;
+          -- FSM Control
+          differentiation_ctrl_fsm_int <= STATE_STARTER;
+
+      end case;
+
+    end if;
+
+  end process p_control;
+
+end architecture model_vector_differentiation_architecture;

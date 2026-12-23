@@ -39,55 +39,79 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
 
 -- AMBA APB4. Zero wait states. Writes commit only in the access phase.
+-- Adapt APB4 transactions to the independent MIMD register banks.
+
 entity model_mpsoc_apb4 is
   generic (
-    ENABLE_ACCELERATOR_TOP : boolean := true;
-    BASE_ADDR : std_logic_vector(31 downto 0) := x"00000000"
-    );
+    -- Select neural processing and set the register base address.
+    ENABLE_ACCELERATOR_TOP : boolean                       := true;
+    BASE_ADDR              : std_logic_vector(31 downto 0) := x"00000000"
+  );
   port (
-    pclk : in  std_logic;
-    presetn : in  std_logic;
-    psel : in  std_logic;
-    penable : in  std_logic;
-    paddr : in  std_logic_vector(31 downto 0);
-    pwrite : in  std_logic;
-    pprot : in  std_logic_vector(2 downto 0);
-    pwdata : in  std_logic_vector(31 downto 0);
-    pstrb : in  std_logic_vector(3 downto 0);
-    prdata : out std_logic_vector(31 downto 0);
-    pready : out std_logic;
-    pslverr : out std_logic;
-    irq : out std_logic
-    );
-end entity;
+    -- APB register access, response and interrupt.
+    pclk    : in    std_logic;
+    presetn : in    std_logic;
+    psel    : in    std_logic;
+    penable : in    std_logic;
+    paddr   : in    std_logic_vector(31 downto 0);
+    pwrite  : in    std_logic;
+    pprot   : in    std_logic_vector(2 downto 0);
+    pwdata  : in    std_logic_vector(31 downto 0);
+    pstrb   : in    std_logic_vector(3 downto 0);
+    prdata  : out   std_logic_vector(31 downto 0);
+    pready  : out   std_logic;
+    pslverr : out   std_logic;
+    irq     : out   std_logic
+  );
+end entity model_mpsoc_apb4;
+
+-- Translate the selected APB access phase into a register transfer.
 
 architecture model_mpsoc_apb4_architecture of model_mpsoc_apb4 is
-  signal addr, wdata, rdata : std_logic_vector(31 downto 0);
-  signal strb : std_logic_vector(3 downto 0);
-  signal access_en, wr, error, rst_n : std_logic;
+
+  -- Translated register request, byte lanes and response status.
+  signal addr      : std_logic_vector(31 downto 0);
+  signal wdata     : std_logic_vector(31 downto 0);
+  signal rdata     : std_logic_vector(31 downto 0);
+  signal strb      : std_logic_vector(3 downto 0);
+  signal access_en : std_logic;
+  signal wr        : std_logic;
+  signal error     : std_logic;
+  signal rst_n     : std_logic;
 
 begin
+
   rst_n <= presetn;
 
-  addr <= std_logic_vector(unsigned(paddr) - unsigned(BASE_ADDR));
-  wdata <= pwdata;
-  wr <= pwrite;
-  strb <= pstrb;
-  pready <= rst_n;
+  addr      <= std_logic_vector(unsigned(paddr) - unsigned(BASE_ADDR));
+  wdata     <= pwdata;
+  wr        <= pwrite;
+  strb      <= pstrb;
+  pready    <= rst_n;
   access_en <= psel and penable and pready;
-  pslverr <= access_en and error;
-  prdata <= rdata when psel = '1' and pwrite = '0' and error = '0' else (others => '0');
+  pslverr   <= access_en and error;
+  prdata    <= rdata when psel = '1' and pwrite = '0' and error = '0' else (others => '0');
 
-  registers : entity work.model_mpsoc
+  -- Route accepted accesses to the register bank.
+  u_registers : entity work.model_mpsoc
     generic map (
       ENABLE_ACCELERATOR_TOP => ENABLE_ACCELERATOR_TOP
-      )
+    )
     port map (
-      clk => pclk, rst_n => rst_n, access_en => access_en, wr => wr,
-      addr => addr, wdata => wdata, strb => strb, rdata => rdata, error => error, irq => irq
-      );
-end architecture;
+      clk       => pclk,
+      rst_n     => rst_n,
+      access_en => access_en,
+      wr        => wr,
+      addr      => addr,
+      wdata     => wdata,
+      strb      => strb,
+      rdata     => rdata,
+      error     => error,
+      irq       => irq
+    );
+
+end architecture model_mpsoc_apb4_architecture;

@@ -39,33 +39,39 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.model_arithmetic_vhdl_pkg.all;
 
-use work.model_arithmetic_vhdl_pkg.all;
+-- Perform integer division on scalar operands.
+-- Sample START on the rising clock edge. READY indicates completion and RST is active low.
 
 entity model_scalar_integer_divider is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
+  );
   port (
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    -- DATA
-    DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+    -- Input operand words.
+    data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-    DATA_OUT      : out std_logic_vector(DATA_SIZE-1 downto 0);
-    REMAINDER_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
-    );
-end entity;
+    -- Quotient and remainder of the division.
+    data_out      : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+    remainder_out : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+  );
+end entity model_scalar_integer_divider;
+
+-- Accept the scalar request on start and signal result availability with ready.
 
 architecture model_scalar_integer_divider_architecture of model_scalar_integer_divider is
 
@@ -73,28 +79,26 @@ architecture model_scalar_integer_divider_architecture of model_scalar_integer_d
   -- Types
   ------------------------------------------------------------------------------
 
-  type divider_ctrl_fsm is (
-    STARTER_STATE,                      -- STEP 0
-    ENDER_STATE                         -- STEP 1
-    );
+  -- Control phases for the divider datapath.
 
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
+  type divider_ctrl_fsm_t is (
+    STATE_STARTER, -- STEP 0
+    STATE_ENDER    -- STEP 1
+  );
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  signal divider_ctrl_fsm_int : divider_ctrl_fsm;
+  signal divider_ctrl_fsm_int : divider_ctrl_fsm_t;
 
   -- Data Internal
-  signal divider_int   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal remainder_int : std_logic_vector(DATA_SIZE-1 downto 0);
+  signal divider_int   : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal remainder_int : std_logic_vector(DATA_SIZE - 1 downto 0);
 
   -- Control Internal
-  signal index_loop : std_logic_vector(DATA_SIZE-1 downto 0);
+  signal index_loop : std_logic_vector(DATA_SIZE - 1 downto 0);
 
 begin
 
@@ -104,56 +108,62 @@ begin
 
   -- DATA_OUT = DATA_A_IN / DATA_B_IN
 
-  -- CONTROL
-  ctrl_fsm : process(CLK, RST)
+  -- Advance on rising clock edges with asynchronous active-low reset.
+  p_control : process (clk, rst)
   begin
-    if (RST = '0') then
-      divider_ctrl_fsm_int <= STARTER_STATE;
+
+    if (rst = '0') then
+      divider_ctrl_fsm_int <= STATE_STARTER;
 
       -- Data Outputs
-      DATA_OUT      <= ZERO_SDATA;
-      REMAINDER_OUT <= ZERO_SDATA;
+      data_out      <= ZERO_SDATA;
+      remainder_out <= ZERO_SDATA;
 
       -- Control Outputs
-      READY <= '0';
+      ready <= '0';
 
       -- Assignations
       divider_int   <= ZERO_SDATA;
       remainder_int <= ZERO_SDATA;
-
-    elsif (rising_edge(CLK)) then
+    elsif (rising_edge(clk)) then
 
       case divider_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
-          -- Control Outputs
-          READY <= '0';
 
-          if (START = '1') then
+        when STATE_STARTER => -- STEP 0
+
+          -- Control Outputs
+          ready <= '0';
+
+          if (start = '1') then
             -- Assignations
-            divider_int   <= std_logic_vector(signed(DATA_A_IN) / signed(DATA_B_IN));
-            remainder_int <= std_logic_vector(signed(DATA_A_IN) rem signed(DATA_B_IN));
+            divider_int   <= std_logic_vector(signed(data_a_in) / signed(data_b_in));
+            remainder_int <= std_logic_vector(signed(data_a_in) rem signed(data_b_in));
 
             -- FSM Control
-            divider_ctrl_fsm_int <= ENDER_STATE;
+            divider_ctrl_fsm_int <= STATE_ENDER;
           end if;
 
-        when ENDER_STATE =>             -- STEP 1
+        when STATE_ENDER => -- STEP 1
 
           -- Data Outputs
-          DATA_OUT      <= divider_int;
-          REMAINDER_OUT <= remainder_int;
+          data_out      <= divider_int;
+          remainder_out <= remainder_int;
 
           -- Control Outputs
-          READY <= '1';
+          ready <= '1';
 
           -- FSM Control
-          divider_ctrl_fsm_int <= STARTER_STATE;
+          divider_ctrl_fsm_int <= STATE_STARTER;
 
         when others =>
-          -- FSM Control
-          divider_ctrl_fsm_int <= STARTER_STATE;
-      end case;
-    end if;
-  end process;
 
-end architecture;
+          -- FSM Control
+          divider_ctrl_fsm_int <= STATE_STARTER;
+
+      end case;
+
+    end if;
+
+  end process p_control;
+
+end architecture model_scalar_integer_divider_architecture;

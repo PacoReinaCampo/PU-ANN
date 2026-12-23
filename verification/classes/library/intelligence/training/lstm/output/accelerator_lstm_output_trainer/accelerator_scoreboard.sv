@@ -37,19 +37,22 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Check each observed sum against the corresponding pair of unsigned byte operands.
 class accelerator_scoreboard;
+  // Count completed comparisons against the reference.
   int     compare_cnt;
   mailbox monitor_to_scoreboard;
 
-  function new(mailbox monitor_to_scoreboard);
+  function new(  /* Sample mailbox. */ mailbox monitor_to_scoreboard);
     this.monitor_to_scoreboard = monitor_to_scoreboard;
   endfunction
 
   task run;
     forever begin
+      // Current request or response transaction.
       accelerator_transaction transaction;
       transaction = new();
-      monitor_to_scoreboard.get(transaction);
+      monitor_to_scoreboard.get(  /* Received payload. */ transaction);
       if (transaction.ip1 + transaction.ip2 == transaction.out) begin
         $display("Matched: ip1 = %0d, ip2 = %0d, out = %0d", transaction.ip1, transaction.ip2, transaction.out);
       end else begin

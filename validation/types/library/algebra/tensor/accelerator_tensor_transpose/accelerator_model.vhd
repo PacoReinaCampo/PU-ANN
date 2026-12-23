@@ -39,22 +39,29 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+
+-- Zero-extend both operands to keep the carry in the registered reference sum.
 
 entity accelerator_model is
   generic (
+    -- Set the operand width before allowing one more bit for carry.
     DATA_SIZE : positive := 4
-    );
+  );
   port (
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Register on rising edges and clear asynchronously on low reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    DATA_A_IN : in  unsigned(DATA_SIZE-1 downto 0);
-    DATA_B_IN : in  unsigned(DATA_SIZE-1 downto 0);
-    DATA_OUT  : out unsigned(DATA_SIZE downto 0)
-    );
+    -- The sum has one more bit than either unsigned operand.
+    data_a_in : in    unsigned(DATA_SIZE - 1 downto 0);
+    data_b_in : in    unsigned(DATA_SIZE - 1 downto 0);
+    data_out  : out   unsigned(DATA_SIZE downto 0)
+  );
 end entity accelerator_model;
+
+-- Widen the operands before evaluating the reference addition.
 
 architecture accelerator_model_architecture of accelerator_model is
 
@@ -64,14 +71,20 @@ begin
   -- Body
   ------------------------------------------------------------------------------
 
-  model : process (CLK, RST) is
-    variable carry_int : std_logic;
+  -- Compute the reference sum independently for comparison.
+  p_reference_sum : process (clk, rst) is
+
+    -- The widened sum already includes carry, so this local is unused.
+    variable carry : std_logic;
+
   begin
-    if(RST = '0') then
-      DATA_OUT <= (others => '0');
-    elsif(rising_edge(CLK)) then
-      DATA_OUT <= ('0' & DATA_A_IN) + ('0' & DATA_B_IN);
+
+    if (rst = '0') then
+      data_out <= (others => '0');
+    elsif (rising_edge(clk)) then
+      data_out <= ('0' & data_a_in) + ('0' & data_b_in);
     end if;
-  end process model;
+
+  end process p_reference_sum;
 
 end architecture accelerator_model_architecture;

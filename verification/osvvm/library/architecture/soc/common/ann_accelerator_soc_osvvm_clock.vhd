@@ -1,15 +1,31 @@
 library ieee;
-use ieee.std_logic_1164.all;
+  use ieee.std_logic_1164.all;
+
+-- Generate clock edges for the SoC OSVVM bench until the stimulus finishes.
 
 entity ann_accelerator_soc_osvvm_clock is
-  port (finished : in boolean; clk : out std_logic := '0');
-end entity;
+  port (
+    -- Stop the clock once the driver has consumed the test sequence.
+    finished : in    boolean;
+    clk      : out   std_logic := '0'
+  );
+end entity ann_accelerator_soc_osvvm_clock;
+
+-- Gate the simulated clock with test completion and enforce a deadline.
 
 architecture sim of ann_accelerator_soc_osvvm_clock is
+
 begin
+
   clk <= not clk after 5 ns when not finished else '0';
-  watchdog : process(clk)
+
+  -- Fail on a clock transition beyond the test deadline.
+  p_watchdog : process (clk)
   begin
-    assert finished or now <= 5 ms report "Architecture test timed out" severity failure;
-  end process;
-end architecture;
+
+    -- Bound the time available to complete all transactions.
+    a_architecture_test_timed_out : assert finished or now <= 5 ms report "Architecture test timed out" severity failure;
+
+  end process p_watchdog;
+
+end architecture sim;

@@ -39,50 +39,83 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
 
 -- SIMD: both lanes accept commands, dimensions and sample strobes together.
 -- A rejected broadcast must not commit on either lane. IRQ means both are done.
 -- Byte address bit 8 selects the bank (0x000 or 0x100). Keep upper bits for range checks.
+-- Broadcast commands to both SIMD lanes and require joint completion.
+
 entity accelerator_soc is
   generic (
+    -- Select the accelerator datapath at elaboration.
     ENABLE_ACCELERATOR_TOP : boolean := true
-    );
+  );
   port (
-    clk, rst_n, access_en, wr : in std_logic;
-    addr, wdata : in std_logic_vector(31 downto 0);
-    strb : in std_logic_vector(3 downto 0);
-    rdata : out std_logic_vector(31 downto 0);
-    error, irq : out std_logic
-    );
-end entity;
+    -- Register access and interrupt signaling.
+    clk       : in    std_logic;
+    rst_n     : in    std_logic;
+    access_en : in    std_logic;
+    wr        : in    std_logic;
+    addr      : in    std_logic_vector(31 downto 0);
+    wdata     : in    std_logic_vector(31 downto 0);
+    strb      : in    std_logic_vector(3 downto 0);
+    rdata     : out   std_logic_vector(31 downto 0);
+    error     : out   std_logic;
+    irq       : out   std_logic
+  );
+end entity accelerator_soc;
+
+-- Select one read bank and broadcast shared control writes to both lanes.
 
 architecture accelerator_soc_architecture of accelerator_soc is
-  type words_t is array (0 to 1) of std_logic_vector(31 downto 0);
-  signal data : words_t;
-  signal offset : std_logic_vector(31 downto 0);
-  signal fault, done, enable : std_logic_vector(1 downto 0);
-  signal bank : natural range 0 to 1;
-  signal broadcast : std_logic;
-begin
-  offset <= addr and x"FFFFFEFF";
-  bank <= 1 when addr(8) = '1' else 0;
-  rdata <= data(bank);
-  broadcast <= wr when offset = x"00000008" or offset = x"00000014" or offset = x"00000018" else '0';
-  error <= fault(0) or fault(1) when broadcast = '1' else fault(bank);
-  irq <= done(0) and done(1);
 
-  lanes : for i in 0 to 1 generate
+  -- One 32-bit read response per processing lane.
+
+  type words_t is array(0 to 1) of std_logic_vector(31 downto 0);
+
+  -- Per-lane responses, access enables and address selection.
+  signal data      : words_t;
+  signal offset    : std_logic_vector(31 downto 0);
+  signal fault     : std_logic_vector(1 downto 0);
+  signal done      : std_logic_vector(1 downto 0);
+  signal enable    : std_logic_vector(1 downto 0);
+  signal bank      : natural range 0 to 1;
+  signal broadcast : std_logic;
+
+begin
+
+  offset    <= addr and x"FFFFFEFF";
+  bank      <= 1 when addr(8) = '1' else 0;
+  rdata     <= data(bank);
+  broadcast <= wr when offset = x"00000008" or offset = x"00000014" or offset = x"00000018" else '0';
+  error     <= fault(0) or fault(1) when broadcast = '1' else fault(bank);
+  irq       <= done(0) and done(1);
+
+  -- Provide a separate register bank and processing unit for each lane.
+
+  gen_lanes : for i in 0 to 1 generate
     enable(i) <= access_en and not error when broadcast = '1' or bank = i else '0';
-    registers : entity work.accelerator_pu_registers
+
+    -- Route accepted accesses to the register bank.
+    u_registers : entity work.accelerator_pu_registers
       generic map (
         ENABLE_ACCELERATOR_TOP => ENABLE_ACCELERATOR_TOP
-        )
+      )
       port map (
-        clk => clk, rst_n => rst_n, access_en => enable(i), wr => wr,
-        addr => offset, wdata => wdata, strb => strb,
-        rdata => data(i), error => fault(i), irq => done(i)
-        );
-  end generate;
-end architecture;
+        clk       => clk,
+        rst_n     => rst_n,
+        access_en => enable(i),
+        wr        => wr,
+        addr      => offset,
+        wdata     => wdata,
+        strb      => strb,
+        rdata     => data(i),
+        error     => fault(i),
+        irq       => done(i)
+      );
+
+  end generate gen_lanes;
+
+end architecture accelerator_soc_architecture;

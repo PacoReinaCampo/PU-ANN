@@ -39,41 +39,47 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.model_arithmetic_vhdl_pkg.all;
+  use work.model_math_vhdl_pkg.all;
+  use ieee.math_real.all;
+  use ieee.float_pkg.all;
 
-use work.model_arithmetic_vhdl_pkg.all;
-use work.model_math_vhdl_pkg.all;
-
-use ieee.math_real.all;
-use ieee.float_pkg.all;
+-- Sequence the input and result transfers for vector cosine similarity.
+-- Sample START on the rising clock edge. READY indicates completion and RST is active low.
 
 entity model_vector_cosine_similarity is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
+  );
   port (
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    DATA_A_IN_ENABLE : in std_logic;
-    DATA_B_IN_ENABLE : in std_logic;
+    -- Operand transfer strobes.
+    data_a_in_enable : in    std_logic;
+    data_b_in_enable : in    std_logic;
 
-    DATA_OUT_ENABLE : out std_logic;
+    -- Result transfer strobe.
+    data_out_enable : out   std_logic;
 
-    -- DATA
-    LENGTH_IN : in  std_logic_vector(CONTROL_SIZE-1 downto 0);
-    DATA_A_IN : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_B_IN : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_OUT  : out std_logic_vector(DATA_SIZE-1 downto 0)
-    );
-end entity;
+    -- Active extent and data words.
+    length_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_out  : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+  );
+end entity model_vector_cosine_similarity;
+
+-- Buffer incoming samples and sequence computation and result transfers.
 
 architecture model_vector_cosine_similarity_architecture of model_vector_cosine_similarity is
 
@@ -82,32 +88,31 @@ architecture model_vector_cosine_similarity_architecture of model_vector_cosine_
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  type cosine_similarity_ctrl_fsm is (
-    STARTER_STATE,                      -- STEP 0
-    INPUT_STATE,                        -- STEP 1
-    ENDER_STATE                         -- STEP 2
-    );
 
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
+  type cosine_similarity_ctrl_fsm_t is (
+    STATE_STARTER, -- STEP 0
+    STATE_INPUT,   -- STEP 1
+    STATE_ENDER    -- STEP 2
+  );
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  signal cosine_similarity_ctrl_fsm_int : cosine_similarity_ctrl_fsm;
+  signal cosine_similarity_ctrl_fsm_int : cosine_similarity_ctrl_fsm_t;
 
-  -- Buffer
+  -- Working storage for the current vector data.
   signal vector_a_int : vector_buffer;
   signal vector_b_int : vector_buffer;
 
+  -- Buffered result words for the output stream.
   signal vector_out_int : vector_buffer;
 
   -- Data Internal
-  signal index_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  signal index_loop : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+  -- Track the received operand elements for the current operation.
   signal data_a_in_cosine_similarity_int : std_logic;
   signal data_b_in_cosine_similarity_int : std_logic;
 
@@ -119,56 +124,58 @@ begin
 
   -- DATA_OUT = cosine_similarity(DATA_A_IN, DATA_B_IN)
 
-  -- CONTROL
-  ctrl_fsm : process(CLK, RST)
+  -- Advance on rising clock edges with asynchronous active-low reset.
+  p_control : process (clk, rst)
   begin
-    if (RST = '0') then
-      cosine_similarity_ctrl_fsm_int <= STARTER_STATE;
+
+    if (rst = '0') then
+      cosine_similarity_ctrl_fsm_int <= STATE_STARTER;
 
       -- Data Outputs
-      DATA_OUT <= ZERO_DATA;
+      data_out <= ZERO_DATA;
 
       -- Control Outputs
-      READY <= '0';
+      ready <= '0';
 
-      DATA_OUT_ENABLE <= '0';
+      data_out_enable <= '0';
 
       -- Control Internal
       data_a_in_cosine_similarity_int <= '0';
       data_b_in_cosine_similarity_int <= '0';
 
       index_loop <= ZERO_CONTROL;
-
-    elsif (rising_edge(CLK)) then
+    elsif (rising_edge(clk)) then
 
       case cosine_similarity_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
+
+        when STATE_STARTER => -- STEP 0
+
           -- Control Outputs
-          READY <= '0';
+          ready <= '0';
 
-          DATA_OUT_ENABLE <= '0';
+          data_out_enable <= '0';
 
-          if (START = '1') then
+          if (start = '1') then
             -- Control Internal
             index_loop <= ZERO_CONTROL;
 
             -- FSM Control
-            cosine_similarity_ctrl_fsm_int <= INPUT_STATE;
+            cosine_similarity_ctrl_fsm_int <= STATE_INPUT;
           end if;
 
-        when INPUT_STATE =>             -- STEP 1
+        when STATE_INPUT => -- STEP 1
 
-          if (DATA_A_IN_ENABLE = '1') then
+          if (data_a_in_enable = '1') then
             -- Data Inputs
-            vector_a_int(to_integer(unsigned(index_loop))) <= DATA_A_IN;
+            vector_a_int(to_integer(unsigned(index_loop))) <= data_a_in;
 
             -- Control Internal
             data_a_in_cosine_similarity_int <= '1';
           end if;
 
-          if (DATA_B_IN_ENABLE = '1') then
+          if (data_b_in_enable = '1') then
             -- Data Inputs
-            vector_b_int(to_integer(unsigned(index_loop))) <= DATA_B_IN;
+            vector_b_int(to_integer(unsigned(index_loop))) <= data_b_in;
 
             -- Control Internal
             data_b_in_cosine_similarity_int <= '1';
@@ -181,49 +188,53 @@ begin
 
             -- Data Internal
             vector_out_int <= function_vector_cosine_similarity (
-              LENGTH_IN => LENGTH_IN,
+                                                                 length_in      => length_in,
 
-              vector_a_input => vector_a_int,
-              vector_b_input => vector_b_int
-              );
+                                                                 vector_a_input => vector_a_int,
+                                                                 vector_b_input => vector_b_int
+                                                               );
 
             -- FSM Control
-            cosine_similarity_ctrl_fsm_int <= ENDER_STATE;
+            cosine_similarity_ctrl_fsm_int <= STATE_ENDER;
           end if;
 
           -- Control Outputs
-          DATA_OUT_ENABLE <= '0';
+          data_out_enable <= '0';
 
-        when ENDER_STATE =>             -- STEP 2
+        when STATE_ENDER => -- STEP 2
 
-          if (unsigned(index_loop) = unsigned(LENGTH_IN)-unsigned(ONE_CONTROL)) then
+          if (unsigned(index_loop) = unsigned(length_in) - unsigned(ONE_CONTROL)) then
             -- Control Internal
             index_loop <= ZERO_CONTROL;
 
             -- Control Outputs
-            READY <= '1';
+            ready <= '1';
 
             -- FSM Control
-            cosine_similarity_ctrl_fsm_int <= STARTER_STATE;
+            cosine_similarity_ctrl_fsm_int <= STATE_STARTER;
           else
             -- Control Internal
-            index_loop <= std_logic_vector(unsigned(index_loop)+unsigned(ONE_CONTROL));
+            index_loop <= std_logic_vector(unsigned(index_loop) + unsigned(ONE_CONTROL));
 
             -- FSM Control
-            cosine_similarity_ctrl_fsm_int <= INPUT_STATE;
+            cosine_similarity_ctrl_fsm_int <= STATE_INPUT;
           end if;
 
           -- Data Outputs
-          DATA_OUT <= vector_out_int(to_integer(unsigned(index_loop)));
+          data_out <= vector_out_int(to_integer(unsigned(index_loop)));
 
           -- Control Outputs
-          DATA_OUT_ENABLE <= '1';
+          data_out_enable <= '1';
 
         when others =>
-          -- FSM Control
-          cosine_similarity_ctrl_fsm_int <= STARTER_STATE;
-      end case;
-    end if;
-  end process;
 
-end architecture;
+          -- FSM Control
+          cosine_similarity_ctrl_fsm_int <= STATE_STARTER;
+
+      end case;
+
+    end if;
+
+  end process p_control;
+
+end architecture model_vector_cosine_similarity_architecture;

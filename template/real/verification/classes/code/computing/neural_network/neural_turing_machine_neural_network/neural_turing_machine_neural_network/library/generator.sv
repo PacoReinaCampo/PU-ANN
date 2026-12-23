@@ -1,10 +1,13 @@
 `include "switch_item.sv"
 
+// Randomize switch requests and wait for driver completion before issuing another.
 class generator;
+  // Mailbox used to deliver requests to the driver.
   mailbox drv_mbx;
   event   drv_done;
   int     num       = 20;
 
+  // Transaction handle shared with the sequence or monitor.
   switch_item item;
 
   task run();

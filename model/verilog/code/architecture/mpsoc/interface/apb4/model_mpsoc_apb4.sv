@@ -39,43 +39,60 @@
 
 
 // AMBA APB4. Zero wait states. Writes commit only in the access phase.
+// Adapt APB4 transactions to the independent MIMD register banks.
 module model_mpsoc_apb4 #(
-  parameter ENABLE_ACCELERATOR_TOP = 1'b1,
-  parameter [31:0] BASE_ADDR = 32'h00000000
+  // Select the neural datapath and the base address for register decoding.
+  parameter        ENABLE_ACCELERATOR_TOP = 1'b1,
+  parameter [31:0] BASE_ADDR              = 32'h00000000
 ) (
-  input  wire pclk,
-  input  wire presetn,
-  input  wire psel,
-  input  wire penable,
+  // APB setup and access phases with byte strobes and error reporting.
+  input  wire        pclk,
+  input  wire        presetn,
+  input  wire        psel,
+  input  wire        penable,
   input  wire [31:0] paddr,
-  input  wire pwrite,
-  input  wire [2:0] pprot,
+  input  wire        pwrite,
+  input  wire [ 2:0] pprot,
   input  wire [31:0] pwdata,
-  input  wire [3:0] pstrb,
+  input  wire [ 3:0] pstrb,
   output wire [31:0] prdata,
-  output wire pready,
-  output wire pslverr,
-  output wire irq
+  output wire        pready,
+  output wire        pslverr,
+  output wire        irq
 );
-  wire [31:0] addr, wdata, rdata;
-  wire [3:0] strb;
-  wire access_en, wr, error;
-  wire rst_n = presetn;
+  // Register address, byte strobes and data returned by the register bank.
+  wire [31:0] addr;
+  wire [31:0] wdata;
+  wire [31:0] rdata;
+  wire [ 3:0] strb;
+  wire        access_en;
+  wire        wr;
+  wire        error;
+  wire        rst_n = presetn;
 
-  assign addr = paddr - BASE_ADDR;
-  assign wdata = pwdata;
-  assign wr = pwrite;
-  assign strb = pstrb;
-  assign pready = rst_n;
+  assign addr      = paddr - BASE_ADDR;
+  assign wdata     = pwdata;
+  assign wr        = pwrite;
+  assign strb      = pstrb;
+  assign pready    = rst_n;
   assign access_en = psel && penable && pready;
-  assign pslverr = access_en && error;
-  assign prdata = psel && !pwrite && !error ? rdata : 0;
+  assign pslverr   = access_en && error;
+  assign prdata    = psel && !pwrite && !error ? rdata : 0;
 
+  // Route accepted accesses to the accelerator register bank.
   model_mpsoc #(
     .ENABLE_ACCELERATOR_TOP(ENABLE_ACCELERATOR_TOP)
-  ) registers (
-    .clk(pclk), .rst_n(rst_n), .access_en(access_en), .wr(wr),
-    .addr(addr), .wdata(wdata), .strb(strb), .rdata(rdata), .error(error), .irq(irq)
+  ) u_registers (
+    .clk      (pclk),
+    .rst_n    (rst_n),
+    .access_en(access_en),
+    .wr       (wr),
+    .addr     (addr),
+    .wdata    (wdata),
+    .strb     (strb),
+    .rdata    (rdata),
+    .error    (error),
+    .irq      (irq)
   );
 
-endmodule
+endmodule : model_mpsoc_apb4

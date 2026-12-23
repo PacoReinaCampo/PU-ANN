@@ -39,8 +39,11 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+
+-- Expose start and completion control for one neuron when the accelerator is enabled.
+-- CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 
 entity accelerator_pu is
   generic (
@@ -49,122 +52,157 @@ entity accelerator_pu is
     CONTROL_SIZE : integer := 4;
 
     -- FUNCTIONALITY
+    -- Select the accelerator datapath at elaboration.
     ENABLE_ACCELERATOR_TOP : boolean := false
-    );
+  );
   port (
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic
-    );
-end entity;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic
+  );
+end entity accelerator_pu;
+
+-- Use the start and ready handshake for a single zero-input neuron.
 
 architecture accelerator_pu_architecture of accelerator_pu is
+
 begin
+
   -- Control-only entry point. Run one zero-input neuron when enabled.
-  enabled : if ENABLE_ACCELERATOR_TOP generate
-    core : entity work.accelerator_controller
+
+  gen_enabled : if gen_controller : ENABLE_ACCELERATOR_TOP generate
+
+    -- Connect the neural controller to the request and completion signals.
+    u_core : entity work.accelerator_controller
       generic map (DATA_SIZE => DATA_SIZE, CONTROL_SIZE => CONTROL_SIZE)
       port map (
-        CLK => CLK,
-        RST => RST,
-        START => START,
-        READY => READY,
-        W_IN_L_ENABLE => '1',
-        W_IN_X_ENABLE => '1',
-        W_OUT_L_ENABLE => open,
-        W_OUT_X_ENABLE => open,
-        K_IN_I_ENABLE => '1',
-        K_IN_L_ENABLE => '1',
-        K_IN_K_ENABLE => '1',
-        K_OUT_I_ENABLE => open,
-        K_OUT_L_ENABLE => open,
-        K_OUT_K_ENABLE => open,
-        D_IN_I_ENABLE => '1',
-        D_IN_L_ENABLE => '1',
-        D_IN_M_ENABLE => '1',
-        D_OUT_I_ENABLE => open,
-        D_OUT_L_ENABLE => open,
-        D_OUT_M_ENABLE => open,
-        U_IN_L_ENABLE => '1',
-        U_IN_P_ENABLE => '1',
-        U_OUT_L_ENABLE => open,
-        U_OUT_P_ENABLE => open,
-        V_IN_L_ENABLE => '1',
-        V_IN_S_ENABLE => '1',
-        V_OUT_L_ENABLE => open,
-        V_OUT_S_ENABLE => open,
-        B_IN_ENABLE => '1',
-        B_OUT_ENABLE => open,
-        X_IN_ENABLE => '1',
-        X_OUT_ENABLE => open,
-        R_IN_I_ENABLE => '1',
-        R_IN_K_ENABLE => '1',
-        R_OUT_I_ENABLE => open,
-        R_OUT_K_ENABLE => open,
-        RHO_IN_I_ENABLE => '1',
-        RHO_IN_M_ENABLE => '1',
-        RHO_OUT_I_ENABLE => open,
-        RHO_OUT_M_ENABLE => open,
-        XI_IN_ENABLE => '1',
-        XI_OUT_ENABLE => open,
-        H_IN_ENABLE => '1',
-        H_OUT_ENABLE => open,
-        SIZE_X_IN => std_logic_vector(to_unsigned(1, CONTROL_SIZE)),
-        SIZE_W_IN => std_logic_vector(to_unsigned(1, CONTROL_SIZE)),
-        SIZE_L_IN => std_logic_vector(to_unsigned(1, CONTROL_SIZE)),
-        SIZE_R_IN => std_logic_vector(to_unsigned(1, CONTROL_SIZE)),
-        SIZE_S_IN => std_logic_vector(to_unsigned(1, CONTROL_SIZE)),
-        SIZE_M_IN => std_logic_vector(to_unsigned(1, CONTROL_SIZE)),
-        W_IN => (others => '0'),
-        D_IN => (others => '0'),
-        K_IN => (others => '0'),
-        U_IN => (others => '0'),
-        V_IN => (others => '0'),
-        B_IN => (others => '0'),
-        X_IN => (others => '0'),
-        R_IN => (others => '0'),
-        RHO_IN => (others => '0'),
-        XI_IN => (others => '0'),
-        H_IN => (others => '0'),
-        W_OUT => open,
-        D_OUT => open,
-        K_OUT => open,
-        U_OUT => open,
-        V_OUT => open,
-        B_OUT => open,
-        H_OUT => open
-        );
-  else generate
-    READY <= '0';
-  end generate;
-end architecture;
+        clk              => clk,
+        rst              => rst,
+        start            => start,
+        ready            => ready,
+        w_in_l_enable    => '1',
+        w_in_x_enable    => '1',
+        w_out_l_enable   => open,
+        w_out_x_enable   => open,
+        k_in_i_enable    => '1',
+        k_in_l_enable    => '1',
+        k_in_k_enable    => '1',
+        k_out_i_enable   => open,
+        k_out_l_enable   => open,
+        k_out_k_enable   => open,
+        d_in_i_enable    => '1',
+        d_in_l_enable    => '1',
+        d_in_m_enable    => '1',
+        d_out_i_enable   => open,
+        d_out_l_enable   => open,
+        d_out_m_enable   => open,
+        u_in_l_enable    => '1',
+        u_in_p_enable    => '1',
+        u_out_l_enable   => open,
+        u_out_p_enable   => open,
+        v_in_l_enable    => '1',
+        v_in_s_enable    => '1',
+        v_out_l_enable   => open,
+        v_out_s_enable   => open,
+        b_in_enable      => '1',
+        b_out_enable     => open,
+        x_in_enable      => '1',
+        x_out_enable     => open,
+        r_in_i_enable    => '1',
+        r_in_k_enable    => '1',
+        r_out_i_enable   => open,
+        r_out_k_enable   => open,
+        rho_in_i_enable  => '1',
+        rho_in_m_enable  => '1',
+        rho_out_i_enable => open,
+        rho_out_m_enable => open,
+        xi_in_enable     => '1',
+        xi_out_enable    => open,
+        h_in_enable      => '1',
+        h_out_enable     => open,
+        size_x_in        => std_logic_vector(to_unsigned(1, CONTROL_SIZE)),
+        size_w_in        => std_logic_vector(to_unsigned(1, CONTROL_SIZE)),
+        size_l_in        => std_logic_vector(to_unsigned(1, CONTROL_SIZE)),
+        size_r_in        => std_logic_vector(to_unsigned(1, CONTROL_SIZE)),
+        size_s_in        => std_logic_vector(to_unsigned(1, CONTROL_SIZE)),
+        size_m_in        => std_logic_vector(to_unsigned(1, CONTROL_SIZE)),
+        w_in             => (others => '0'),
+        d_in             => (others => '0'),
+        k_in             => (others => '0'),
+        u_in             => (others => '0'),
+        v_in             => (others => '0'),
+        b_in             => (others => '0'),
+        x_in             => (others => '0'),
+        r_in             => (others => '0'),
+        rho_in           => (others => '0'),
+        xi_in            => (others => '0'),
+        h_in             => (others => '0'),
+        w_out            => open,
+        d_out            => open,
+        k_out            => open,
+        u_out            => open,
+        v_out            => open,
+        b_out            => open,
+        h_out            => open
+      );
+
+  -- Keep completion inactive when the controller is omitted.
+  else gen_idle : generate
+    ready <= '0';
+  end generate gen_enabled;
+
+end architecture accelerator_pu_architecture;
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+
+-- Route register accesses to arithmetic and neural operations and retain their completion status.
 
 entity accelerator_pu_registers is
   generic (
+    -- Select the accelerator datapath at elaboration.
     ENABLE_ACCELERATOR_TOP : boolean := true
-    );
+  );
   port (
-    clk, rst_n, access_en, wr : in std_logic;
-    addr, wdata : in std_logic_vector(31 downto 0);
-    strb : in std_logic_vector(3 downto 0);
-    rdata : out std_logic_vector(31 downto 0);
-    error, irq : out std_logic
-    );
-end entity;
+    -- Register access and interrupt signaling.
+    clk       : in    std_logic;
+    rst_n     : in    std_logic;
+    access_en : in    std_logic;
+    wr        : in    std_logic;
+    addr      : in    std_logic_vector(31 downto 0);
+    wdata     : in    std_logic_vector(31 downto 0);
+    strb      : in    std_logic_vector(3 downto 0);
+    rdata     : out   std_logic_vector(31 downto 0);
+    error     : out   std_logic;
+    irq       : out   std_logic
+  );
+end entity accelerator_pu_registers;
+
+-- Forward the register interface to the single processing unit.
 
 architecture accelerator_pu_registers_architecture of accelerator_pu_registers is
+
 begin
+
   -- Compatibility entry point for SoC and MPSoC register banks.
-  pu : entity work.accelerator_top
+  u_pu : entity work.accelerator_top
     generic map (ENABLE_ACCELERATOR_TOP => ENABLE_ACCELERATOR_TOP)
-    port map (clk => clk, rst_n => rst_n, access_en => access_en, wr => wr,
-              addr => addr, wdata => wdata, strb => strb, rdata => rdata, error => error, irq => irq);
-end architecture;
+    port map (
+      clk       => clk,
+      rst_n     => rst_n,
+      access_en => access_en,
+      wr        => wr,
+      addr      => addr,
+      wdata     => wdata,
+      strb      => strb,
+      rdata     => rdata,
+      error     => error,
+      irq       => irq
+    );
+
+end architecture accelerator_pu_registers_architecture;

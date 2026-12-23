@@ -37,11 +37,13 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Expose clock, reset and start for the trainer PNN test instances.
 module accelerator_trainer_pnn_stimulus #(
   // SYSTEM-SIZE
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4,
 
+  // Dimension limits used to construct the stimulus sequences.
   parameter X = 64,
   parameter Y = 64,
   parameter N = 64,
@@ -49,81 +51,90 @@ module accelerator_trainer_pnn_stimulus #(
   parameter L = 64,
   parameter R = 64
 ) (
-  // GLOBAL
-  output CLK,
-  output RST,
+  // Clock and reset for the current test.
+  output clk,
+  output rst,
 
-  // CONTROL
-  output ACCELERATOR_TRAINER_LINEAR_START,
-  input  ACCELERATOR_TRAINER_LINEAR_READY,
+  // Start and completion handshake for the accelerator trainer linear test.
+  output accelerator_trainer_linear_start,
+  input  accelerator_trainer_linear_ready,
 
-  output ACCELERATOR_TRAINER_LINEAR_W_IN_L_ENABLE,
-  output ACCELERATOR_TRAINER_LINEAR_W_IN_X_ENABLE,
+  // Qualify incoming samples on the W stream.
+  output accelerator_trainer_linear_w_in_l_enable,
+  output accelerator_trainer_linear_w_in_x_enable,
 
-  output ACCELERATOR_TRAINER_LINEAR_K_IN_I_ENABLE,
-  output ACCELERATOR_TRAINER_LINEAR_K_IN_L_ENABLE,
-  output ACCELERATOR_TRAINER_LINEAR_K_IN_K_ENABLE,
+  // Qualify incoming samples on the K stream.
+  output accelerator_trainer_linear_k_in_i_enable,
+  output accelerator_trainer_linear_k_in_l_enable,
+  output accelerator_trainer_linear_k_in_k_enable,
 
-  output ACCELERATOR_TRAINER_LINEAR_U_IN_L_ENABLE,
-  output ACCELERATOR_TRAINER_LINEAR_U_IN_P_ENABLE,
+  // Qualify incoming samples on the U stream.
+  output accelerator_trainer_linear_u_in_l_enable,
+  output accelerator_trainer_linear_u_in_p_enable,
 
-  output ACCELERATOR_TRAINER_LINEAR_B_IN_ENABLE,
+  // Qualify incoming samples on the B stream.
+  output accelerator_trainer_linear_b_in_enable,
 
-  output ACCELERATOR_TRAINER_LINEAR_X_IN_ENABLE,
-  output ACCELERATOR_TRAINER_LINEAR_X_OUT_ENABLE,
+  // Qualify incoming samples on the X stream.
+  output accelerator_trainer_linear_x_in_enable,
+  output accelerator_trainer_linear_x_out_enable,
 
-  input  ACCELERATOR_TRAINER_LINEAR_R_IN_I_ENABLE,
-  output ACCELERATOR_TRAINER_LINEAR_R_IN_K_ENABLE,
+  // Qualify incoming samples on the R stream.
+  input  accelerator_trainer_linear_r_in_i_enable,
+  output accelerator_trainer_linear_r_in_k_enable,
 
-  input ACCELERATOR_TRAINER_LINEAR_R_OUT_I_ENABLE,
-  input ACCELERATOR_TRAINER_LINEAR_R_OUT_K_ENABLE,
+  // Coordinate sample requests and responses on the R stream.
+  input accelerator_trainer_linear_r_out_i_enable,
+  input accelerator_trainer_linear_r_out_k_enable,
 
-  output ACCELERATOR_TRAINER_LINEAR_H_IN_ENABLE,
+  // Qualify incoming samples on the H stream.
+  output accelerator_trainer_linear_h_in_enable,
 
-  input ACCELERATOR_TRAINER_LINEAR_W_OUT_L_ENABLE,
-  input ACCELERATOR_TRAINER_LINEAR_W_OUT_X_ENABLE,
+  // Coordinate sample requests and responses on the W stream.
+  input accelerator_trainer_linear_w_out_l_enable,
+  input accelerator_trainer_linear_w_out_x_enable,
 
-  input ACCELERATOR_TRAINER_LINEAR_K_OUT_I_ENABLE,
-  input ACCELERATOR_TRAINER_LINEAR_K_OUT_L_ENABLE,
-  input ACCELERATOR_TRAINER_LINEAR_K_OUT_K_ENABLE,
+  // Coordinate sample requests and responses on the K stream.
+  input accelerator_trainer_linear_k_out_i_enable,
+  input accelerator_trainer_linear_k_out_l_enable,
+  input accelerator_trainer_linear_k_out_k_enable,
 
-  input ACCELERATOR_TRAINER_LINEAR_U_OUT_L_ENABLE,
-  input ACCELERATOR_TRAINER_LINEAR_U_OUT_P_ENABLE,
+  // Coordinate sample requests and responses on the U stream.
+  input accelerator_trainer_linear_u_out_l_enable,
+  input accelerator_trainer_linear_u_out_p_enable,
 
-  input ACCELERATOR_TRAINER_LINEAR_B_OUT_ENABLE,
+  // Coordinate sample requests and responses on the B stream.
+  input accelerator_trainer_linear_b_out_enable,
 
-  input ACCELERATOR_TRAINER_LINEAR_H_OUT_ENABLE,
+  // Coordinate sample requests and responses on the H stream.
+  input accelerator_trainer_linear_h_out_enable,
 
-  // DATA
-  output [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_SIZE_X_IN,
-  output [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_SIZE_W_IN,
-  output [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_SIZE_L_IN,
-  output [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_SIZE_R_IN,
+  // Active dimensions and sample words for the test operands.
+  output [DATA_SIZE-1:0] accelerator_trainer_linear_size_x_in,
+  output [DATA_SIZE-1:0] accelerator_trainer_linear_size_w_in,
+  output [DATA_SIZE-1:0] accelerator_trainer_linear_size_l_in,
+  output [DATA_SIZE-1:0] accelerator_trainer_linear_size_r_in,
 
-  output [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_W_IN,
-  output [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_K_IN,
-  output [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_U_IN,
-  output [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_B_IN,
+  // Input samples driven by the stimulus source.
+  output [DATA_SIZE-1:0] accelerator_trainer_linear_w_in,
+  output [DATA_SIZE-1:0] accelerator_trainer_linear_k_in,
+  output [DATA_SIZE-1:0] accelerator_trainer_linear_u_in,
+  output [DATA_SIZE-1:0] accelerator_trainer_linear_b_in,
 
-  output [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_X_IN,
-  output [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_R_IN,
-  output [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_H_IN,
+  // Input samples driven by the stimulus source.
+  output [DATA_SIZE-1:0] accelerator_trainer_linear_x_in,
+  output [DATA_SIZE-1:0] accelerator_trainer_linear_r_in,
+  output [DATA_SIZE-1:0] accelerator_trainer_linear_h_in,
 
-  input [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_W_OUT,
-  input [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_K_OUT,
-  input [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_U_OUT,
-  input [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_B_OUT,
+  // Response samples returned to the test fixture.
+  input [DATA_SIZE-1:0] accelerator_trainer_linear_w_out,
+  input [DATA_SIZE-1:0] accelerator_trainer_linear_k_out,
+  input [DATA_SIZE-1:0] accelerator_trainer_linear_u_out,
+  input [DATA_SIZE-1:0] accelerator_trainer_linear_b_out,
 
-  input [DATA_SIZE-1:0] ACCELERATOR_TRAINER_LINEAR_H_OUT
+  // Response samples returned to the test fixture.
+  input [DATA_SIZE-1:0] accelerator_trainer_linear_h_out
 );
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Types
-  //////////////////////////////////////////////////////////////////////////////
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals

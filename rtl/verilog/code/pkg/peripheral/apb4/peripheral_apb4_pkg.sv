@@ -38,10 +38,12 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Define the APB4 interface parameters used by peripheral adapters.
 package peripheral_apb4_pkg;
 
+  // APB signal widths and test address.
   localparam PADDR_SIZE = 32;
   localparam PDATA_SIZE = 32;
   localparam [31:0] APB_ADDRESS_TEST = 32'h0000000F;
 
-endpackage
+endpackage : peripheral_apb4_pkg

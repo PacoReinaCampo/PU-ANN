@@ -40,32 +40,53 @@
 // SIMD: both lanes accept commands, dimensions and sample strobes together.
 // A rejected broadcast must not commit on either lane. IRQ means both are done.
 // Byte address bit 8 selects the bank (0x000 or 0x100). Keep upper bits for range checks.
+// Broadcast commands to both SIMD lanes and require joint completion.
 module model_soc #(
+  // Include the neural datapath when enabled.
   parameter ENABLE_ACCELERATOR_TOP = 1'b1
 ) (
-  input wire clk, rst_n, access_en, wr,
-  input wire [31:0] addr, wdata,
-  input wire [3:0] strb,
+  // Register access with byte strobes, error indication and completion interrupt.
+  input  wire        clk,
+  input  wire        rst_n,
+  input  wire        access_en,
+  input  wire        wr,
+  input  wire [31:0] addr,
+  input  wire [31:0] wdata,
+  input  wire [ 3:0] strb,
   output wire [31:0] rdata,
-  output wire error, irq
+  output wire        error,
+  output wire        irq
 );
+  // Remove the lane select bit from the local register address.
   wire [31:0] offset = addr & 32'hfffffeff;
-  wire [31:0] data [0:1];
-  wire [1:0] fault, done;
+  wire [31:0] data                         [0:1];
+  wire [ 1:0] fault;
+  wire [ 1:0] done;
 
   assign rdata = data[addr[8]];
+  // Distribute shared commands to both SIMD lanes.
   wire broadcast = wr && (offset == 32'h08 || offset == 32'h14 || offset == 32'h18);
   assign error = broadcast ? |fault : fault[addr[8]];
-  assign irq = &done;
+  assign irq   = &done;
 
-  for (genvar i = 0; i < 2; i = i + 1) begin : lanes
-    wire enable = access_en && (broadcast || addr[8] == i) && !error;
+  // Give each lane its own register bank and completion signal.
+  for (genvar lane = 0; lane < 2; lane = lane + 1) begin : gen_lanes
+    // Qualify access to this lane with address selection and error status.
+    wire enable = access_en && (broadcast || addr[8] == lane) && !error;
+    // Route accepted accesses to the accelerator register bank.
     model_pu_registers #(
       .ENABLE_ACCELERATOR_TOP(ENABLE_ACCELERATOR_TOP)
-    ) registers (
-      .clk(clk), .rst_n(rst_n), .access_en(enable), .wr(wr),
-      .addr(offset), .wdata(wdata), .strb(strb),
-      .rdata(data[i]), .error(fault[i]), .irq(done[i])
+    ) u_registers (
+      .clk      (clk),
+      .rst_n    (rst_n),
+      .access_en(enable),
+      .wr       (wr),
+      .addr     (offset),
+      .wdata    (wdata),
+      .strb     (strb),
+      .rdata    (data[lane]),
+      .error    (fault[lane]),
+      .irq      (done[lane])
     );
   end
-endmodule
+endmodule : model_soc

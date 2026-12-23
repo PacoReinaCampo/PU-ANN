@@ -39,33 +39,39 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.accelerator_arithmetic_vhdl_pkg.all;
 
-use work.accelerator_arithmetic_vhdl_pkg.all;
+-- Perform floating-point division on scalar operands.
+-- Sample START on the rising clock edge. READY indicates completion and RST is active low.
 
 entity accelerator_scalar_float_divider is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
-  port(
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+  );
+  port (
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    -- DATA
-    DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+    -- Input operand words.
+    data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-    DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-    OVERFLOW_OUT : out std_logic
-    );
-end accelerator_scalar_float_divider;
+    -- Arithmetic result and overflow information.
+    data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+    overflow_out : out   std_logic
+  );
+end entity accelerator_scalar_float_divider;
+
+-- Accept the scalar request on start and signal result availability with ready.
 
 architecture accelerator_scalar_float_divider_architecture of accelerator_scalar_float_divider is
 
@@ -73,79 +79,84 @@ architecture accelerator_scalar_float_divider_architecture of accelerator_scalar
   -- Types
   ------------------------------------------------------------------------------
 
-  type divider_ctrl_fsm is (
-    STARTER_STATE,
-    ENDER_STATE
-    );
+  -- Control phases for the divider datapath.
 
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
+  type divider_ctrl_fsm_t is (
+    STATE_STARTER,
+    STATE_ENDER
+  );
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  signal divider_ctrl_fsm_int : divider_ctrl_fsm;
+  signal divider_ctrl_fsm_int : divider_ctrl_fsm_t;
 
   -- Data Internal
-  signal data_a_int : ann_word;
-  signal data_b_int : ann_word;
+  signal data_a_int : ann_word_t;
+  signal data_b_int : ann_word_t;
 
 begin
 
-  ctrl_fsm : process (CLK, RST)
+  -- Advance on rising clock edges with asynchronous active-low reset.
+  p_control : process (clk, rst)
   begin
-    if(RST = '0') then
-      divider_ctrl_fsm_int <= STARTER_STATE;
+
+    if (rst = '0') then
+      divider_ctrl_fsm_int <= STATE_STARTER;
 
       -- Data Outputs
-      DATA_OUT <= ZERO_DATA;
+      data_out <= ZERO_DATA;
 
-      OVERFLOW_OUT <= '0';
+      overflow_out <= '0';
 
       -- Control Outputs
-      READY <= '0';
+      ready <= '0';
 
       -- Data Internal
       data_a_int <= ZERO_DATA;
       data_b_int <= ZERO_DATA;
-
-    elsif rising_edge(CLK) then
+    elsif rising_edge(clk) then
 
       case divider_ctrl_fsm_int is
-        when STARTER_STATE =>
-          -- Control Outputs
-          READY <= '0';
 
-          if (START = '1') then
+        when STATE_STARTER =>
+
+          -- Control Outputs
+          ready <= '0';
+
+          if (start = '1') then
             -- Data Internal
-            data_a_int <= DATA_A_IN;
-            data_b_int <= DATA_B_IN;
+            data_a_int <= data_a_in;
+            data_b_int <= data_b_in;
 
             -- FSM Control
-            divider_ctrl_fsm_int <= ENDER_STATE;
+            divider_ctrl_fsm_int <= STATE_ENDER;
           end if;
 
-        when ENDER_STATE =>
+        when STATE_ENDER =>
 
           -- Data Outputs
-          DATA_OUT <= fp_div(data_a_int, data_b_int);
+          data_out <= fp_div(data_a_int, data_b_int);
 
-          OVERFLOW_OUT <= '0';
+          overflow_out <= '0';
 
           -- Control Outputs
-          READY <= '1';
+          ready <= '1';
 
           -- FSM Control
-          divider_ctrl_fsm_int <= STARTER_STATE;
+          divider_ctrl_fsm_int <= STATE_STARTER;
 
         when others =>
-          -- FSM Control
-          divider_ctrl_fsm_int <= STARTER_STATE;
-      end case;
-    end if;
-  end process;
 
-end accelerator_scalar_float_divider_architecture;
+          -- FSM Control
+          divider_ctrl_fsm_int <= STATE_STARTER;
+
+      end case;
+
+    end if;
+
+  end process p_control;
+
+end architecture accelerator_scalar_float_divider_architecture;

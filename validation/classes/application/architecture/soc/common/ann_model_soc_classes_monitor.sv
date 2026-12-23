@@ -1,9 +1,17 @@
-`timescale 1ns/1ps
+`timescale 1ns / 1ps
 
 // One bus request must retire exactly once before the next request.
-module ann_model_soc_classes_monitor (input wire clk, rst_n, start, ready);
+module ann_model_soc_classes_monitor (
+  // Clocked request and completion interface for the test driver.
+  input wire clk,
+  input wire rst_n,
+  input wire start,
+  input wire ready
+);
+  // Track the outstanding request and its response.
   bit pending;
-  always @(posedge clk) begin
+  // Observe request timing independently of the stimulus driver.
+  always @(posedge clk) begin : p_request_monitor
     if (!rst_n) pending <= 0;
     else if (start) begin
       if (pending) $fatal(1, "Overlapping bus request");

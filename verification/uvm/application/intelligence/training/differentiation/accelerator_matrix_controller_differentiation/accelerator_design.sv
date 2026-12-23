@@ -37,17 +37,22 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Register the sum of two unsigned bytes with an extra carry bit and asynchronous active-high reset.
 module accelerator_design (
+  // Clock and reset for the current test.
   input clk,
   input rst,
 
+  // Input words driving the test operation.
   input [7:0] in1,
   input [7:0] in2,
 
+  // Output samples from the design under test.
   output reg [8:0] out
 );
 
-  always @(posedge clk or posedge rst) begin
+  // Retain the accumulated result across clock edges.
+  always @(posedge clk or posedge rst) begin : p_registered_sum
     if (rst) begin
       out <= 0;
     end else begin

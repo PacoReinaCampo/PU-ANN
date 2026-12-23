@@ -37,24 +37,29 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Run stimulus generation, bus driving and sampling concurrently over one interface.
 class accelerator_agent;
+  // Transaction components used to apply and check stimulus.
   accelerator_driver    driver;
   accelerator_monitor   monitor;
   accelerator_generator generator;
 
-  mailbox              generator_to_driver;
-  virtual peripheral_design_if       vif;
+  // Pass generated transactions to the driver through a mailbox.
+  mailbox                      generator_to_driver;
+  virtual peripheral_design_if vif;
 
-  function new(virtual peripheral_design_if vif, mailbox monitor_to_scoreboard);
+  function new(input virtual peripheral_design_if vif,  // Virtual interface sampled by the monitor.
+               input mailbox monitor_to_scoreboard);
     generator_to_driver = new();
 
-    driver              = new(generator_to_driver, vif);
-    monitor             = new(monitor_to_scoreboard, vif);
-    generator           = new(generator_to_driver);
+    driver    = new(generator_to_driver, vif);
+    monitor   = new(monitor_to_scoreboard, vif);
+    generator = new(generator_to_driver);
   endfunction
 
+  // Execute the component transaction loop.
   task run();
-    fork
+    fork : blk_run_agent
       driver.run();
       monitor.run();
       generator.run();

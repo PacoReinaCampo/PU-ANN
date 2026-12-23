@@ -6,28 +6,31 @@
 `include "peripheral_agent.sv"
 `include "peripheral_environment.sv"
 
+// Configure the detector environment, reset the interface and launch the sequence.
 class peripheral_test extends uvm_test;
   // Utility declaration
   `uvm_component_utils(peripheral_test)
 
+  // Environment method instantiation
+  peripheral_environment environment;
+
+  // Input pattern used for this sequence.
+  bit [3:0] pattern = 4'b1011;
+
+  // Sequence method instantiation
+  peripheral_sequence seq;
+
+  // Virtual Interface
+  virtual design_if vif;
+
   // Constructor
-  function new(string name = "peripheral_test", uvm_component parent = null);
+  function new(input string name = "peripheral_test",  // Instance name in the UVM hierarchy.
+               input uvm_component parent = null);
     super.new(name, parent);
   endfunction
 
-  // Environment method instantiation
-  peripheral_environment               environment;
-
-  bit                            [3:0] pattern     = 4'b1011;
-
-  // Sequence method instantiation
-  peripheral_sequence                  seq;
-
-  // Virtual Interface
-  virtual design_if                    vif;
-
   // Build phase
-  virtual function void build_phase(uvm_phase phase);
+  virtual function void build_phase(  /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
 
     // Create environment method

@@ -39,42 +39,51 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.accelerator_arithmetic_vhdl_pkg.all;
+  use work.accelerator_core_vhdl_pkg.all;
 
-use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_core_vhdl_pkg.all;
+-- Sequence the input and result transfers for matrix inverse.
+-- Sample START on the rising clock edge. READY indicates completion and RST is active low.
+-- CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 
 entity accelerator_matrix_inverse is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
+  );
   port (
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    DATA_IN_I_ENABLE : in std_logic;
-    DATA_IN_J_ENABLE : in std_logic;
+    -- Operand transfer strobes for the active dimensions.
+    data_in_i_enable : in    std_logic;
+    data_in_j_enable : in    std_logic;
 
-    DATA_I_ENABLE : out std_logic;
-    DATA_J_ENABLE : out std_logic;
+    -- Stream strobes for the active dimensions.
+    data_i_enable : out   std_logic;
+    data_j_enable : out   std_logic;
 
-    DATA_OUT_I_ENABLE : out std_logic;
-    DATA_OUT_J_ENABLE : out std_logic;
+    -- Result transfer strobes for the active dimensions.
+    data_out_i_enable : out   std_logic;
+    data_out_j_enable : out   std_logic;
 
-    -- DATA
-    SIZE_I_IN : in  std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : in  std_logic_vector(CONTROL_SIZE-1 downto 0);
-    DATA_IN   : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_OUT  : out std_logic_vector(DATA_SIZE-1 downto 0)
-    );
-end entity;
+    -- Active dimensions, input operands and result word.
+    size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    data_in   : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_out  : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+  );
+end entity accelerator_matrix_inverse;
+
+-- Buffer incoming samples and sequence computation and result transfers.
 
 architecture accelerator_matrix_inverse_architecture of accelerator_matrix_inverse is
 
@@ -90,42 +99,48 @@ architecture accelerator_matrix_inverse_architecture of accelerator_matrix_inver
   -- Types
   ------------------------------------------------------------------------------
 
-  constant MAX_DIM : positive := 2**CONTROL_SIZE-1;
-  type controller_fsm is (
-    STARTER_STATE,
-    INPUT_STATE,
-    IDENTITY_STATE,
-    START_PIVOT_STATE,
-    FIND_PIVOT_STATE,
-    EXCHANGE_STATE,
-    PIVOT_STATE,
-    NORMALIZE_STATE,
-    ELIMINATE_LOAD_STATE,
-    ELIMINATE_SUBTRACT_STATE,
-    ELIMINATE_NEXT_STATE,
-    NEXT_COLUMN_STATE,
-    OUTPUT_STATE
-    );
+  -- Maximum dimension representable by the control field.
+  constant MAX_DIM : positive := 2 ** CONTROL_SIZE - 1;
+
+  -- Control phases for accepting requests and producing results.
+
+  type controller_fsm_t is (
+    STATE_STARTER,
+    STATE_INPUT,
+    STATE_IDENTITY,
+    STATE_START_PIVOT,
+    STATE_FIND_PIVOT,
+    STATE_EXCHANGE,
+    STATE_PIVOT,
+    STATE_NORMALIZE,
+    STATE_ELIMINATE_LOAD,
+    STATE_ELIMINATE_SUBTRACT,
+    STATE_ELIMINATE_NEXT,
+    STATE_NEXT_COLUMN,
+    STATE_OUTPUT
+  );
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
-  signal state : controller_fsm;
-  signal len_i : natural range 0 to MAX_DIM;
-  signal len_j : natural range 0 to MAX_DIM;
-  signal idx_h : natural range 0 to MAX_DIM;
-  signal idx_j : natural range 0 to MAX_DIM;
-  signal idx_k : natural range 0 to MAX_DIM;
-  signal idx_p : natural range 0 to MAX_DIM;
-  signal count_data : natural range 0 to MAX_DIM*MAX_DIM;
+  -- Current phase, active dimensions and traversal counters.
+  signal state      : controller_fsm_t;
+  signal len_i      : natural range 0 to MAX_DIM;
+  signal len_j      : natural range 0 to MAX_DIM;
+  signal idx_h      : natural range 0 to MAX_DIM;
+  signal idx_j      : natural range 0 to MAX_DIM;
+  signal idx_k      : natural range 0 to MAX_DIM;
+  signal idx_p      : natural range 0 to MAX_DIM;
+  signal count_data : natural range 0 to MAX_DIM * MAX_DIM;
   signal pos_data_1 : natural range 0 to MAX_DIM;
 
-  signal pivot_value : ann_word;
-  signal factor : ann_word;
-  signal singular : std_logic;
-  signal data_buf : ann_buffer(0 to MAX_DIM*MAX_DIM-1);
-  signal inv_buf : ann_buffer(0 to MAX_DIM*MAX_DIM-1);
+  -- Pivot and matrix workspace for row elimination.
+  signal pivot_value : ann_word_t;
+  signal factor      : ann_word_t;
+  signal singular    : std_logic;
+  signal data_buf    : ann_buffer_t(0 to MAX_DIM * MAX_DIM - 1);
+  signal inv_buf     : ann_buffer_t(0 to MAX_DIM * MAX_DIM - 1);
 
 begin
 
@@ -133,61 +148,66 @@ begin
   -- Body
   ------------------------------------------------------------------------------
 
-  ctrl_fsm : process(CLK, RST)
+  -- Advance on rising clock edges with asynchronous active-low reset.
+  p_control : process (clk, rst)
   begin
-    if (RST = '0') then
-      state <= STARTER_STATE;
-      READY <= '0';
-      DATA_I_ENABLE <= '0';
-      DATA_J_ENABLE <= '0';
-      DATA_OUT_I_ENABLE <= '0';
-      DATA_OUT_J_ENABLE <= '0';
-      DATA_OUT <= ZERO_DATA;
-      idx_h <= 0;
-      idx_j <= 0;
-      idx_k <= 0;
-      idx_p <= 0;
-      singular <= '0';
-      len_i <= 0;
-      len_j <= 0;
-      count_data <= 0;
-      pos_data_1 <= 0;
-    elsif rising_edge(CLK) then
-      READY <= '0';
-      DATA_I_ENABLE <= '0';
-      DATA_J_ENABLE <= '0';
-      DATA_OUT_I_ENABLE <= '0';
-      DATA_OUT_J_ENABLE <= '0';
+
+    if (rst = '0') then
+      state             <= STATE_STARTER;
+      ready             <= '0';
+      data_i_enable     <= '0';
+      data_j_enable     <= '0';
+      data_out_i_enable <= '0';
+      data_out_j_enable <= '0';
+      data_out          <= ZERO_DATA;
+      idx_h             <= 0;
+      idx_j             <= 0;
+      idx_k             <= 0;
+      idx_p             <= 0;
+      singular          <= '0';
+      len_i             <= 0;
+      len_j             <= 0;
+      count_data        <= 0;
+      pos_data_1        <= 0;
+    elsif rising_edge(clk) then
+      ready             <= '0';
+      data_i_enable     <= '0';
+      data_j_enable     <= '0';
+      data_out_i_enable <= '0';
+      data_out_j_enable <= '0';
+
       case state is
 
-        when STARTER_STATE =>
-          if (START = '1') then
-            len_i <= to_integer(unsigned(SIZE_I_IN));
-            len_j <= to_integer(unsigned(SIZE_J_IN));
+        when STATE_STARTER =>
+
+          if (start = '1') then
+            len_i <= to_integer(unsigned(size_i_in));
+            len_j <= to_integer(unsigned(size_j_in));
             idx_h <= 0;
             idx_j <= 0;
             idx_k <= 0;
             idx_p <= 0;
-            if (to_integer(unsigned(SIZE_I_IN)) = 0 or to_integer(unsigned(SIZE_J_IN)) = 0 or to_integer(unsigned(SIZE_I_IN)) /= to_integer(unsigned(SIZE_J_IN))) then
-              READY <= '1';
+            if (to_integer(unsigned(size_i_in)) = 0 or to_integer(unsigned(size_j_in)) = 0 or to_integer(unsigned(size_i_in)) /= to_integer(unsigned(size_j_in))) then
+              ready <= '1';
             else
-              count_data <= 0;
-              pos_data_1 <= 0;
-              DATA_I_ENABLE <= '1';
-              DATA_J_ENABLE <= '1';
-              state <= INPUT_STATE;
+              count_data    <= 0;
+              pos_data_1    <= 0;
+              data_i_enable <= '1';
+              data_j_enable <= '1';
+              state         <= STATE_INPUT;
             end if;
           end if;
 
-        when INPUT_STATE =>
-          if (count_data < len_i*len_j and DATA_IN_J_ENABLE = '1' and (DATA_IN_I_ENABLE = '1' or pos_data_1 /= 0)) then
-            data_buf(count_data) <= DATA_IN;
-            count_data <= count_data + 1;
-            if (count_data + 1 < len_i*len_j) then
+        when STATE_INPUT =>
+
+          if (count_data < len_i * len_j and data_in_j_enable = '1' and (data_in_i_enable = '1' or pos_data_1 /= 0)) then
+            data_buf(count_data) <= data_in;
+            count_data           <= count_data + 1;
+            if (count_data + 1 < len_i * len_j) then
               if (pos_data_1 + 1 = len_j) then
-                DATA_I_ENABLE <= '1';
+                data_i_enable <= '1';
               end if;
-              DATA_J_ENABLE <= '1';
+              data_j_enable <= '1';
             end if;
             if (pos_data_1 + 1 = len_j) then
               pos_data_1 <= 0;
@@ -195,22 +215,23 @@ begin
               pos_data_1 <= pos_data_1 + 1;
             end if;
           end if;
-          if (count_data = len_i*len_j) then
-            state <= IDENTITY_STATE;
+          if (count_data = len_i * len_j) then
+            state <= STATE_IDENTITY;
           end if;
 
-        when IDENTITY_STATE =>
+        when STATE_IDENTITY =>
+
           if (idx_j = idx_k) then
-            inv_buf((idx_j*len_j + idx_k)) <= ONE_DATA;
+            inv_buf((idx_j * len_j + idx_k)) <= ONE_DATA;
           else
-            inv_buf((idx_j*len_j + idx_k)) <= ZERO_DATA;
+            inv_buf((idx_j * len_j + idx_k)) <= ZERO_DATA;
           end if;
           singular <= '0';
           if (idx_k + 1 = len_j) then
             idx_k <= 0;
             if (idx_j + 1 = len_j) then
               idx_j <= 0;
-              state <= START_PIVOT_STATE;
+              state <= STATE_START_PIVOT;
             else
               idx_j <= idx_j + 1;
             end if;
@@ -218,103 +239,113 @@ begin
             idx_k <= idx_k + 1;
           end if;
 
-        when START_PIVOT_STATE =>
-          idx_p <= idx_h;
-          state <= FIND_PIVOT_STATE;
+        when STATE_START_PIVOT =>
 
-        when FIND_PIVOT_STATE =>
+          idx_p <= idx_h;
+          state <= STATE_FIND_PIVOT;
+
+        when STATE_FIND_PIVOT =>
+
           -- Select the largest absolute pivot in the remaining rows.
-          if (unsigned(data_buf((idx_j*len_j + idx_h))(62 downto 0)) > unsigned(data_buf((idx_p*len_j + idx_h))(62 downto 0)) and idx_j >= idx_h) then
+          if (unsigned(data_buf((idx_j * len_j + idx_h))(62 downto 0)) > unsigned(data_buf((idx_p * len_j + idx_h))(62 downto 0)) and idx_j >= idx_h) then
             idx_p <= idx_j;
           end if;
           if (idx_j + 1 = len_j) then
             idx_j <= 0;
-            state <= EXCHANGE_STATE;
+            state <= STATE_EXCHANGE;
           else
             idx_j <= idx_j + 1;
           end if;
 
-        when EXCHANGE_STATE =>
+        when STATE_EXCHANGE =>
+
           if (idx_p /= idx_h) then
-            data_buf((idx_p*len_j + idx_k)) <= data_buf((idx_h*len_j + idx_k));
-            data_buf((idx_h*len_j + idx_k)) <= data_buf((idx_p*len_j + idx_k));
-            inv_buf((idx_p*len_j + idx_k)) <= inv_buf((idx_h*len_j + idx_k));
-            inv_buf((idx_h*len_j + idx_k)) <= inv_buf((idx_p*len_j + idx_k));
+            data_buf((idx_p * len_j + idx_k)) <= data_buf((idx_h * len_j + idx_k));
+            data_buf((idx_h * len_j + idx_k)) <= data_buf((idx_p * len_j + idx_k));
+            inv_buf((idx_p * len_j + idx_k))  <= inv_buf((idx_h * len_j + idx_k));
+            inv_buf((idx_h * len_j + idx_k))  <= inv_buf((idx_p * len_j + idx_k));
           end if;
           if (idx_k + 1 = len_j) then
             idx_k <= 0;
-            state <= PIVOT_STATE;
+            state <= STATE_PIVOT;
           else
             idx_k <= idx_k + 1;
           end if;
 
-        when PIVOT_STATE =>
-          pivot_value <= data_buf((idx_h*len_j + idx_h));
-          if (data_buf((idx_h*len_j + idx_h)) = ZERO_DATA) then
+        when STATE_PIVOT =>
+
+          pivot_value <= data_buf((idx_h * len_j + idx_h));
+          if (data_buf((idx_h * len_j + idx_h)) = ZERO_DATA) then
             singular <= '1';
           end if;
-          state <= NORMALIZE_STATE;
+          state <= STATE_NORMALIZE;
 
-        when NORMALIZE_STATE =>
-          data_buf((idx_h*len_j + idx_k)) <= fp_div(data_buf((idx_h*len_j + idx_k)), pivot_value);
-          inv_buf((idx_h*len_j + idx_k)) <= fp_div(inv_buf((idx_h*len_j + idx_k)), pivot_value);
+        when STATE_NORMALIZE =>
+
+          data_buf((idx_h * len_j + idx_k)) <= fp_div(data_buf((idx_h * len_j + idx_k)), pivot_value);
+          inv_buf((idx_h * len_j + idx_k))  <= fp_div(inv_buf((idx_h * len_j + idx_k)), pivot_value);
           if (idx_k + 1 = len_j) then
             idx_k <= 0;
-            state <= ELIMINATE_LOAD_STATE;
+            state <= STATE_ELIMINATE_LOAD;
           else
             idx_k <= idx_k + 1;
           end if;
 
-        when ELIMINATE_LOAD_STATE =>
-          factor <= data_buf((idx_j*len_j + idx_h));
-          state <= ELIMINATE_SUBTRACT_STATE;
+        when STATE_ELIMINATE_LOAD =>
 
-        when ELIMINATE_SUBTRACT_STATE =>
+          factor <= data_buf((idx_j * len_j + idx_h));
+          state  <= STATE_ELIMINATE_SUBTRACT;
+
+        when STATE_ELIMINATE_SUBTRACT =>
+
           if (idx_j /= idx_h) then
-            data_buf((idx_j*len_j + idx_k)) <= fp_sub(data_buf((idx_j*len_j + idx_k)), fp_mul(factor, data_buf((idx_h*len_j + idx_k))));
-            inv_buf((idx_j*len_j + idx_k)) <= fp_sub(inv_buf((idx_j*len_j + idx_k)), fp_mul(factor, inv_buf((idx_h*len_j + idx_k))));
+            data_buf((idx_j * len_j + idx_k)) <= fp_sub(data_buf((idx_j * len_j + idx_k)), fp_mul(factor, data_buf((idx_h * len_j + idx_k))));
+            inv_buf((idx_j * len_j + idx_k))  <= fp_sub(inv_buf((idx_j * len_j + idx_k)), fp_mul(factor, inv_buf((idx_h * len_j + idx_k))));
           end if;
           if (idx_k + 1 = len_j) then
             idx_k <= 0;
-            state <= ELIMINATE_NEXT_STATE;
+            state <= STATE_ELIMINATE_NEXT;
           else
             idx_k <= idx_k + 1;
           end if;
 
-        when ELIMINATE_NEXT_STATE =>
+        when STATE_ELIMINATE_NEXT =>
+
           if (idx_j + 1 = len_j) then
             idx_j <= 0;
-            state <= NEXT_COLUMN_STATE;
+            state <= STATE_NEXT_COLUMN;
           else
             idx_j <= idx_j + 1;
-            state <= ELIMINATE_LOAD_STATE;
+            state <= STATE_ELIMINATE_LOAD;
           end if;
 
-        when NEXT_COLUMN_STATE =>
+        when STATE_NEXT_COLUMN =>
+
           if (idx_h + 1 = len_j) then
             idx_h <= 0;
-            state <= OUTPUT_STATE;
+            state <= STATE_OUTPUT;
           else
             idx_h <= idx_h + 1;
-            state <= START_PIVOT_STATE;
+            state <= STATE_START_PIVOT;
           end if;
 
-        when OUTPUT_STATE =>
+        when STATE_OUTPUT =>
+
           if (singular = '1') then
-            DATA_OUT <= ZERO_DATA;
+            data_out <= ZERO_DATA;
           else
-            DATA_OUT <= inv_buf((idx_j*len_j + idx_k));
+            data_out <= inv_buf((idx_j * len_j + idx_k));
           end if;
           if (idx_k = 0) then
-            DATA_OUT_I_ENABLE <= '1';
+            data_out_i_enable <= '1';
           end if;
-          DATA_OUT_J_ENABLE <= '1';
+          data_out_j_enable <= '1';
           if (idx_k + 1 = len_j) then
             idx_k <= 0;
             if (idx_j + 1 = len_j) then
               idx_j <= 0;
-              state <= STARTER_STATE;
-              READY <= '1';
+              state <= STATE_STARTER;
+              ready <= '1';
             else
               idx_j <= idx_j + 1;
             end if;
@@ -322,9 +353,12 @@ begin
             idx_k <= idx_k + 1;
           end if;
 
-        when others => state <= STARTER_STATE;
-      end case;
-    end if;
-  end process;
+        when others => state <= STATE_STARTER;
 
-end architecture;
+      end case;
+
+    end if;
+
+  end process p_control;
+
+end architecture accelerator_matrix_inverse_architecture;

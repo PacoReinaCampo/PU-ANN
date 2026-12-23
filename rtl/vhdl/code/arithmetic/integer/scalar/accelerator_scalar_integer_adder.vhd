@@ -39,35 +39,42 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.accelerator_arithmetic_vhdl_pkg.all;
 
-use work.accelerator_arithmetic_vhdl_pkg.all;
+-- Perform integer addition or subtraction on scalar operands.
+-- Sample START on the rising clock edge. READY indicates completion and RST is active low.
 
 entity accelerator_scalar_integer_adder is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
+  );
   port (
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    OPERATION : in std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : in    std_logic;
 
-    -- DATA
-    DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+    -- Input operand words.
+    data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-    DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-    OVERFLOW_OUT : out std_logic
-    );
-end entity;
+    -- Arithmetic result and overflow information.
+    data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+    overflow_out : out   std_logic
+  );
+end entity accelerator_scalar_integer_adder;
+
+-- Accept the scalar request on start and signal result availability with ready.
 
 architecture accelerator_scalar_integer_adder_architecture of accelerator_scalar_integer_adder is
 
@@ -75,21 +82,19 @@ architecture accelerator_scalar_integer_adder_architecture of accelerator_scalar
   -- Types
   ------------------------------------------------------------------------------
 
-  type adder_ctrl_fsm is (
-    STARTER_STATE,                      -- STEP 0
-    ENDER_STATE                         -- STEP 1
-    );
+  -- Control phases for the adder datapath.
 
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
+  type adder_ctrl_fsm_t is (
+    STATE_STARTER, -- STEP 0
+    STATE_ENDER    -- STEP 1
+  );
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  signal adder_ctrl_fsm_int : adder_ctrl_fsm;
+  signal adder_ctrl_fsm_int : adder_ctrl_fsm_t;
 
   -- Data Internal
   signal adder_int : std_logic_vector(DATA_SIZE downto 0);
@@ -102,58 +107,64 @@ begin
 
   -- DATA_OUT = DATA_A_IN ± DATA_B_IN
 
-  -- CONTROL
-  ctrl_fsm : process(CLK, RST)
+  -- Advance on rising clock edges with asynchronous active-low reset.
+  p_control : process (clk, rst)
   begin
-    if (RST = '0') then
-      adder_ctrl_fsm_int <= STARTER_STATE;
+
+    if (rst = '0') then
+      adder_ctrl_fsm_int <= STATE_STARTER;
 
       -- Data Outputs
-      DATA_OUT     <= (others => '0');
-      OVERFLOW_OUT <= '0';
+      data_out     <= (others => '0');
+      overflow_out <= '0';
 
       -- Control Outputs
-      READY <= '0';
+      ready <= '0';
 
       -- Assignations
-      adder_int <= std_logic_vector(to_signed(0, DATA_SIZE+1));
-
-    elsif (rising_edge(CLK)) then
+      adder_int <= std_logic_vector(to_signed(0, DATA_SIZE + 1));
+    elsif (rising_edge(clk)) then
 
       case adder_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
-          -- Control Outputs
-          READY <= '0';
 
-          if (START = '1') then
+        when STATE_STARTER => -- STEP 0
+
+          -- Control Outputs
+          ready <= '0';
+
+          if (start = '1') then
             -- Assignations
-            if (OPERATION = '1') then
-              adder_int <= std_logic_vector('0' & signed(DATA_A_IN) - ('0' & signed(DATA_B_IN)));
+            if (operation = '1') then
+              adder_int <= std_logic_vector('0' & signed(data_a_in) - ('0' & signed(data_b_in)));
             else
-              adder_int <= std_logic_vector('0' & signed(DATA_A_IN) + ('0' & signed(DATA_B_IN)));
+              adder_int <= std_logic_vector('0' & signed(data_a_in) + ('0' & signed(data_b_in)));
             end if;
 
             -- FSM Control
-            adder_ctrl_fsm_int <= ENDER_STATE;
+            adder_ctrl_fsm_int <= STATE_ENDER;
           end if;
 
-        when ENDER_STATE =>             -- STEP 1
+        when STATE_ENDER => -- STEP 1
 
           -- Data Outputs
-          DATA_OUT     <= adder_int(DATA_SIZE-1 downto 0);
-          OVERFLOW_OUT <= adder_int(DATA_SIZE);
+          data_out     <= adder_int(DATA_SIZE - 1 downto 0);
+          overflow_out <= adder_int(DATA_SIZE);
 
           -- Control Outputs
-          READY <= '1';
+          ready <= '1';
 
           -- FSM Control
-          adder_ctrl_fsm_int <= STARTER_STATE;
+          adder_ctrl_fsm_int <= STATE_STARTER;
 
         when others =>
-          -- FSM Control
-          adder_ctrl_fsm_int <= STARTER_STATE;
-      end case;
-    end if;
-  end process;
 
-end architecture;
+          -- FSM Control
+          adder_ctrl_fsm_int <= STATE_STARTER;
+
+      end case;
+
+    end if;
+
+  end process p_control;
+
+end architecture accelerator_scalar_integer_adder_architecture;

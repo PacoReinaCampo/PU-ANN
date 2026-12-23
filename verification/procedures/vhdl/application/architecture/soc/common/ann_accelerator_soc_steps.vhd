@@ -1,20 +1,39 @@
 library ieee;
-use ieee.std_logic_1164.all;
-use work.ann_accelerator_vectors.all;
+  use ieee.std_logic_1164.all;
+  use work.ann_accelerator_vectors_pkg.all;
 
-package ann_accelerator_soc_steps is
-  function arch_steps(halfword : boolean) return vector_array_t;
-end package;
+-- Define the register transactions shared by the SoC bus fixtures.
+package ann_accelerator_soc_steps_pkg is
 
-package body ann_accelerator_soc_steps is
-  function arch_steps(halfword : boolean) return vector_array_t is
-    variable shape : word_t := x"0000000000111211";
+  -- Build the register transactions specific to this architecture.
+
+  function arch_steps (
+    -- Select halfword addressing for the narrower register interface.
+    halfword : boolean
+  ) return vector_array_t;
+
+end package ann_accelerator_soc_steps_pkg;
+
+package body ann_accelerator_soc_steps_pkg is
+
+  -- Build the register transactions specific to this architecture.
+
+  function arch_steps (
+    -- Select halfword addressing for the narrower register interface.
+    halfword : boolean
+  ) return vector_array_t is
+
+    -- Describe the dimensions of the current stimulus.
+    variable shape       : word_t    := x"0000000000111211";
     variable bad_address : std_logic := '1';
+
   begin
+
     if halfword then
       bad_address := '0'; -- BackBone has no error response.
-      shape := x"0000000000001211";
+      shape       := x"0000000000001211";
     end if;
+
     return vector_array_t'(
       -- Distinct operands in banks 0 and 1.
       (('1', x"0000000000000000", x"0000000000000025"), (x"0000000000000000", '0')),
@@ -48,5 +67,7 @@ package body ann_accelerator_soc_steps is
       (('0', x"000000000000000C", x"0000000000000000"), (x"0000000000000000", '0')),
       (('0', x"000000000000010C", x"0000000000000000"), (x"0000000000000000", '0'))
     );
+
   end function;
-end package body;
+
+end package body ann_accelerator_soc_steps_pkg;

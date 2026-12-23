@@ -39,9 +39,10 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
 
+-- Declare the modular arithmetic components and their control ports.
 package accelerator_philosophers_pkg is
 
   ------------------------------------------------------------------------------
@@ -55,23 +56,27 @@ package accelerator_philosophers_pkg is
   -- SCALAR
   component accelerator_philosophers_rational is
     generic (
+      -- Set the width of each data word independently of the test values.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 64
-      );
+    );
     port (
       -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Synchronize requests and responses with the fixture clock.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
       -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      start : in    std_logic;
+      ready : out   std_logic;
 
       -- DATA
-      MODULO_IN : in  std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_IN   : in  std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_OUT  : out std_logic_vector(DATA_SIZE-1 downto 0)
-      );
+      -- Supply the modulus for the arithmetic test case.
+      modulo_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_in   : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_out  : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+    );
   end component;
 
   ------------------------------------------------------------------------------
@@ -81,23 +86,27 @@ package accelerator_philosophers_pkg is
   -- SCALAR
   component accelerator_philosophers_spirited is
     generic (
+      -- Set the width of each data word independently of the test values.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 64
-      );
+    );
     port (
       -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Synchronize requests and responses with the fixture clock.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
       -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      start : in    std_logic;
+      ready : out   std_logic;
 
       -- DATA
-      MODULO_IN : in  std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_IN   : in  std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_OUT  : out std_logic_vector(DATA_SIZE-1 downto 0)
-      );
+      -- Supply the modulus for the arithmetic test case.
+      modulo_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_in   : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_out  : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+    );
   end component;
 
   ------------------------------------------------------------------------------
@@ -107,23 +116,27 @@ package accelerator_philosophers_pkg is
   -- SCALAR
   component accelerator_philosophers_appetitive is
     generic (
+      -- Set the width of each data word independently of the test values.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 64
-      );
+    );
     port (
       -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Synchronize requests and responses with the fixture clock.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
       -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      start : in    std_logic;
+      ready : out   std_logic;
 
       -- DATA
-      MODULO_IN : in  std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_IN   : in  std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_OUT  : out std_logic_vector(DATA_SIZE-1 downto 0)
-      );
+      -- Supply the modulus for the arithmetic test case.
+      modulo_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_in   : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_out  : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+    );
   end component;
 
 end accelerator_philosophers_pkg;

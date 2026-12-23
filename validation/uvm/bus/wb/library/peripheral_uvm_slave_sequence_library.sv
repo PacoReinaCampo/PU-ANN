@@ -2,10 +2,12 @@
 // SEQUENCE: simple_response_seq
 ////////////////////////////////////////////////////////////////////////////////
 
+// Generate slave responses for observed address phases.
 class simple_response_seq extends uvm_sequence #(peripheral_uvm_transfer);
+  // Typed sequencer handle for bus-specific operations.
   peripheral_uvm_slave_sequencer p_sequencer;
 
-  function new(string name = "simple_response_seq");
+  function new(  /* UVM instance name. */ string name = "simple_response_seq");
     super.new(name);
   endfunction
 
@@ -13,19 +15,23 @@ class simple_response_seq extends uvm_sequence #(peripheral_uvm_transfer);
 
   `uvm_object_utils(simple_response_seq)
 
+  // Temporary transaction for the slave response.
   peripheral_uvm_transfer util_transfer;
 
-  virtual task body();
+  virtual task body();  // Issue sequence items in the order required by this test.
     $cast(p_sequencer, m_sequencer);
 
     `uvm_info(get_type_name(), $sformatf("%s starting...", get_sequence_path()), UVM_MEDIUM);
+    // Wait for each address phase before constructing the response.
     forever begin
       p_sequencer.addr_ph_port.peek(util_transfer);
 
       // Need to raise/drop objection before each item because we don't want
       // to be stopped in the middle of a transfer.
       uvm_test_done.raise_objection(this);
-      `uvm_do_with(req, { req.read_write == util_transfer.read_write; req.size == util_transfer.size;  req.error_pos == 1000; })
+      `uvm_do_with(
+        req, { req.read_write == util_transfer.read_write; req.size == util_transfer.size;  req.error_pos == 1000; })
+      // Permit phase completion only after sending the response.
       uvm_test_done.drop_objection(this);
     end
   endtask : body
@@ -36,9 +42,10 @@ endclass : simple_response_seq
 // SEQUENCE: slave_memory_seq
 ////////////////////////////////////////////////////////////////////////////////
 
+// Retain written bytes and return them on later reads.
 class slave_memory_seq extends uvm_sequence #(peripheral_uvm_transfer);
 
-  function new(string name = "slave_memory_seq");
+  function new(  /* UVM instance name. */ string name = "slave_memory_seq");
     super.new(name);
   endfunction
 
@@ -47,11 +54,13 @@ class slave_memory_seq extends uvm_sequence #(peripheral_uvm_transfer);
   `uvm_object_utils(slave_memory_seq)
   `uvm_declare_p_sequencer(peripheral_uvm_slave_sequencer)
 
+  // Temporary transaction for the slave response.
   peripheral_uvm_transfer util_transfer;
 
-  int unsigned            m_mem[int unsigned];
+  // Modeled storage for bus readback.
+  int unsigned m_mem[int unsigned];
 
-  virtual task pre_do(bit is_item);
+  virtual task pre_do(  /* Item selection. */ bit is_item);
     // Update the properties that are relevant to both read and write
     req.size           = util_transfer.size;
     req.addr           = util_transfer.addr;
@@ -64,29 +73,31 @@ class slave_memory_seq extends uvm_sequence #(peripheral_uvm_transfer);
       req.wait_state[i] = 2;
       // For reads, populate req with the random "readback" data of the size
       // requested in util_transfer
-      if (req.read_write == READ) begin : READ_block
+      if (req.read_write == READ) begin : blk_read
         if (!m_mem.exists(util_transfer.addr + i)) begin
-          m_mem[util_transfer.addr + i] = $urandom;
+          m_mem[util_transfer.addr+i] = $urandom;
         end
-        req.data[i] = m_mem[util_transfer.addr + i];
+        req.data[i] = m_mem[util_transfer.addr+i];
       end
     end
   endtask
 
-  function void post_do(uvm_sequence_item this_item);
+  // Process the response from a completed sequence item.
+  function void post_do(  /* Completed item. */ uvm_sequence_item this_item);
     // For writes, update the m_mem associative array
-    if (util_transfer.read_write == WRITE) begin : WRITE_block
-      for (int unsigned i = 0; i < req.size; i++) begin : for_block
-        m_mem[req.addr + i] = req.data[i];
-      end : for_block
+    if (util_transfer.read_write == WRITE) begin : blk_write
+      for (int unsigned i = 0; i < req.size; i++) begin : blk_store_byte
+        m_mem[req.addr+i] = req.data[i];
+      end : blk_store_byte
     end
   endfunction
 
-  virtual task body();
+  virtual task body();  // Issue sequence items in the order required by this test.
     `uvm_info(get_type_name(), $sformatf("%s starting...", get_sequence_path()), UVM_MEDIUM);
 
-    $cast(req, create_item(peripheral_uvm_transfer::get_type(), p_sequencer, "req"));
+    $cast(  /* Slave response. */ req, create_item(peripheral_uvm_transfer::get_type(), p_sequencer, "req"));
 
+    // Wait for each address phase before constructing the response.
     forever begin
       p_sequencer.addr_ph_port.peek(util_transfer);
 
@@ -94,9 +105,11 @@ class slave_memory_seq extends uvm_sequence #(peripheral_uvm_transfer);
       // to be stopped in the middle of a transfer.
       starting_phase.raise_objection(this);
 
+      // Request item supplied by the sequencer.
       start_item(req);
       finish_item(req);
 
+      // Permit phase completion only after sending the response.
       starting_phase.drop_objection(this);
     end
   endtask : body

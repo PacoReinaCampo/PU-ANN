@@ -37,15 +37,19 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Sequence the input and result transfers for matrix inverse.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
+// CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 module accelerator_matrix_inverse #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
-  input  wire  CLK,
-  input  wire  RST,
+  // Rising-edge clock and active-low reset.
+  input wire CLK,
+  input wire RST,
 
-  // CONTROL
+  // START and READY frame the operation. Enable signals coordinate individual transfers.
   input  wire  START,
   output logic READY,
   input  wire  DATA_IN_I_ENABLE,
@@ -55,11 +59,11 @@ module accelerator_matrix_inverse #(
   output logic DATA_OUT_I_ENABLE,
   output logic DATA_OUT_J_ENABLE,
 
-  // DATA
+  // Dimension limits and data words for the active streams.
   input  wire  [CONTROL_SIZE-1:0] SIZE_I_IN,
   input  wire  [CONTROL_SIZE-1:0] SIZE_J_IN,
-  input  wire  [DATA_SIZE-1:0] DATA_IN,
-  output logic [DATA_SIZE-1:0] DATA_OUT
+  input  wire  [   DATA_SIZE-1:0] DATA_IN,
+  output logic [   DATA_SIZE-1:0] DATA_OUT
 );
 
   import accelerator_arithmetic_verilog_pkg::*;
@@ -77,74 +81,82 @@ module accelerator_matrix_inverse #(
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
-  localparam integer MAX_DIM = 2**CONTROL_SIZE-1;
+  // Largest dimension representable by the control inputs.
+  localparam integer MAX_DIM = 2 ** CONTROL_SIZE - 1;
+  // State encoding for the operation sequence.
   typedef enum logic [3:0] {
-    STARTER_STATE,
-    INPUT_STATE,
-    IDENTITY_STATE,
-    START_PIVOT_STATE,
-    FIND_PIVOT_STATE,
-    EXCHANGE_STATE,
-    PIVOT_STATE,
-    NORMALIZE_STATE,
-    ELIMINATE_LOAD_STATE,
-    ELIMINATE_SUBTRACT_STATE,
-    ELIMINATE_NEXT_STATE,
-    NEXT_COLUMN_STATE,
-    OUTPUT_STATE
-  } controller_fsm;
+    STATE_STARTER,
+    STATE_INPUT,
+    STATE_IDENTITY,
+    STATE_START_PIVOT,
+    STATE_FIND_PIVOT,
+    STATE_EXCHANGE,
+    STATE_PIVOT,
+    STATE_NORMALIZE,
+    STATE_ELIMINATE_LOAD,
+    STATE_ELIMINATE_SUBTRACT,
+    STATE_ELIMINATE_NEXT,
+    STATE_NEXT_COLUMN,
+    STATE_OUTPUT
+  } controller_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  controller_fsm state;
-  logic [$clog2(MAX_DIM+1)-1:0] len_i;
-  logic [$clog2(MAX_DIM+1)-1:0] len_j;
-  logic [$clog2(MAX_DIM+1)-1:0] idx_h;
-  logic [$clog2(MAX_DIM+1)-1:0] idx_j;
-  logic [$clog2(MAX_DIM+1)-1:0] idx_k;
-  logic [$clog2(MAX_DIM+1)-1:0] idx_p;
-  logic [$clog2(MAX_DIM*MAX_DIM+1)-1:0] count_data;
-  logic [$clog2(MAX_DIM+1)-1:0] pos_data_1;
+  // Current phase of the operation.
+  controller_fsm_t                                 state;
+  // Latched dimensions and counters for traversing the active samples.
+  logic            [        $clog2(MAX_DIM+1)-1:0] len_i;
+  logic            [        $clog2(MAX_DIM+1)-1:0] len_j;
+  logic            [        $clog2(MAX_DIM+1)-1:0] idx_h;
+  logic            [        $clog2(MAX_DIM+1)-1:0] idx_j;
+  logic            [        $clog2(MAX_DIM+1)-1:0] idx_k;
+  logic            [        $clog2(MAX_DIM+1)-1:0] idx_p;
+  logic            [$clog2(MAX_DIM*MAX_DIM+1)-1:0] count_data;
+  logic            [        $clog2(MAX_DIM+1)-1:0] pos_data_1;
 
-  ann_word pivot_value;
-  ann_word factor;
-  logic singular;
-  ann_word data_buf [0:MAX_DIM*MAX_DIM-1];
-  ann_word inv_buf [0:MAX_DIM*MAX_DIM-1];
+  // Pivot and elimination factor for the current column.
+  ann_word_t pivot_value;
+  ann_word_t factor;
+  // Record a missing pivot during matrix inversion.
+  logic      singular;
+  // Working matrix and inverse during elimination.
+  ann_word_t data_buf    [0:MAX_DIM*MAX_DIM-1];
+  ann_word_t inv_buf     [0:MAX_DIM*MAX_DIM-1];
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  // Advance the operation state and coordinate data transfers on each clock edge.
+  always @(posedge CLK or negedge RST) begin : p_control
     if (RST == 1'b0) begin
-      state <= STARTER_STATE;
-      READY <= 1'b0;
-      DATA_I_ENABLE <= 1'b0;
-      DATA_J_ENABLE <= 1'b0;
+      state             <= STATE_STARTER;
+      READY             <= 1'b0;
+      DATA_I_ENABLE     <= 1'b0;
+      DATA_J_ENABLE     <= 1'b0;
       DATA_OUT_I_ENABLE <= 1'b0;
       DATA_OUT_J_ENABLE <= 1'b0;
-      DATA_OUT <= ZERO_DATA;
-      idx_h <= 0;
-      idx_j <= 0;
-      idx_k <= 0;
-      idx_p <= 0;
-      singular <= 1'b0;
-      len_i <= 0;
-      len_j <= 0;
-      count_data <= 0;
-      pos_data_1 <= 0;
+      DATA_OUT          <= ZERO_DATA;
+      idx_h             <= 0;
+      idx_j             <= 0;
+      idx_k             <= 0;
+      idx_p             <= 0;
+      singular          <= 1'b0;
+      len_i             <= 0;
+      len_j             <= 0;
+      count_data        <= 0;
+      pos_data_1        <= 0;
     end else begin
-      READY <= 1'b0;
-      DATA_I_ENABLE <= 1'b0;
-      DATA_J_ENABLE <= 1'b0;
+      READY             <= 1'b0;
+      DATA_I_ENABLE     <= 1'b0;
+      DATA_J_ENABLE     <= 1'b0;
       DATA_OUT_I_ENABLE <= 1'b0;
       DATA_OUT_J_ENABLE <= 1'b0;
       case (state)
 
-        STARTER_STATE: begin
+        STATE_STARTER: begin
           if (START == 1'b1) begin
             len_i <= SIZE_I_IN;
             len_j <= SIZE_J_IN;
@@ -155,20 +167,21 @@ module accelerator_matrix_inverse #(
             if (SIZE_I_IN == 0 || SIZE_J_IN == 0 || SIZE_I_IN != SIZE_J_IN) begin
               READY <= 1'b1;
             end else begin
-              count_data <= 0;
-              pos_data_1 <= 0;
+              count_data    <= 0;
+              pos_data_1    <= 0;
               DATA_I_ENABLE <= 1'b1;
               DATA_J_ENABLE <= 1'b1;
-              state <= INPUT_STATE;
+              state         <= STATE_INPUT;
             end
           end
         end
 
-        INPUT_STATE: begin
-          if (count_data < len_i*len_j && DATA_IN_J_ENABLE == 1'b1 && (DATA_IN_I_ENABLE == 1'b1 || pos_data_1 != 0)) begin
+        STATE_INPUT: begin
+          if (count_data < len_i * len_j && DATA_IN_J_ENABLE == 1'b1 &&
+              (DATA_IN_I_ENABLE == 1'b1 || pos_data_1 != 0)) begin
             data_buf[count_data] <= DATA_IN;
-            count_data <= count_data + 1;
-            if (count_data + 1 < len_i*len_j) begin
+            count_data           <= count_data + 1;
+            if (count_data + 1 < len_i * len_j) begin
               if (pos_data_1 + 1 == len_j) begin
                 DATA_I_ENABLE <= 1'b1;
               end
@@ -180,23 +193,23 @@ module accelerator_matrix_inverse #(
               pos_data_1 <= pos_data_1 + 1;
             end
           end
-          if (count_data == len_i*len_j) begin
-            state <= IDENTITY_STATE;
+          if (count_data == len_i * len_j) begin
+            state <= STATE_IDENTITY;
           end
         end
 
-        IDENTITY_STATE: begin
+        STATE_IDENTITY: begin
           if (idx_j == idx_k) begin
-            inv_buf[(int'(idx_j)*int'(len_j) + int'(idx_k))] <= ONE_DATA;
+            inv_buf[(int'(idx_j)*int'(len_j)+int'(idx_k))] <= ONE_DATA;
           end else begin
-            inv_buf[(int'(idx_j)*int'(len_j) + int'(idx_k))] <= ZERO_DATA;
+            inv_buf[(int'(idx_j)*int'(len_j)+int'(idx_k))] <= ZERO_DATA;
           end
           singular <= 1'b0;
           if (idx_k + 1 == len_j) begin
             idx_k <= 0;
             if (idx_j + 1 == len_j) begin
               idx_j <= 0;
-              state <= START_PIVOT_STATE;
+              state <= STATE_START_PIVOT;
             end else begin
               idx_j <= idx_j + 1;
             end
@@ -205,101 +218,114 @@ module accelerator_matrix_inverse #(
           end
         end
 
-        START_PIVOT_STATE: begin
+        STATE_START_PIVOT: begin
           idx_p <= idx_h;
-          state <= FIND_PIVOT_STATE;
+          state <= STATE_FIND_PIVOT;
         end
 
-        FIND_PIVOT_STATE: begin
+        STATE_FIND_PIVOT: begin
           // Select the largest absolute pivot in the remaining rows.
-          if (data_buf[(int'(idx_j)*int'(len_j) + int'(idx_h))][62:0] > data_buf[(int'(idx_p)*int'(len_j) + int'(idx_h))][62:0] && idx_j >= idx_h) begin
+          if (data_buf[(int'(idx_j)*int'(len_j)+int'(idx_h))][62:0] >
+              data_buf[(int'(idx_p)*int'(len_j)+int'(idx_h))][62:0] && idx_j >= idx_h) begin
             idx_p <= idx_j;
           end
           if (idx_j + 1 == len_j) begin
             idx_j <= 0;
-            state <= EXCHANGE_STATE;
+            state <= STATE_EXCHANGE;
           end else begin
             idx_j <= idx_j + 1;
           end
         end
 
-        EXCHANGE_STATE: begin
+        STATE_EXCHANGE: begin
           if (idx_p != idx_h) begin
-            data_buf[(int'(idx_p)*int'(len_j) + int'(idx_k))] <= data_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))];
-            data_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))] <= data_buf[(int'(idx_p)*int'(len_j) + int'(idx_k))];
-            inv_buf[(int'(idx_p)*int'(len_j) + int'(idx_k))] <= inv_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))];
-            inv_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))] <= inv_buf[(int'(idx_p)*int'(len_j) + int'(idx_k))];
+            data_buf[(int'(idx_p)*int'(len_j)+int'(idx_k))] <= data_buf[(int'(idx_h)*int'(len_j)+int'(idx_k))];
+            data_buf[(int'(idx_h)*int'(len_j)+int'(idx_k))] <= data_buf[(int'(idx_p)*int'(len_j)+int'(idx_k))];
+            inv_buf[(int'(idx_p)*int'(len_j)+int'(idx_k))]  <= inv_buf[(int'(idx_h)*int'(len_j)+int'(idx_k))];
+            inv_buf[(int'(idx_h)*int'(len_j)+int'(idx_k))]  <= inv_buf[(int'(idx_p)*int'(len_j)+int'(idx_k))];
           end
           if (idx_k + 1 == len_j) begin
             idx_k <= 0;
-            state <= PIVOT_STATE;
+            state <= STATE_PIVOT;
           end else begin
             idx_k <= idx_k + 1;
           end
         end
 
-        PIVOT_STATE: begin
-          pivot_value <= data_buf[(int'(idx_h)*int'(len_j) + int'(idx_h))];
-          if (data_buf[(int'(idx_h)*int'(len_j) + int'(idx_h))] == ZERO_DATA) begin
+        STATE_PIVOT: begin
+          pivot_value <= data_buf[(int'(idx_h)*int'(len_j)+int'(idx_h))];
+          if (data_buf[(int'(idx_h)*int'(len_j)+int'(idx_h))] == ZERO_DATA) begin
             singular <= 1'b1;
           end
-          state <= NORMALIZE_STATE;
+          state <= STATE_NORMALIZE;
         end
 
-        NORMALIZE_STATE: begin
-          data_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))] <= fp_div(data_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))], pivot_value);
-          inv_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))] <= fp_div(inv_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))], pivot_value);
+        STATE_NORMALIZE: begin
+          data_buf[(int'(idx_h)*int'(len_j)+int'(idx_k))] <= fp_div(
+            data_buf[(int'(idx_h)*int'(len_j)+int'(idx_k))], pivot_value
+          );
+          inv_buf[(int'(idx_h)*int'(len_j)+int'(idx_k))] <= fp_div(
+            inv_buf[(int'(idx_h)*int'(len_j)+int'(idx_k))], pivot_value
+          );
           if (idx_k + 1 == len_j) begin
             idx_k <= 0;
-            state <= ELIMINATE_LOAD_STATE;
+            state <= STATE_ELIMINATE_LOAD;
           end else begin
             idx_k <= idx_k + 1;
           end
         end
 
-        ELIMINATE_LOAD_STATE: begin
-          factor <= data_buf[(int'(idx_j)*int'(len_j) + int'(idx_h))];
-          state <= ELIMINATE_SUBTRACT_STATE;
+        STATE_ELIMINATE_LOAD: begin
+          factor <= data_buf[(int'(idx_j)*int'(len_j)+int'(idx_h))];
+          state  <= STATE_ELIMINATE_SUBTRACT;
         end
 
-        ELIMINATE_SUBTRACT_STATE: begin
+        STATE_ELIMINATE_SUBTRACT: begin
           if (idx_j != idx_h) begin
-            data_buf[(int'(idx_j)*int'(len_j) + int'(idx_k))] <= fp_sub(data_buf[(int'(idx_j)*int'(len_j) + int'(idx_k))], fp_mul(factor, data_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))]));
-            inv_buf[(int'(idx_j)*int'(len_j) + int'(idx_k))] <= fp_sub(inv_buf[(int'(idx_j)*int'(len_j) + int'(idx_k))], fp_mul(factor, inv_buf[(int'(idx_h)*int'(len_j) + int'(idx_k))]));
+            data_buf[(int'(idx_j)*int'(len_j)+int'(idx_k))] <= fp_sub(
+              data_buf[(int'(idx_j)*int'(len_j)+int'(idx_k))],
+              fp_mul(
+                factor, data_buf[(int'(idx_h)*int'(len_j)+int'(idx_k))])
+            );
+            inv_buf[(int'(idx_j)*int'(len_j)+int'(idx_k))] <= fp_sub(
+              inv_buf[(int'(idx_j)*int'(len_j)+int'(idx_k))],
+              fp_mul(
+                factor, inv_buf[(int'(idx_h)*int'(len_j)+int'(idx_k))])
+            );
           end
           if (idx_k + 1 == len_j) begin
             idx_k <= 0;
-            state <= ELIMINATE_NEXT_STATE;
+            state <= STATE_ELIMINATE_NEXT;
           end else begin
             idx_k <= idx_k + 1;
           end
         end
 
-        ELIMINATE_NEXT_STATE: begin
+        STATE_ELIMINATE_NEXT: begin
           if (idx_j + 1 == len_j) begin
             idx_j <= 0;
-            state <= NEXT_COLUMN_STATE;
+            state <= STATE_NEXT_COLUMN;
           end else begin
             idx_j <= idx_j + 1;
-            state <= ELIMINATE_LOAD_STATE;
+            state <= STATE_ELIMINATE_LOAD;
           end
         end
 
-        NEXT_COLUMN_STATE: begin
+        STATE_NEXT_COLUMN: begin
           if (idx_h + 1 == len_j) begin
             idx_h <= 0;
-            state <= OUTPUT_STATE;
+            state <= STATE_OUTPUT;
           end else begin
             idx_h <= idx_h + 1;
-            state <= START_PIVOT_STATE;
+            state <= STATE_START_PIVOT;
           end
         end
 
-        OUTPUT_STATE: begin
+        STATE_OUTPUT: begin
           if (singular == 1'b1) begin
             DATA_OUT <= ZERO_DATA;
           end else begin
-            DATA_OUT <= inv_buf[(int'(idx_j)*int'(len_j) + int'(idx_k))];
+            DATA_OUT <= inv_buf[(int'(idx_j)*int'(len_j)+int'(idx_k))];
           end
           if (idx_k == 0) begin
             DATA_OUT_I_ENABLE <= 1'b1;
@@ -309,7 +335,7 @@ module accelerator_matrix_inverse #(
             idx_k <= 0;
             if (idx_j + 1 == len_j) begin
               idx_j <= 0;
-              state <= STARTER_STATE;
+              state <= STATE_STARTER;
               READY <= 1'b1;
             end else begin
               idx_j <= idx_j + 1;
@@ -319,9 +345,9 @@ module accelerator_matrix_inverse #(
           end
         end
 
-        default: state <= STARTER_STATE;
+        default: state <= STATE_STARTER;
       endcase
     end
   end
 
-endmodule
+endmodule : accelerator_matrix_inverse

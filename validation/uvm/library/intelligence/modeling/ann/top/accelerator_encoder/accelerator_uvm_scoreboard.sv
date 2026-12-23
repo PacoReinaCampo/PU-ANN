@@ -37,32 +37,36 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Compare the observed nine-bit result with the sum of the transmitted operands.
 class accelerator_uvm_scoreboard extends uvm_scoreboard;
+  // Receive sampled transactions from the monitor.
   uvm_analysis_imp #(accelerator_uvm_sequence_item, accelerator_uvm_scoreboard) item_collect_export;
 
   // Sequence Item method instantiation
-  accelerator_uvm_sequence_item item_q [$];
+  accelerator_uvm_sequence_item item_q[$];
 
   // Utility declaration
   `uvm_component_utils(accelerator_uvm_scoreboard)
 
   // Constructor
-  function new(string name = "scoreboard", uvm_component parent = null);
+  function new(input string name = "scoreboard",  // Instance name in the UVM hierarchy.
+               input uvm_component parent = null);
     super.new(name, parent);
     item_collect_export = new("item_collect_export", this);
   endfunction
 
   // Build phase
-  function void build_phase(uvm_phase phase);
+  function void build_phase(  /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
   endfunction
 
-  function void write(accelerator_uvm_sequence_item req);
+  // Process a completed transaction from the analysis port.
+  function void write(  /* Input transaction. */ accelerator_uvm_sequence_item req);
     item_q.push_back(req);
   endfunction
 
   // Run phase
-  task run_phase(uvm_phase phase);
+  task run_phase(  /* Current UVM phase. */ uvm_phase phase);
     // Sequence Item method instantiation
     accelerator_uvm_sequence_item scoreboard_item;
 
@@ -71,13 +75,24 @@ class accelerator_uvm_scoreboard extends uvm_scoreboard;
 
       if (item_q.size > 0) begin
         scoreboard_item = item_q.pop_front();
-        $display("----------------------------------------------------------------------------------------------------------");
+        $display(
+          "----------------------------------------------------------------------------------------------------------");
         if (scoreboard_item.ip1 + scoreboard_item.ip2 == scoreboard_item.out) begin
-          `uvm_info(get_type_name, $sformatf("Matched: ip1 = %0d, ip2 = %0d, out = %0d", scoreboard_item.ip1, scoreboard_item.ip2, scoreboard_item.out), UVM_LOW);
+          `uvm_info(
+            get_type_name, $sformatf(
+            "Matched: ip1 = %0d, ip2 = %0d, out = %0d", scoreboard_item.ip1, scoreboard_item.ip2, scoreboard_item.out),
+            // Emit the diagnostic at low verbosity.
+            UVM_LOW);
         end else begin
-          `uvm_error(get_name, $sformatf("Dis-Matched: ip1 = %0d, ip2 = %0d, out = %0d", scoreboard_item.ip1, scoreboard_item.ip2, scoreboard_item.out));
+          `uvm_error(get_name, $sformatf(
+                     "Dis-Matched: ip1 = %0d, ip2 = %0d, out = %0d",
+                     scoreboard_item.ip1,
+                     scoreboard_item.ip2,
+                     scoreboard_item.out
+                     ));
         end
-        $display("----------------------------------------------------------------------------------------------------------");
+        $display(
+          "----------------------------------------------------------------------------------------------------------");
       end
     end
   endtask

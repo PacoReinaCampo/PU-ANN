@@ -37,9 +37,10 @@
 --------------------------------------------------------------------------------
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
 
+-- Declare the reference adder used to check the registered result.
 package accelerator_model_pkg is
 
   ------------------------------------------------------------------------------
@@ -52,16 +53,19 @@ package accelerator_model_pkg is
 
   component accelerator_model is
     generic (
+      -- Set the operand width before allowing one more bit for carry.
       DATA_SIZE : positive := 4
-      );
+    );
     port (
-      RST : in std_logic;
-      CLK : in std_logic;
+      -- Clear on low reset and register operands on rising edges.
+      rst : in    std_logic;
+      clk : in    std_logic;
 
-      DATA_A_IN : in  unsigned(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in  unsigned(DATA_SIZE-1 downto 0);
-      DATA_OUT  : out unsigned(DATA_SIZE downto 0)
-      );
+      -- The sum has one more bit than either unsigned operand.
+      data_a_in : in    unsigned(DATA_SIZE - 1 downto 0);
+      data_b_in : in    unsigned(DATA_SIZE - 1 downto 0);
+      data_out  : out   unsigned(DATA_SIZE downto 0)
+    );
   end component accelerator_model;
 
 end accelerator_model_pkg;

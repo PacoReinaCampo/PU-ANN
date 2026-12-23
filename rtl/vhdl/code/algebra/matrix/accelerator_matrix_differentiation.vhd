@@ -39,46 +39,56 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.accelerator_arithmetic_vhdl_pkg.all;
+  use work.accelerator_math_vhdl_pkg.all;
 
-use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_math_vhdl_pkg.all;
+-- Sequence the input and result transfers for matrix differentiation.
+-- Sample START on the rising clock edge. READY indicates completion and RST is active low.
+-- CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 
 entity accelerator_matrix_differentiation is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
+  );
   port (
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    CONTROL : in std_logic;
+    -- Select the differentiation axis.
+    control : in    std_logic;
 
-    DATA_IN_I_ENABLE : in std_logic;
-    DATA_IN_J_ENABLE : in std_logic;
+    -- Operand transfer strobes for the active dimensions.
+    data_in_i_enable : in    std_logic;
+    data_in_j_enable : in    std_logic;
 
-    DATA_I_ENABLE : out std_logic;
-    DATA_J_ENABLE : out std_logic;
+    -- Stream strobes for the active dimensions.
+    data_i_enable : out   std_logic;
+    data_j_enable : out   std_logic;
 
-    DATA_OUT_I_ENABLE : out std_logic;
-    DATA_OUT_J_ENABLE : out std_logic;
+    -- Result transfer strobes for the active dimensions.
+    data_out_i_enable : out   std_logic;
+    data_out_j_enable : out   std_logic;
 
-    -- DATA
-    SIZE_I_IN   : in  std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN   : in  std_logic_vector(CONTROL_SIZE-1 downto 0);
-    LENGTH_I_IN : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    LENGTH_J_IN : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_IN     : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_OUT    : out std_logic_vector(DATA_SIZE-1 downto 0)
-    );
-end entity;
+    -- Active dimensions, input operands and result word.
+    size_i_in   : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in   : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    length_i_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    length_j_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_in     : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_out    : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+  );
+end entity accelerator_matrix_differentiation;
+
+-- Sequence scalar operations and advance the datapath on completion.
 
 architecture accelerator_matrix_differentiation_architecture of accelerator_matrix_differentiation is
 
@@ -87,65 +97,68 @@ architecture accelerator_matrix_differentiation_architecture of accelerator_matr
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  type differentiation_ctrl_fsm is (
-    STARTER_STATE,                      -- STEP 0
-    INPUT_I_STATE,                      -- STEP 1
-    INPUT_J_STATE,                      -- STEP 2
-    ENDER_I_STATE,                      -- STEP 3
-    ENDER_J_STATE,                      -- STEP 4
-    CLEAN_I_STATE,                      -- STEP 5
-    CLEAN_J_STATE,                      -- STEP 6
-    SCALAR_ADDER_I_STATE,               -- STEP 7
-    SCALAR_ADDER_J_STATE,               -- STEP 8
-    SCALAR_DIVIDER_I_STATE,             -- STEP 7
-    SCALAR_DIVIDER_J_STATE              -- STEP 10
-    );
+
+  type differentiation_ctrl_fsm_t is (
+    STATE_STARTER,          -- STEP 0
+    STATE_INPUT_I,          -- STEP 1
+    STATE_INPUT_J,          -- STEP 2
+    STATE_ENDER_I,          -- STEP 3
+    STATE_ENDER_J,          -- STEP 4
+    STATE_CLEAN_I,          -- STEP 5
+    STATE_CLEAN_J,          -- STEP 6
+    STATE_SCALAR_ADDER_I,   -- STEP 7
+    STATE_SCALAR_ADDER_J,   -- STEP 8
+    STATE_SCALAR_DIVIDER_I, -- STEP 7
+    STATE_SCALAR_DIVIDER_J  -- STEP 10
+  );
 
   -- Buffer
-  type matrix_buffer is array (CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0) of std_logic_vector(DATA_SIZE-1 downto 0);
 
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
+  -- Index each stored data word by row and column.
+
+  type matrix_buffer_t is array(CONTROL_SIZE - 1 downto 0, CONTROL_SIZE - 1 downto 0) of std_logic_vector(DATA_SIZE - 1 downto 0);
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  signal differentiation_ctrl_fsm_int : differentiation_ctrl_fsm;
+  signal differentiation_ctrl_fsm_int : differentiation_ctrl_fsm_t;
 
-  -- Buffer
-  signal matrix_int : matrix_buffer;
+  -- Working storage for the current matrix data.
+  signal matrix_int : matrix_buffer_t;
 
   -- Control Internal
-  signal index_i_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_j_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  signal index_i_loop : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal index_j_loop : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
   -- SCALAR ADDER
-  -- CONTROL
+  -- Request and completion for the scalar floating-point adder.
   signal start_scalar_float_adder : std_logic;
   signal ready_scalar_float_adder : std_logic;
 
+  -- Addition or subtraction selector for the scalar unit.
   signal operation_scalar_float_adder : std_logic;
 
-  -- DATA
-  signal data_a_in_scalar_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_scalar_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Operand words supplied to the scalar unit.
+  signal data_a_in_scalar_float_adder : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_scalar_float_adder : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_scalar_float_adder     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Scalar result and arithmetic status.
+  signal data_out_scalar_float_adder     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_scalar_float_adder : std_logic;
 
   -- SCALAR DIVIDER
-  -- CONTROL
+  -- Request and completion for the scalar floating-point divider.
   signal start_scalar_float_divider : std_logic;
   signal ready_scalar_float_divider : std_logic;
 
-  -- DATA
-  signal data_a_in_scalar_float_divider : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_scalar_float_divider : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Operand words supplied to the scalar unit.
+  signal data_a_in_scalar_float_divider : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_scalar_float_divider : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_scalar_float_divider     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Scalar result and arithmetic status.
+  signal data_out_scalar_float_divider     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_scalar_float_divider : std_logic;
 
 begin
@@ -156,24 +169,25 @@ begin
 
   -- DATA_OUT = differentiation(DATA_IN)
 
-  -- CONTROL
-  ctrl_fsm : process(CLK, RST)
+  -- Advance on rising clock edges with asynchronous active-low reset.
+  p_control : process (clk, rst)
   begin
-    if (RST = '0') then
+
+    if (rst = '0') then
       -- FSM Control
-      differentiation_ctrl_fsm_int <= STARTER_STATE;
+      differentiation_ctrl_fsm_int <= STATE_STARTER;
 
       -- Data Outputs
-      DATA_OUT <= ZERO_DATA;
+      data_out <= ZERO_DATA;
 
       -- Control Outputs
-      READY <= '0';
+      ready <= '0';
 
-      DATA_I_ENABLE <= '0';
-      DATA_J_ENABLE <= '0';
+      data_i_enable <= '0';
+      data_j_enable <= '0';
 
-      DATA_OUT_I_ENABLE <= '0';
-      DATA_OUT_J_ENABLE <= '0';
+      data_out_i_enable <= '0';
+      data_out_j_enable <= '0';
 
       -- Control Internal
       start_scalar_float_adder   <= '0';
@@ -190,116 +204,117 @@ begin
 
       data_a_in_scalar_float_divider <= ZERO_DATA;
       data_b_in_scalar_float_divider <= ZERO_DATA;
-
-    elsif (rising_edge(CLK)) then
+    elsif (rising_edge(clk)) then
 
       case differentiation_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
+
+        when STATE_STARTER => -- STEP 0
+
           -- Control Outputs
-          READY <= '0';
+          ready <= '0';
 
-          DATA_OUT_I_ENABLE <= '0';
-          DATA_OUT_J_ENABLE <= '0';
+          data_out_i_enable <= '0';
+          data_out_j_enable <= '0';
 
-          if (START = '1') then
+          if (start = '1') then
             -- Control Outputs
-            DATA_I_ENABLE <= '1';
-            DATA_J_ENABLE <= '1';
+            data_i_enable <= '1';
+            data_j_enable <= '1';
 
             -- Control Internal
             index_i_loop <= ZERO_CONTROL;
             index_j_loop <= ZERO_CONTROL;
 
             -- FSM Control
-            differentiation_ctrl_fsm_int <= INPUT_I_STATE;
+            differentiation_ctrl_fsm_int <= STATE_INPUT_I;
           else
             -- Control Outputs
-            DATA_I_ENABLE <= '0';
-            DATA_J_ENABLE <= '0';
+            data_i_enable <= '0';
+            data_j_enable <= '0';
           end if;
 
-        when INPUT_I_STATE | INPUT_J_STATE =>
+        when STATE_INPUT_I | STATE_INPUT_J =>
 
-          if (((differentiation_ctrl_fsm_int = INPUT_J_STATE) or (DATA_IN_I_ENABLE = '1')) and (DATA_IN_J_ENABLE = '1')) then
+          if (((differentiation_ctrl_fsm_int = STATE_INPUT_J) or (data_in_i_enable = '1')) and (data_in_j_enable = '1')) then
             -- Data Inputs
-            matrix_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop))) <= DATA_IN;
+            matrix_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop))) <= data_in;
 
             -- FSM Control
-            if (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) then
-              differentiation_ctrl_fsm_int <= ENDER_I_STATE;
+            if (unsigned(index_j_loop) = unsigned(size_j_in) - unsigned(ONE_CONTROL)) then
+              differentiation_ctrl_fsm_int <= STATE_ENDER_I;
             else
-              differentiation_ctrl_fsm_int <= ENDER_J_STATE;
+              differentiation_ctrl_fsm_int <= STATE_ENDER_J;
             end if;
           end if;
 
           -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
+          data_i_enable <= '0';
+          data_j_enable <= '0';
 
-        when ENDER_I_STATE =>           -- STEP 3
+        when STATE_ENDER_I => -- STEP 3
 
-          if ((unsigned(index_i_loop) = unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL))) then
+          if ((unsigned(index_i_loop) = unsigned(size_i_in) - unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(size_j_in) - unsigned(ONE_CONTROL))) then
             -- Data Outputs
-            DATA_OUT <= matrix_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)));
+            data_out <= matrix_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)));
 
             -- Control Internal
             index_i_loop <= ZERO_CONTROL;
             index_j_loop <= ZERO_CONTROL;
 
             -- FSM Control
-            differentiation_ctrl_fsm_int <= CLEAN_I_STATE;
-          elsif ((unsigned(index_i_loop) < unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL))) then
+            differentiation_ctrl_fsm_int <= STATE_CLEAN_I;
+          elsif ((unsigned(index_i_loop) < unsigned(size_i_in) - unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(size_j_in) - unsigned(ONE_CONTROL))) then
             -- Data Outputs
-            DATA_OUT <= matrix_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)));
+            data_out <= matrix_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)));
 
             -- Control Outputs
-            DATA_I_ENABLE <= '1';
-            DATA_J_ENABLE <= '1';
+            data_i_enable <= '1';
+            data_j_enable <= '1';
 
             -- Control Internal
-            index_i_loop <= std_logic_vector(unsigned(index_i_loop)+unsigned(ONE_CONTROL));
+            index_i_loop <= std_logic_vector(unsigned(index_i_loop) + unsigned(ONE_CONTROL));
             index_j_loop <= ZERO_CONTROL;
 
             -- FSM Control
-            differentiation_ctrl_fsm_int <= INPUT_I_STATE;
+            differentiation_ctrl_fsm_int <= STATE_INPUT_I;
           end if;
 
-        when ENDER_J_STATE =>           -- STEP 4
+        when STATE_ENDER_J => -- STEP 4
 
-          if (unsigned(index_j_loop) < unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) then
+          if (unsigned(index_j_loop) < unsigned(size_j_in) - unsigned(ONE_CONTROL)) then
             -- Data Outputs
-            DATA_OUT <= matrix_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)));
+            data_out <= matrix_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)));
 
             -- Control Outputs
-            DATA_J_ENABLE <= '1';
+            data_j_enable <= '1';
 
             -- Control Internal
-            index_j_loop <= std_logic_vector(unsigned(index_j_loop)+unsigned(ONE_CONTROL));
+            index_j_loop <= std_logic_vector(unsigned(index_j_loop) + unsigned(ONE_CONTROL));
 
             -- FSM Control
-            differentiation_ctrl_fsm_int <= INPUT_J_STATE;
+            differentiation_ctrl_fsm_int <= STATE_INPUT_J;
           end if;
 
-        when CLEAN_I_STATE | CLEAN_J_STATE =>
+        when STATE_CLEAN_I | STATE_CLEAN_J =>
 
           -- Data Inputs
           data_a_in_scalar_float_adder <= matrix_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)));
 
           -- Use the current sample at the boundary of the selected axis.
-          if ((CONTROL = '0') and (index_i_loop /= ZERO_CONTROL)) then
-            data_b_in_scalar_float_adder <= matrix_int(to_integer(unsigned(index_i_loop)-unsigned(ONE_CONTROL)), to_integer(unsigned(index_j_loop)));
-          elsif ((CONTROL = '1') and (index_j_loop /= ZERO_CONTROL)) then
-            data_b_in_scalar_float_adder <= matrix_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)-unsigned(ONE_CONTROL)));
+          if ((control = '0') and (index_i_loop /= ZERO_CONTROL)) then
+            data_b_in_scalar_float_adder <= matrix_int(to_integer(unsigned(index_i_loop) - unsigned(ONE_CONTROL)), to_integer(unsigned(index_j_loop)));
+          elsif ((control = '1') and (index_j_loop /= ZERO_CONTROL)) then
+            data_b_in_scalar_float_adder <= matrix_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop) - unsigned(ONE_CONTROL)));
           else
             data_b_in_scalar_float_adder <= matrix_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)));
           end if;
 
           -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
+          data_i_enable <= '0';
+          data_j_enable <= '0';
 
-          DATA_OUT_I_ENABLE <= '0';
-          DATA_OUT_J_ENABLE <= '0';
+          data_out_i_enable <= '0';
+          data_out_j_enable <= '0';
 
           -- Control Internal
           start_scalar_float_adder <= '1';
@@ -307,110 +322,110 @@ begin
           operation_scalar_float_adder <= '1';
 
           -- FSM Control
-          if (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) then
-            differentiation_ctrl_fsm_int <= SCALAR_ADDER_I_STATE;
+          if (unsigned(index_j_loop) = unsigned(size_j_in) - unsigned(ONE_CONTROL)) then
+            differentiation_ctrl_fsm_int <= STATE_SCALAR_ADDER_I;
           else
-            differentiation_ctrl_fsm_int <= SCALAR_ADDER_J_STATE;
+            differentiation_ctrl_fsm_int <= STATE_SCALAR_ADDER_J;
           end if;
 
-        when SCALAR_ADDER_I_STATE =>    -- STEP 4
+        when STATE_SCALAR_ADDER_I => -- STEP 4
 
           if (ready_scalar_float_adder = '1') then
             -- Data Inputs
             data_a_in_scalar_float_divider <= data_out_scalar_float_adder;
 
-            if (CONTROL = '0') then
-              data_b_in_scalar_float_divider <= LENGTH_I_IN;
+            if (control = '0') then
+              data_b_in_scalar_float_divider <= length_i_in;
             else
-              data_b_in_scalar_float_divider <= LENGTH_J_IN;
+              data_b_in_scalar_float_divider <= length_j_in;
             end if;
 
             -- Control Internal
             start_scalar_float_divider <= '1';
 
             -- FSM Control
-            differentiation_ctrl_fsm_int <= SCALAR_DIVIDER_I_STATE;
+            differentiation_ctrl_fsm_int <= STATE_SCALAR_DIVIDER_I;
           else
             -- Control Internal
             start_scalar_float_adder <= '0';
           end if;
 
-        when SCALAR_ADDER_J_STATE =>    -- STEP 4
+        when STATE_SCALAR_ADDER_J => -- STEP 4
 
           if (ready_scalar_float_adder = '1') then
             -- Data Inputs
             data_a_in_scalar_float_divider <= data_out_scalar_float_adder;
 
-            if (CONTROL = '0') then
-              data_b_in_scalar_float_divider <= LENGTH_I_IN;
+            if (control = '0') then
+              data_b_in_scalar_float_divider <= length_i_in;
             else
-              data_b_in_scalar_float_divider <= LENGTH_J_IN;
+              data_b_in_scalar_float_divider <= length_j_in;
             end if;
 
             -- Control Internal
             start_scalar_float_divider <= '1';
 
             -- FSM Control
-            differentiation_ctrl_fsm_int <= SCALAR_DIVIDER_J_STATE;
+            differentiation_ctrl_fsm_int <= STATE_SCALAR_DIVIDER_J;
           else
             -- Control Internal
             start_scalar_float_adder <= '0';
           end if;
 
-        when SCALAR_DIVIDER_I_STATE =>  -- STEP 7
+        when STATE_SCALAR_DIVIDER_I => -- STEP 7
 
           if (ready_scalar_float_divider = '1') then
-            if ((unsigned(index_i_loop) = unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL))) then
+            if ((unsigned(index_i_loop) = unsigned(size_i_in) - unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(size_j_in) - unsigned(ONE_CONTROL))) then
               -- Data Outputs
-              DATA_OUT <= data_out_scalar_float_divider;
+              data_out <= data_out_scalar_float_divider;
 
               -- Control Outputs
-              READY <= '1';
+              ready <= '1';
 
-              DATA_OUT_I_ENABLE <= '1';
-              DATA_OUT_J_ENABLE <= '1';
+              data_out_i_enable <= '1';
+              data_out_j_enable <= '1';
 
               -- Control Internal
               index_i_loop <= ZERO_CONTROL;
               index_j_loop <= ZERO_CONTROL;
 
               -- FSM Control
-              differentiation_ctrl_fsm_int <= STARTER_STATE;
-            elsif ((unsigned(index_i_loop) < unsigned(SIZE_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL))) then
+              differentiation_ctrl_fsm_int <= STATE_STARTER;
+            elsif ((unsigned(index_i_loop) < unsigned(size_i_in) - unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(size_j_in) - unsigned(ONE_CONTROL))) then
               -- Data Outputs
-              DATA_OUT <= data_out_scalar_float_divider;
+              data_out <= data_out_scalar_float_divider;
 
               -- Control Outputs
-              DATA_OUT_I_ENABLE <= '1';
-              DATA_OUT_J_ENABLE <= '1';
+              data_out_i_enable <= '1';
+              data_out_j_enable <= '1';
 
               -- Control Internal
-              index_i_loop <= std_logic_vector(unsigned(index_i_loop)+unsigned(ONE_CONTROL));
+              index_i_loop <= std_logic_vector(unsigned(index_i_loop) + unsigned(ONE_CONTROL));
               index_j_loop <= ZERO_CONTROL;
 
               -- FSM Control
-              differentiation_ctrl_fsm_int <= CLEAN_I_STATE;
+              differentiation_ctrl_fsm_int <= STATE_CLEAN_I;
             end if;
           else
             -- Control Internal
             start_scalar_float_divider <= '0';
           end if;
 
-        when SCALAR_DIVIDER_J_STATE =>  -- STEP 8
+        when STATE_SCALAR_DIVIDER_J => -- STEP 8
 
           if (ready_scalar_float_divider = '1') then
-            if (unsigned(index_j_loop) < unsigned(SIZE_J_IN)-unsigned(ONE_CONTROL)) then
+            if (unsigned(index_j_loop) < unsigned(size_j_in) - unsigned(ONE_CONTROL)) then
               -- Data Outputs
-              DATA_OUT <= data_out_scalar_float_divider;
+              data_out <= data_out_scalar_float_divider;
 
               -- Control Outputs
-              DATA_OUT_J_ENABLE <= '1';
+              data_out_j_enable <= '1';
 
               -- Control Internal
-              index_j_loop <= std_logic_vector(unsigned(index_j_loop)+unsigned(ONE_CONTROL));
+              index_j_loop <= std_logic_vector(unsigned(index_j_loop) + unsigned(ONE_CONTROL));
 
               -- FSM Control
-              differentiation_ctrl_fsm_int <= CLEAN_J_STATE;
+              differentiation_ctrl_fsm_int <= STATE_CLEAN_J;
             end if;
           else
             -- Control Internal
@@ -418,58 +433,62 @@ begin
           end if;
 
         when others =>
+
           -- FSM Control
-          differentiation_ctrl_fsm_int <= STARTER_STATE;
+          differentiation_ctrl_fsm_int <= STATE_STARTER;
+
       end case;
+
     end if;
-  end process;
+
+  end process p_control;
 
   -- SCALAR ADDER
-  scalar_float_adder : accelerator_scalar_float_adder
+  u_scalar_float_adder : accelerator_scalar_float_adder
     generic map (
       DATA_SIZE    => DATA_SIZE,
       CONTROL_SIZE => CONTROL_SIZE
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       -- CONTROL
-      START => start_scalar_float_adder,
-      READY => ready_scalar_float_adder,
+      start => start_scalar_float_adder,
+      ready => ready_scalar_float_adder,
 
-      OPERATION => operation_scalar_float_adder,
+      operation => operation_scalar_float_adder,
 
       -- DATA
-      DATA_A_IN => data_a_in_scalar_float_adder,
-      DATA_B_IN => data_b_in_scalar_float_adder,
+      data_a_in => data_a_in_scalar_float_adder,
+      data_b_in => data_b_in_scalar_float_adder,
 
-      DATA_OUT     => data_out_scalar_float_adder,
-      OVERFLOW_OUT => overflow_out_scalar_float_adder
-      );
+      data_out     => data_out_scalar_float_adder,
+      overflow_out => overflow_out_scalar_float_adder
+    );
 
   -- SCALAR DIVIDER
-  scalar_float_divider : accelerator_scalar_float_divider
+  u_scalar_float_divider : accelerator_scalar_float_divider
     generic map (
       DATA_SIZE    => DATA_SIZE,
       CONTROL_SIZE => CONTROL_SIZE
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       -- CONTROL
-      START => start_scalar_float_divider,
-      READY => ready_scalar_float_divider,
+      start => start_scalar_float_divider,
+      ready => ready_scalar_float_divider,
 
       -- DATA
-      DATA_A_IN => data_a_in_scalar_float_divider,
-      DATA_B_IN => data_b_in_scalar_float_divider,
+      data_a_in => data_a_in_scalar_float_divider,
+      data_b_in => data_b_in_scalar_float_divider,
 
-      DATA_OUT     => data_out_scalar_float_divider,
-      OVERFLOW_OUT => overflow_out_scalar_float_divider
-      );
+      data_out     => data_out_scalar_float_divider,
+      overflow_out => overflow_out_scalar_float_divider
+    );
 
-end architecture;
+end architecture accelerator_matrix_differentiation_architecture;

@@ -39,14 +39,16 @@
 
 import peripheral_ahb4_pkg::*;
 
+// Track pipelined writes and hold off reads on partial-write address conflicts.
 module peripheral_design #(
-  parameter MEMORY_SIZE       = 0,    // Memory in Bytes
-  parameter MEMORY_DEPTH      = 256,  // Memory depth
+  parameter MEMORY_SIZE       = 0,          // Memory in Bytes
+  parameter MEMORY_DEPTH      = 256,        // Memory depth
   parameter HADDR_SIZE        = 8,
   parameter HDATA_SIZE        = 32,
   parameter TECHNOLOGY        = "GENERIC",
   parameter REGISTERED_OUTPUT = "NO"
 ) (
+  // AHB reset and clock inputs.
   input hresetn,
   input hclk,
 
@@ -71,25 +73,31 @@ module peripheral_design #(
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
+  // Number of byte enables derived from the configured address width.
   localparam BE_SIZE = (HADDR_SIZE + 7) / 8;
 
+  // Derive the effective word depth and index width.
   localparam MEMORY_SIZE_DEPTH = 8 * MEMORY_SIZE / HDATA_SIZE;
   localparam REAL_MEMORY_DEPTH = MEMORY_DEPTH > MEMORY_SIZE_DEPTH ? MEMORY_DEPTH : MEMORY_SIZE_DEPTH;
-  localparam MEMORY_ABITS = $clog2(REAL_MEMORY_DEPTH);
-  localparam MEMORY_ABITS_LSB = $clog2(BE_SIZE);
+  localparam MEMORY_ABITS = $clog2(REAL_MEMORY_DEPTH);  // Word index width.
+  // Low address bits used for byte selection.
+  localparam MEMORY_ABITS_LSB = $clog2(BE_SIZE);  // Byte offset width.
 
   //////////////////////////////////////////////////////////////////////////////
   // Variables
   //////////////////////////////////////////////////////////////////////////////
 
+  // Index the active test iteration.
   genvar i;
 
+  // Write qualification and memory selection signals.
   logic                  we;
   logic [BE_SIZE   -1:0] be;
   logic [HADDR_SIZE-1:0] waddr;
   logic                  contention;
   logic                  ready;
 
+  // Read data sampled from the addressed memory word.
   logic [HDATA_SIZE-1:0] dout;
 
   // memory array
@@ -100,9 +108,11 @@ module peripheral_design #(
   //////////////////////////////////////////////////////////////////////////////
 
   function [BE_SIZE-1:0] gen_be;
+    // Size of the selected AHB transfer.
     input [2:0] hsize;
     input [HADDR_SIZE-1:0] haddr;
 
+    // Detect accesses that update every byte lane.
     logic [127:0] full_be;
     logic [  6:0] haddr_masked;
     logic [  6:0] address_offset;
@@ -135,7 +145,7 @@ module peripheral_design #(
     haddr_masked = haddr & address_offset;
 
     // create byte-enable
-    gen_be       = full_be[BE_SIZE-1:0] << haddr_masked;
+    gen_be = full_be[BE_SIZE-1:0] << haddr_masked;
   endfunction  // gen_be
 
   //////////////////////////////////////////////////////////////////////////////
@@ -144,7 +154,7 @@ module peripheral_design #(
 
   // generate internal write signal
   // This causes read/write contention, which is handled by memory
-  always @(posedge hclk) begin
+  always @(posedge hclk) begin : p_write_enable
     if (hready) begin
       we <= hsel & hwrite & (htrans != HTRANS_BUSY) & (htrans != HTRANS_IDLE);
     end else begin
@@ -153,26 +163,27 @@ module peripheral_design #(
   end
 
   // decode Byte-Enables
-  always @(posedge hclk) begin
+  always @(posedge hclk) begin : p_byte_enable
     if (hready) begin
       be <= gen_be(hsize, haddr);
     end
   end
 
   // store write address
-  always @(posedge hclk) begin
+  always @(posedge hclk) begin : p_write_address
     if (hready) begin
       waddr <= haddr;
     end
   end
 
   // Is there read/write contention on the memory?
-  assign contention = (waddr[MEMORY_ABITS_LSB +: MEMORY_ABITS] == haddr[MEMORY_ABITS_LSB +: MEMORY_ABITS]) & we & hsel & hready & ~hwrite & (htrans != HTRANS_BUSY) & (htrans != HTRANS_IDLE);
+  assign contention = (waddr[MEMORY_ABITS_LSB+:MEMORY_ABITS] == haddr[MEMORY_ABITS_LSB+:MEMORY_ABITS]) & we & hsel &
+    hready & ~hwrite & (htrans != HTRANS_BUSY) & (htrans != HTRANS_IDLE);
 
   // if all bytes were written contention is/can be handled by memory
   // otherwise stall a cycle (forced by N3S)
   // We could do an exception for N3S here, but this file should be technology agnostic
-  assign ready      = ~(contention & ~&be);
+  assign ready = ~(contention & ~&be);
 
   // Hookup Memory Wrapper
   // Use two-port memory, due to pipelined AHB bus;
@@ -181,15 +192,19 @@ module peripheral_design #(
 
   // write side
   generate
-    for (i = 0; i < (HDATA_SIZE + 7) / 8; i = i + 1) begin : write
-      if (i * 8 + 8 > HDATA_SIZE) begin
-        always @(posedge hclk) begin
+    // Implement one write path per byte lane.
+    for (i = 0; i < (HDATA_SIZE + 7) / 8; i = i + 1) begin : gen_write_byte
+      // Limit the final lane to the remaining data bits.
+      if (i * 8 + 8 > HDATA_SIZE) begin : gen_partial_byte
+        // Update the remaining bits of the final byte lane.
+        always @(posedge hclk) begin : p_write_partial_byte
           if (we && be[i]) begin
             memory_array[waddr[MEMORY_ABITS_LSB+:MEMORY_ABITS]][HDATA_SIZE-1:i*8] <= hwdata[HDATA_SIZE-1:i*8];
           end
         end
-      end else begin
-        always @(posedge hclk) begin
+      end else begin : gen_full_byte  // Write all eight bits of a complete lane.
+        // Update one complete byte lane on a write.
+        always @(posedge hclk) begin : p_write_full_byte
           if (we && be[i]) begin
             memory_array[haddr[MEMORY_ABITS_LSB+:MEMORY_ABITS]][i*8+:8] <= hwdata[i*8+:8];
           end
@@ -201,7 +216,7 @@ module peripheral_design #(
   // read side
 
   // per Altera's recommendations. Prevents bypass logic
-  always @(posedge hclk) begin
+  always @(posedge hclk) begin : p_read_memory
     dout <= memory_array[waddr[MEMORY_ABITS_LSB+:MEMORY_ABITS]];
   end
 
@@ -209,19 +224,23 @@ module peripheral_design #(
   assign hresp = HRESP_OKAY;  // always OK
 
   generate
-    if (REGISTERED_OUTPUT == "NO") begin
-      always @(posedge hclk, negedge hresetn) begin
+    // Return read data without an output register.
+    if (REGISTERED_OUTPUT == "NO") begin : gen_direct_read
+      // Drive the transfer completion indication.
+      always @(posedge hclk, negedge hresetn) begin : p_output_ready
         if (!hresetn) begin
           hreadyout <= 1'b1;
         end else begin
           hreadyout <= ready;
         end
       end
-      always @* begin
+      // Select the data returned for a read transfer.
+      always @* begin : p_read_data
         hrdata = dout;
       end
-    end else begin
-      always @(posedge hclk, negedge hresetn) begin
+    end else begin : gen_registered_read  // Pipeline read data through an output register.
+      // Register the transfer completion indication.
+      always @(posedge hclk, negedge hresetn) begin : p_registered_ready
         if (!hresetn) begin
           hreadyout <= 1'b1;
         end else if (htrans == HTRANS_NONSEQ && !hwrite) begin
@@ -230,7 +249,8 @@ module peripheral_design #(
           hreadyout <= 1'b1;
         end
       end
-      always @(posedge hclk) begin
+      // Register the memory data returned to the requester.
+      always @(posedge hclk) begin : p_registered_data
         if (hready) begin
           hrdata <= dout;
         end

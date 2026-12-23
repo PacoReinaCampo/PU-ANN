@@ -37,13 +37,14 @@
 --------------------------------------------------------------------------------
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.accelerator_arithmetic_vhdl_pkg.all;
+  use work.accelerator_math_vhdl_pkg.all;
+  use work.accelerator_pnn_controller_vhdl_pkg.all;
+  use work.accelerator_trainer_pnn_pkg.all;
 
-use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_math_vhdl_pkg.all;
-use work.accelerator_pnn_controller_vhdl_pkg.all;
-use work.accelerator_trainer_pnn_pkg.all;
+-- Connect the trainer PNN stimulus to the selected test instances.
 
 entity accelerator_trainer_pnn_testbench is
   generic (
@@ -51,34 +52,43 @@ entity accelerator_trainer_pnn_testbench is
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4;
 
-    X : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- x in 0 to X-1
-    Y : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- y in 0 to Y-1
-    N : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- j in 0 to N-1
-    W : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- k in 0 to W-1
-    L : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- l in 0 to L-1
-    R : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- i in 0 to R-1
+    X : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- x in 0 to X-1
+    Y : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- y in 0 to Y-1
+    N : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- j in 0 to N-1
+    W : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- k in 0 to W-1
+    L : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- l in 0 to L-1
+    R : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- i in 0 to R-1
 
     -- VECTOR-FUNCTIONALITY
     ENABLE_ACCELERATOR_TRAINER_VECTOR_DIFFERENTIATION_TEST : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_TRAINER_VECTOR_DIFFERENTIATION_CASE_0 : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_TRAINER_VECTOR_DIFFERENTIATION_CASE_1 : boolean := false;
 
+    -- Select which tests to run at elaboration.
     ENABLE_ACCELERATOR_TRAINER_LINEAR_TEST : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_TRAINER_LINEAR_CASE_0 : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_TRAINER_LINEAR_CASE_1 : boolean := false;
 
     -- MATRIX-FUNCTIONALITY
     ENABLE_ACCELERATOR_TRAINER_MATRIX_DIFFERENTIATION_TEST : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_TRAINER_MATRIX_DIFFERENTIATION_CASE_0 : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_ACCELERATOR_TRAINER_MATRIX_DIFFERENTIATION_CASE_1 : boolean := false
-    );
+  );
 end accelerator_trainer_pnn_testbench;
+
+-- Connect stimulus and response signals for the selected test cases.
 
 architecture accelerator_trainer_pnn_testbench_architecture of accelerator_trainer_pnn_testbench is
 
@@ -87,127 +97,166 @@ architecture accelerator_trainer_pnn_testbench_architecture of accelerator_train
   ------------------------------------------------------------------------------
 
   -- GLOBAL
-  signal CLK : std_logic;
-  signal RST : std_logic;
+  -- Time the stimulus and reset sequence with the test clock.
+  signal clk : std_logic;
+  signal rst : std_logic;
 
   -- VECTOR TRAINER DIFFERENTIATION
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_trainer_vector_differentiation : std_logic;
   signal ready_trainer_vector_differentiation : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal x_in_t_enable_trainer_vector_differentiation : std_logic;
   signal x_in_l_enable_trainer_vector_differentiation : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal x_out_t_enable_trainer_vector_differentiation : std_logic;
   signal x_out_l_enable_trainer_vector_differentiation : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal y_out_t_enable_trainer_vector_differentiation : std_logic;
   signal y_out_l_enable_trainer_vector_differentiation : std_logic;
 
   -- DATA
-  signal size_t_in_trainer_vector_differentiation : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_l_in_trainer_vector_differentiation : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_t_in_trainer_vector_differentiation : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_l_in_trainer_vector_differentiation : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
-  signal length_in_trainer_vector_differentiation : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal length_in_trainer_vector_differentiation : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal x_in_trainer_vector_differentiation : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry X samples between the controller and stimulus.
+  signal x_in_trainer_vector_differentiation : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal y_out_trainer_vector_differentiation : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry Y samples between the controller and stimulus.
+  signal y_out_trainer_vector_differentiation : std_logic_vector(DATA_SIZE - 1 downto 0);
 
   -- MATRIX TRAINER DIFFERENTIATION
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_trainer_matrix_differentiation : std_logic;
   signal ready_trainer_matrix_differentiation : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal x_in_t_enable_trainer_matrix_differentiation : std_logic;
   signal x_in_i_enable_trainer_matrix_differentiation : std_logic;
   signal x_in_l_enable_trainer_matrix_differentiation : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal x_out_t_enable_trainer_matrix_differentiation : std_logic;
   signal x_out_i_enable_trainer_matrix_differentiation : std_logic;
   signal x_out_l_enable_trainer_matrix_differentiation : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal y_out_t_enable_trainer_matrix_differentiation : std_logic;
   signal y_out_i_enable_trainer_matrix_differentiation : std_logic;
   signal y_out_l_enable_trainer_matrix_differentiation : std_logic;
 
   -- DATA
-  signal size_t_in_trainer_matrix_differentiation : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_r_in_trainer_matrix_differentiation : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_l_in_trainer_matrix_differentiation : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_t_in_trainer_matrix_differentiation : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_r_in_trainer_matrix_differentiation : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_l_in_trainer_matrix_differentiation : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
-  signal length_in_trainer_matrix_differentiation : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal length_in_trainer_matrix_differentiation : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal x_in_trainer_matrix_differentiation : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry X samples between the controller and stimulus.
+  signal x_in_trainer_matrix_differentiation : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal y_out_trainer_matrix_differentiation : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry Y samples between the controller and stimulus.
+  signal y_out_trainer_matrix_differentiation : std_logic_vector(DATA_SIZE - 1 downto 0);
 
   -- CONTROLLER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_controller : std_logic;
   signal ready_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal w_in_l_enable_controller : std_logic;
   signal w_in_x_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal w_out_l_enable_controller : std_logic;
   signal w_out_x_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal b_in_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal b_out_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal x_in_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal x_out_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal h_out_enable_controller : std_logic;
 
   -- DATA
-  signal size_t_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_x_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_l_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_t_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_x_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_l_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
-  signal w_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal b_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry W samples between the controller and stimulus.
+  signal w_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal b_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal x_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal h_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry X samples between the controller and stimulus.
+  signal x_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal h_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal h_out_controller : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry H samples between the controller and stimulus.
+  signal h_out_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
 
   -- TRAINER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_trainer : std_logic;
   signal ready_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal x_in_t_enable_trainer : std_logic;
   signal x_in_x_enable_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal x_out_t_enable_trainer : std_logic;
   signal x_out_x_enable_trainer : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal h_in_t_enable_trainer : std_logic;
   signal h_in_l_enable_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal h_out_t_enable_trainer : std_logic;
   signal h_out_l_enable_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal w_out_l_enable_trainer : std_logic;
   signal w_out_x_enable_trainer : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal b_out_enable_trainer : std_logic;
 
   -- DATA
-  signal size_t_in_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_x_in_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_l_in_trainer : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_t_in_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_x_in_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_l_in_trainer : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
-  signal x_in_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal h_in_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry X samples between the controller and stimulus.
+  signal x_in_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal h_in_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal w_out_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal b_out_trainer : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry W samples between the controller and stimulus.
+  signal w_out_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal b_out_trainer : std_logic_vector(DATA_SIZE - 1 downto 0);
 
 begin
 
@@ -216,7 +265,8 @@ begin
   ------------------------------------------------------------------------------
 
   -- STIMULUS
-  accelerator_trainer_pnn_stimulus_i : accelerator_trainer_pnn_stimulus
+  -- Drive the trainer PNN cases through the shared test signals.
+  u_accelerator_trainer_pnn_stimulus : accelerator_trainer_pnn_stimulus
     generic map (
       -- SYSTEM-SIZE
       DATA_SIZE    => DATA_SIZE,
@@ -228,263 +278,274 @@ begin
       W => W,
       L => L,
       R => R
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       -- VECTOR TRAINER DIFFERENTIATION
       -- CONTROL
-      TRAINER_VECTOR_DIFFERENTIATION_START => start_trainer_vector_differentiation,
-      TRAINER_VECTOR_DIFFERENTIATION_READY => ready_trainer_vector_differentiation,
+      trainer_vector_differentiation_start => start_trainer_vector_differentiation,
+      trainer_vector_differentiation_ready => ready_trainer_vector_differentiation,
 
-      TRAINER_VECTOR_DIFFERENTIATION_X_IN_T_ENABLE => x_in_t_enable_trainer_vector_differentiation,
-      TRAINER_VECTOR_DIFFERENTIATION_X_IN_L_ENABLE => x_in_l_enable_trainer_vector_differentiation,
+      trainer_vector_differentiation_x_in_t_enable => x_in_t_enable_trainer_vector_differentiation,
+      trainer_vector_differentiation_x_in_l_enable => x_in_l_enable_trainer_vector_differentiation,
 
-      TRAINER_VECTOR_DIFFERENTIATION_X_OUT_T_ENABLE => x_out_t_enable_trainer_vector_differentiation,
-      TRAINER_VECTOR_DIFFERENTIATION_X_OUT_L_ENABLE => x_out_l_enable_trainer_vector_differentiation,
+      trainer_vector_differentiation_x_out_t_enable => x_out_t_enable_trainer_vector_differentiation,
+      trainer_vector_differentiation_x_out_l_enable => x_out_l_enable_trainer_vector_differentiation,
 
-      TRAINER_VECTOR_DIFFERENTIATION_Y_OUT_T_ENABLE => y_out_t_enable_trainer_vector_differentiation,
-      TRAINER_VECTOR_DIFFERENTIATION_Y_OUT_L_ENABLE => y_out_l_enable_trainer_vector_differentiation,
+      trainer_vector_differentiation_y_out_t_enable => y_out_t_enable_trainer_vector_differentiation,
+      trainer_vector_differentiation_y_out_l_enable => y_out_l_enable_trainer_vector_differentiation,
 
       -- DATA
-      TRAINER_VECTOR_DIFFERENTIATION_SIZE_T_IN => size_t_in_trainer_vector_differentiation,
-      TRAINER_VECTOR_DIFFERENTIATION_SIZE_L_IN => size_l_in_trainer_vector_differentiation,
+      trainer_vector_differentiation_size_t_in => size_t_in_trainer_vector_differentiation,
+      trainer_vector_differentiation_size_l_in => size_l_in_trainer_vector_differentiation,
 
-      TRAINER_VECTOR_DIFFERENTIATION_LENGTH_IN => length_in_trainer_vector_differentiation,
+      trainer_vector_differentiation_length_in => length_in_trainer_vector_differentiation,
 
-      TRAINER_VECTOR_DIFFERENTIATION_X_IN => x_in_trainer_vector_differentiation,
+      trainer_vector_differentiation_x_in => x_in_trainer_vector_differentiation,
 
-      TRAINER_VECTOR_DIFFERENTIATION_Y_OUT => y_out_trainer_vector_differentiation,
+      trainer_vector_differentiation_y_out => y_out_trainer_vector_differentiation,
 
       -- MATRIX TRAINER DIFFERENTIATION
       -- CONTROL
-      TRAINER_MATRIX_DIFFERENTIATION_START => start_trainer_matrix_differentiation,
-      TRAINER_MATRIX_DIFFERENTIATION_READY => ready_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_start => start_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_ready => ready_trainer_matrix_differentiation,
 
-      TRAINER_MATRIX_DIFFERENTIATION_X_IN_T_ENABLE => x_in_t_enable_trainer_matrix_differentiation,
-      TRAINER_MATRIX_DIFFERENTIATION_X_IN_I_ENABLE => x_in_i_enable_trainer_matrix_differentiation,
-      TRAINER_MATRIX_DIFFERENTIATION_X_IN_L_ENABLE => x_in_l_enable_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_x_in_t_enable => x_in_t_enable_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_x_in_i_enable => x_in_i_enable_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_x_in_l_enable => x_in_l_enable_trainer_matrix_differentiation,
 
-      TRAINER_MATRIX_DIFFERENTIATION_X_OUT_T_ENABLE => x_out_t_enable_trainer_matrix_differentiation,
-      TRAINER_MATRIX_DIFFERENTIATION_X_OUT_I_ENABLE => x_out_i_enable_trainer_matrix_differentiation,
-      TRAINER_MATRIX_DIFFERENTIATION_X_OUT_L_ENABLE => x_out_l_enable_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_x_out_t_enable => x_out_t_enable_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_x_out_i_enable => x_out_i_enable_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_x_out_l_enable => x_out_l_enable_trainer_matrix_differentiation,
 
-      TRAINER_MATRIX_DIFFERENTIATION_Y_OUT_T_ENABLE => y_out_t_enable_trainer_matrix_differentiation,
-      TRAINER_MATRIX_DIFFERENTIATION_Y_OUT_I_ENABLE => y_out_i_enable_trainer_matrix_differentiation,
-      TRAINER_MATRIX_DIFFERENTIATION_Y_OUT_L_ENABLE => y_out_l_enable_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_y_out_t_enable => y_out_t_enable_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_y_out_i_enable => y_out_i_enable_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_y_out_l_enable => y_out_l_enable_trainer_matrix_differentiation,
 
       -- DATA
-      TRAINER_MATRIX_DIFFERENTIATION_SIZE_T_IN => size_t_in_trainer_matrix_differentiation,
-      TRAINER_MATRIX_DIFFERENTIATION_SIZE_R_IN => size_r_in_trainer_matrix_differentiation,
-      TRAINER_MATRIX_DIFFERENTIATION_SIZE_L_IN => size_l_in_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_size_t_in => size_t_in_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_size_r_in => size_r_in_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_size_l_in => size_l_in_trainer_matrix_differentiation,
 
-      TRAINER_MATRIX_DIFFERENTIATION_LENGTH_IN => length_in_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_length_in => length_in_trainer_matrix_differentiation,
 
-      TRAINER_MATRIX_DIFFERENTIATION_X_IN => x_in_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_x_in => x_in_trainer_matrix_differentiation,
 
-      TRAINER_MATRIX_DIFFERENTIATION_Y_OUT => y_out_trainer_matrix_differentiation,
+      trainer_matrix_differentiation_y_out => y_out_trainer_matrix_differentiation,
 
       -- TRAINER LINEAR
       -- CONTROL
-      TRAINER_LINEAR_START => start_trainer,
-      TRAINER_LINEAR_READY => ready_trainer,
+      trainer_linear_start => start_trainer,
+      trainer_linear_ready => ready_trainer,
 
-      TRAINER_LINEAR_X_IN_T_ENABLE => x_in_t_enable_trainer,
-      TRAINER_LINEAR_X_IN_X_ENABLE => x_in_x_enable_trainer,
+      trainer_linear_x_in_t_enable => x_in_t_enable_trainer,
+      trainer_linear_x_in_x_enable => x_in_x_enable_trainer,
 
-      TRAINER_LINEAR_X_OUT_T_ENABLE => x_out_t_enable_trainer,
-      TRAINER_LINEAR_X_OUT_X_ENABLE => x_out_x_enable_trainer,
+      trainer_linear_x_out_t_enable => x_out_t_enable_trainer,
+      trainer_linear_x_out_x_enable => x_out_x_enable_trainer,
 
-      TRAINER_LINEAR_H_IN_T_ENABLE => h_in_t_enable_trainer,
-      TRAINER_LINEAR_H_IN_L_ENABLE => h_in_l_enable_trainer,
+      trainer_linear_h_in_t_enable => h_in_t_enable_trainer,
+      trainer_linear_h_in_l_enable => h_in_l_enable_trainer,
 
-      TRAINER_LINEAR_H_OUT_T_ENABLE => h_out_t_enable_trainer,
-      TRAINER_LINEAR_H_OUT_L_ENABLE => h_out_l_enable_trainer,
+      trainer_linear_h_out_t_enable => h_out_t_enable_trainer,
+      trainer_linear_h_out_l_enable => h_out_l_enable_trainer,
 
-      TRAINER_LINEAR_W_OUT_L_ENABLE => w_out_l_enable_trainer,
-      TRAINER_LINEAR_W_OUT_X_ENABLE => w_out_x_enable_trainer,
+      trainer_linear_w_out_l_enable => w_out_l_enable_trainer,
+      trainer_linear_w_out_x_enable => w_out_x_enable_trainer,
 
-      TRAINER_LINEAR_B_OUT_ENABLE => b_out_enable_trainer,
+      trainer_linear_b_out_enable => b_out_enable_trainer,
 
       -- DATA
-      TRAINER_LINEAR_SIZE_T_IN => size_t_in_trainer,
-      TRAINER_LINEAR_SIZE_X_IN => size_x_in_trainer,
-      TRAINER_LINEAR_SIZE_L_IN => size_l_in_trainer,
+      trainer_linear_size_t_in => size_t_in_trainer,
+      trainer_linear_size_x_in => size_x_in_trainer,
+      trainer_linear_size_l_in => size_l_in_trainer,
 
-      TRAINER_LINEAR_X_IN => x_in_trainer,
-      TRAINER_LINEAR_H_IN => h_in_trainer,
+      trainer_linear_x_in => x_in_trainer,
+      trainer_linear_h_in => h_in_trainer,
 
-      TRAINER_LINEAR_W_OUT => w_out_trainer,
-      TRAINER_LINEAR_B_OUT => b_out_trainer
-      );
+      trainer_linear_w_out => w_out_trainer,
+      trainer_linear_b_out => b_out_trainer
+    );
 
   -- VECTOR TRAINER DIFFERENTIATION
-  accelerator_trainer_vector_differentiation_test : if (ENABLE_ACCELERATOR_TRAINER_VECTOR_DIFFERENTIATION_TEST) generate
-    trainer_vector_differentiation : accelerator_trainer_vector_differentiation
+
+  gen_trainer_vector_differentiation : if (ENABLE_ACCELERATOR_TRAINER_VECTOR_DIFFERENTIATION_TEST) generate
+
+    -- Connect the trainer vector differentiation path to its stimulus and response signals.
+    u_trainer_vector_differentiation : accelerator_trainer_vector_differentiation
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_trainer_vector_differentiation,
-        READY => ready_trainer_vector_differentiation,
+        start => start_trainer_vector_differentiation,
+        ready => ready_trainer_vector_differentiation,
 
-        X_IN_T_ENABLE => x_in_t_enable_trainer_vector_differentiation,
-        X_IN_L_ENABLE => x_in_l_enable_trainer_vector_differentiation,
+        x_in_t_enable => x_in_t_enable_trainer_vector_differentiation,
+        x_in_l_enable => x_in_l_enable_trainer_vector_differentiation,
 
-        X_OUT_T_ENABLE => x_out_t_enable_trainer_vector_differentiation,
-        X_OUT_L_ENABLE => x_out_l_enable_trainer_vector_differentiation,
+        x_out_t_enable => x_out_t_enable_trainer_vector_differentiation,
+        x_out_l_enable => x_out_l_enable_trainer_vector_differentiation,
 
-        Y_OUT_T_ENABLE => y_out_t_enable_trainer_vector_differentiation,
-        Y_OUT_L_ENABLE => y_out_l_enable_trainer_vector_differentiation,
+        y_out_t_enable => y_out_t_enable_trainer_vector_differentiation,
+        y_out_l_enable => y_out_l_enable_trainer_vector_differentiation,
 
         -- DATA
         SIZE_T_IN => size_t_in_trainer_vector_differentiation,
         SIZE_L_IN => size_l_in_trainer_vector_differentiation,
 
-        LENGTH_IN => length_in_trainer_vector_differentiation,
+        length_in => length_in_trainer_vector_differentiation,
 
-        X_IN => x_in_trainer_vector_differentiation,
+        x_in => x_in_trainer_vector_differentiation,
 
-        Y_OUT => y_out_trainer_vector_differentiation
-        );
-  end generate accelerator_trainer_vector_differentiation_test;
+        y_out => y_out_trainer_vector_differentiation
+      );
+
+  end generate gen_trainer_vector_differentiation;
 
   -- MATRIX TRAINER DIFFERENTIATION
-  accelerator_trainer_matrix_differentiation_test : if (ENABLE_ACCELERATOR_TRAINER_MATRIX_DIFFERENTIATION_TEST) generate
-    trainer_matrix_differentiation : accelerator_trainer_matrix_differentiation
+
+  gen_trainer_matrix_differentiation : if (ENABLE_ACCELERATOR_TRAINER_MATRIX_DIFFERENTIATION_TEST) generate
+
+    -- Connect the trainer matrix differentiation path to its stimulus and response signals.
+    u_trainer_matrix_differentiation : accelerator_trainer_matrix_differentiation
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_trainer_matrix_differentiation,
-        READY => ready_trainer_matrix_differentiation,
+        start => start_trainer_matrix_differentiation,
+        ready => ready_trainer_matrix_differentiation,
 
-        X_IN_T_ENABLE => x_in_t_enable_trainer_matrix_differentiation,
-        X_IN_I_ENABLE => x_in_i_enable_trainer_matrix_differentiation,
-        X_IN_L_ENABLE => x_in_l_enable_trainer_matrix_differentiation,
+        x_in_t_enable => x_in_t_enable_trainer_matrix_differentiation,
+        x_in_i_enable => x_in_i_enable_trainer_matrix_differentiation,
+        x_in_l_enable => x_in_l_enable_trainer_matrix_differentiation,
 
-        X_OUT_T_ENABLE => x_out_t_enable_trainer_matrix_differentiation,
-        X_OUT_I_ENABLE => x_out_i_enable_trainer_matrix_differentiation,
-        X_OUT_L_ENABLE => x_out_l_enable_trainer_matrix_differentiation,
+        x_out_t_enable => x_out_t_enable_trainer_matrix_differentiation,
+        x_out_i_enable => x_out_i_enable_trainer_matrix_differentiation,
+        x_out_l_enable => x_out_l_enable_trainer_matrix_differentiation,
 
-        Y_OUT_T_ENABLE => y_out_t_enable_trainer_matrix_differentiation,
-        Y_OUT_I_ENABLE => y_out_i_enable_trainer_matrix_differentiation,
-        Y_OUT_L_ENABLE => y_out_l_enable_trainer_matrix_differentiation,
+        y_out_t_enable => y_out_t_enable_trainer_matrix_differentiation,
+        y_out_i_enable => y_out_i_enable_trainer_matrix_differentiation,
+        y_out_l_enable => y_out_l_enable_trainer_matrix_differentiation,
 
         -- DATA
         SIZE_T_IN => size_t_in_trainer_matrix_differentiation,
         SIZE_R_IN => size_r_in_trainer_matrix_differentiation,
         SIZE_L_IN => size_l_in_trainer_matrix_differentiation,
 
-        LENGTH_IN => length_in_trainer_matrix_differentiation,
+        length_in => length_in_trainer_matrix_differentiation,
 
-        X_IN => x_in_trainer_matrix_differentiation,
+        x_in => x_in_trainer_matrix_differentiation,
 
-        Y_OUT => y_out_trainer_matrix_differentiation
-        );
-  end generate accelerator_trainer_matrix_differentiation_test;
+        y_out => y_out_trainer_matrix_differentiation
+      );
 
-  accelerator_trainer_pnn_test : if (ENABLE_ACCELERATOR_TRAINER_LINEAR_TEST) generate
+  end generate gen_trainer_matrix_differentiation;
+
+  -- Elaborate the trainer PNN test path when selected.
+
+  gen_trainer_pnn : if (ENABLE_ACCELERATOR_TRAINER_LINEAR_TEST) generate
     -- CONTROLLER LINEAR
-    controller : accelerator_controller
+    u_controller : accelerator_controller
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_controller,
-        READY => ready_controller,
+        start => start_controller,
+        ready => ready_controller,
 
-        W_IN_L_ENABLE => w_in_l_enable_controller,
-        W_IN_X_ENABLE => w_in_x_enable_controller,
+        w_in_l_enable => w_in_l_enable_controller,
+        w_in_x_enable => w_in_x_enable_controller,
 
-        W_OUT_L_ENABLE => w_out_l_enable_controller,
-        W_OUT_X_ENABLE => w_out_x_enable_controller,
+        w_out_l_enable => w_out_l_enable_controller,
+        w_out_x_enable => w_out_x_enable_controller,
 
-        B_IN_ENABLE => b_in_enable_controller,
+        b_in_enable => b_in_enable_controller,
 
-        B_OUT_ENABLE => b_out_enable_controller,
+        b_out_enable => b_out_enable_controller,
 
-        X_IN_ENABLE => x_in_enable_controller,
+        x_in_enable => x_in_enable_controller,
 
-        X_OUT_ENABLE => x_out_enable_controller,
+        x_out_enable => x_out_enable_controller,
 
-        H_OUT_ENABLE => h_out_enable_controller,
+        h_out_enable => h_out_enable_controller,
 
         -- DATA
         SIZE_X_IN => size_x_in_controller,
         SIZE_L_IN => size_l_in_controller,
 
-        W_IN => w_in_controller,
-        B_IN => b_in_controller,
+        w_in => w_in_controller,
+        b_in => b_in_controller,
 
-        X_IN => x_in_controller,
+        x_in => x_in_controller,
 
-        H_OUT => h_out_controller
-        );
+        h_out => h_out_controller
+      );
 
     -- TRAINER LINEAR
-    trainer : accelerator_trainer
+    u_trainer : accelerator_trainer
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_trainer,
-        READY => ready_trainer,
+        start => start_trainer,
+        ready => ready_trainer,
 
-        X_IN_T_ENABLE => x_in_t_enable_trainer,
-        X_IN_X_ENABLE => x_in_x_enable_trainer,
+        x_in_t_enable => x_in_t_enable_trainer,
+        x_in_x_enable => x_in_x_enable_trainer,
 
-        X_OUT_T_ENABLE => x_out_t_enable_trainer,
-        X_OUT_X_ENABLE => x_out_x_enable_trainer,
+        x_out_t_enable => x_out_t_enable_trainer,
+        x_out_x_enable => x_out_x_enable_trainer,
 
-        H_IN_T_ENABLE => h_in_t_enable_trainer,
-        H_IN_L_ENABLE => h_in_l_enable_trainer,
+        h_in_t_enable => h_in_t_enable_trainer,
+        h_in_l_enable => h_in_l_enable_trainer,
 
-        H_OUT_T_ENABLE => h_out_t_enable_trainer,
-        H_OUT_L_ENABLE => h_out_l_enable_trainer,
+        h_out_t_enable => h_out_t_enable_trainer,
+        h_out_l_enable => h_out_l_enable_trainer,
 
-        W_OUT_L_ENABLE => w_out_l_enable_trainer,
-        W_OUT_X_ENABLE => w_out_x_enable_trainer,
+        w_out_l_enable => w_out_l_enable_trainer,
+        w_out_x_enable => w_out_x_enable_trainer,
 
-        B_OUT_L_ENABLE => b_out_enable_trainer,
+        b_out_l_enable => b_out_enable_trainer,
 
         -- DATA
         SIZE_T_IN => size_t_in_trainer,
         SIZE_X_IN => size_x_in_trainer,
         SIZE_L_IN => size_l_in_trainer,
 
-        X_IN => x_in_trainer,
-        H_IN => h_in_trainer,
+        x_in => x_in_trainer,
+        h_in => h_in_trainer,
 
-        W_OUT => w_out_trainer,
-        B_OUT => b_out_trainer
-        );
-  end generate accelerator_trainer_pnn_test;
+        w_out => w_out_trainer,
+        b_out => b_out_trainer
+      );
+
+  end generate gen_trainer_pnn;
 
 end accelerator_trainer_pnn_testbench_architecture;

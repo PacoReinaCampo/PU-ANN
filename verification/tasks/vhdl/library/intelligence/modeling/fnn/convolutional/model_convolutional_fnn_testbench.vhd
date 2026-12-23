@@ -37,12 +37,12 @@
 --------------------------------------------------------------------------------
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.model_fnn_controller_vhdl_pkg.all;
+  use work.model_convolutional_fnn_pkg.all;
 
-use work.model_fnn_controller_vhdl_pkg.all;
-
-use work.model_convolutional_fnn_pkg.all;
+-- Connect the convolutional FNN stimulus to the selected test instances.
 
 entity model_convolutional_fnn_testbench is
   generic (
@@ -50,21 +50,25 @@ entity model_convolutional_fnn_testbench is
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4;
 
-    X : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- x in 0 to X-1
-    Y : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- y in 0 to Y-1
-    N : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- j in 0 to N-1
-    W : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- k in 0 to W-1
-    L : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- l in 0 to L-1
-    R : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- i in 0 to R-1
+    X : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- x in 0 to X-1
+    Y : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- y in 0 to Y-1
+    N : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- j in 0 to N-1
+    W : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- k in 0 to W-1
+    L : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- l in 0 to L-1
+    R : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- i in 0 to R-1
 
     -- VECTOR-FUNCTIONALITY
     ENABLE_MODEL_CONVOLUTIONAL_FNN_TEST : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_MODEL_CONVOLUTIONAL_FNN_CASE_0 : boolean := false;
 
+    -- Select which numbered cases to run at elaboration.
     ENABLE_MODEL_CONVOLUTIONAL_FNN_CASE_1 : boolean := false
-    );
+  );
 end model_convolutional_fnn_testbench;
+
+-- Connect stimulus and response signals for the selected test cases.
 
 architecture model_convolutional_fnn_testbench_architecture of model_convolutional_fnn_testbench is
 
@@ -73,100 +77,129 @@ architecture model_convolutional_fnn_testbench_architecture of model_convolution
   ------------------------------------------------------------------------------
 
   -- GLOBAL
-  signal CLK : std_logic;
-  signal RST : std_logic;
+  -- Time the stimulus and reset sequence with the test clock.
+  signal clk : std_logic;
+  signal rst : std_logic;
 
   -- CONTROLLER
   -- CONTROL
+  -- Coordinate operation launch and completion with the test driver.
   signal start_controller : std_logic;
   signal ready_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal w_in_l_enable_controller : std_logic;
   signal w_in_x_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal w_out_l_enable_controller : std_logic;
   signal w_out_x_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal k_in_i_enable_controller : std_logic;
   signal k_in_l_enable_controller : std_logic;
   signal k_in_k_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal k_out_i_enable_controller : std_logic;
   signal k_out_l_enable_controller : std_logic;
   signal k_out_k_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal d_in_i_enable_controller : std_logic;
   signal d_in_l_enable_controller : std_logic;
   signal d_in_m_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal d_out_i_enable_controller : std_logic;
   signal d_out_l_enable_controller : std_logic;
   signal d_out_m_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal u_in_l_enable_controller : std_logic;
   signal u_in_p_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal u_out_l_enable_controller : std_logic;
   signal u_out_p_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal v_in_l_enable_controller : std_logic;
   signal v_in_s_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal v_out_l_enable_controller : std_logic;
   signal v_out_s_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal b_in_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal b_out_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal x_in_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal x_out_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal r_in_i_enable_controller : std_logic;
   signal r_in_k_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal r_out_i_enable_controller : std_logic;
   signal r_out_k_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal rho_in_i_enable_controller : std_logic;
   signal rho_in_m_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal rho_out_i_enable_controller : std_logic;
   signal rho_out_m_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal xi_in_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal xi_out_enable_controller : std_logic;
 
+  -- Qualify input elements at the corresponding dimension boundaries.
   signal h_in_enable_controller : std_logic;
 
+  -- Qualify output elements at the corresponding dimension boundaries.
   signal h_out_enable_controller : std_logic;
 
+  -- Qualify sample elements at the corresponding dimension boundaries.
   signal h_enable_controller : std_logic;
 
   -- DATA
-  signal size_x_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_w_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_l_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_r_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_s_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal size_m_in_controller : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Specify the bounds of the current sample sequence.
+  signal size_x_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_w_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_l_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_r_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_s_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal size_m_in_controller : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
-  signal w_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal d_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal k_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal u_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal v_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal b_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry W samples between the controller and stimulus.
+  signal w_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal d_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal k_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal u_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal v_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal b_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal x_in_controller   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal r_in_controller   : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal rho_in_controller : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal xi_in_controller  : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal h_in_controller   : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry X samples between the controller and stimulus.
+  signal x_in_controller   : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal r_in_controller   : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal rho_in_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal xi_in_controller  : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal h_in_controller   : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal h_out_controller : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Carry H samples between the controller and stimulus.
+  signal h_out_controller : std_logic_vector(DATA_SIZE - 1 downto 0);
 
 begin
 
@@ -175,7 +208,8 @@ begin
   ------------------------------------------------------------------------------
 
   -- STIMULUS
-  model_convolutional_fnn_stimulus_i : model_convolutional_fnn_stimulus
+  -- Drive the convolutional FNN cases through the shared test signals.
+  u_model_convolutional_fnn_stimulus : model_convolutional_fnn_stimulus
     generic map (
       -- SYSTEM-SIZE
       DATA_SIZE    => DATA_SIZE,
@@ -187,183 +221,188 @@ begin
       W => W,
       L => L,
       R => R
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       -- CONTROL
-      CONVOLUTIONAL_FNN_START => start_controller,
-      CONVOLUTIONAL_FNN_READY => ready_controller,
+      convolutional_fnn_start => start_controller,
+      convolutional_fnn_ready => ready_controller,
 
-      CONVOLUTIONAL_FNN_W_IN_L_ENABLE => w_in_l_enable_controller,
-      CONVOLUTIONAL_FNN_W_IN_X_ENABLE => w_in_x_enable_controller,
+      convolutional_fnn_w_in_l_enable => w_in_l_enable_controller,
+      convolutional_fnn_w_in_x_enable => w_in_x_enable_controller,
 
-      CONVOLUTIONAL_FNN_W_OUT_L_ENABLE => w_out_l_enable_controller,
-      CONVOLUTIONAL_FNN_W_OUT_X_ENABLE => w_out_x_enable_controller,
+      convolutional_fnn_w_out_l_enable => w_out_l_enable_controller,
+      convolutional_fnn_w_out_x_enable => w_out_x_enable_controller,
 
-      CONVOLUTIONAL_FNN_K_IN_I_ENABLE => k_in_i_enable_controller,
-      CONVOLUTIONAL_FNN_K_IN_L_ENABLE => k_in_l_enable_controller,
-      CONVOLUTIONAL_FNN_K_IN_K_ENABLE => k_in_k_enable_controller,
+      convolutional_fnn_k_in_i_enable => k_in_i_enable_controller,
+      convolutional_fnn_k_in_l_enable => k_in_l_enable_controller,
+      convolutional_fnn_k_in_k_enable => k_in_k_enable_controller,
 
-      CONVOLUTIONAL_FNN_K_OUT_I_ENABLE => k_out_i_enable_controller,
-      CONVOLUTIONAL_FNN_K_OUT_L_ENABLE => k_out_l_enable_controller,
-      CONVOLUTIONAL_FNN_K_OUT_K_ENABLE => k_out_k_enable_controller,
+      convolutional_fnn_k_out_i_enable => k_out_i_enable_controller,
+      convolutional_fnn_k_out_l_enable => k_out_l_enable_controller,
+      convolutional_fnn_k_out_k_enable => k_out_k_enable_controller,
 
-      CONVOLUTIONAL_FNN_D_IN_I_ENABLE => d_in_i_enable_controller,
-      CONVOLUTIONAL_FNN_D_IN_L_ENABLE => d_in_l_enable_controller,
-      CONVOLUTIONAL_FNN_D_IN_M_ENABLE => d_in_m_enable_controller,
+      convolutional_fnn_d_in_i_enable => d_in_i_enable_controller,
+      convolutional_fnn_d_in_l_enable => d_in_l_enable_controller,
+      convolutional_fnn_d_in_m_enable => d_in_m_enable_controller,
 
-      CONVOLUTIONAL_FNN_D_OUT_I_ENABLE => d_out_i_enable_controller,
-      CONVOLUTIONAL_FNN_D_OUT_L_ENABLE => d_out_l_enable_controller,
-      CONVOLUTIONAL_FNN_D_OUT_M_ENABLE => d_out_m_enable_controller,
+      convolutional_fnn_d_out_i_enable => d_out_i_enable_controller,
+      convolutional_fnn_d_out_l_enable => d_out_l_enable_controller,
+      convolutional_fnn_d_out_m_enable => d_out_m_enable_controller,
 
-      CONVOLUTIONAL_FNN_U_IN_L_ENABLE => u_in_l_enable_controller,
-      CONVOLUTIONAL_FNN_U_IN_P_ENABLE => u_in_p_enable_controller,
+      convolutional_fnn_u_in_l_enable => u_in_l_enable_controller,
+      convolutional_fnn_u_in_p_enable => u_in_p_enable_controller,
 
-      CONVOLUTIONAL_FNN_U_OUT_L_ENABLE => u_out_l_enable_controller,
-      CONVOLUTIONAL_FNN_U_OUT_P_ENABLE => u_out_p_enable_controller,
+      convolutional_fnn_u_out_l_enable => u_out_l_enable_controller,
+      convolutional_fnn_u_out_p_enable => u_out_p_enable_controller,
 
-      CONVOLUTIONAL_FNN_V_IN_L_ENABLE => v_in_l_enable_controller,
-      CONVOLUTIONAL_FNN_V_IN_S_ENABLE => v_in_s_enable_controller,
+      convolutional_fnn_v_in_l_enable => v_in_l_enable_controller,
+      convolutional_fnn_v_in_s_enable => v_in_s_enable_controller,
 
-      CONVOLUTIONAL_FNN_V_OUT_L_ENABLE => v_out_l_enable_controller,
-      CONVOLUTIONAL_FNN_V_OUT_S_ENABLE => v_out_s_enable_controller,
+      convolutional_fnn_v_out_l_enable => v_out_l_enable_controller,
+      convolutional_fnn_v_out_s_enable => v_out_s_enable_controller,
 
-      CONVOLUTIONAL_FNN_B_IN_ENABLE => b_in_enable_controller,
+      convolutional_fnn_b_in_enable => b_in_enable_controller,
 
-      CONVOLUTIONAL_FNN_B_OUT_ENABLE => b_out_enable_controller,
+      convolutional_fnn_b_out_enable => b_out_enable_controller,
 
-      CONVOLUTIONAL_FNN_X_IN_ENABLE => x_in_enable_controller,
+      convolutional_fnn_x_in_enable => x_in_enable_controller,
 
-      CONVOLUTIONAL_FNN_X_OUT_ENABLE => x_out_enable_controller,
+      convolutional_fnn_x_out_enable => x_out_enable_controller,
 
-      CONVOLUTIONAL_FNN_R_IN_I_ENABLE => r_in_i_enable_controller,
-      CONVOLUTIONAL_FNN_R_IN_K_ENABLE => r_in_k_enable_controller,
+      convolutional_fnn_r_in_i_enable => r_in_i_enable_controller,
+      convolutional_fnn_r_in_k_enable => r_in_k_enable_controller,
 
-      CONVOLUTIONAL_FNN_R_OUT_I_ENABLE => r_out_i_enable_controller,
-      CONVOLUTIONAL_FNN_R_OUT_K_ENABLE => r_out_k_enable_controller,
+      convolutional_fnn_r_out_i_enable => r_out_i_enable_controller,
+      convolutional_fnn_r_out_k_enable => r_out_k_enable_controller,
 
-      CONVOLUTIONAL_FNN_RHO_IN_I_ENABLE => rho_in_i_enable_controller,
-      CONVOLUTIONAL_FNN_RHO_IN_M_ENABLE => rho_in_m_enable_controller,
+      convolutional_fnn_rho_in_i_enable => rho_in_i_enable_controller,
+      convolutional_fnn_rho_in_m_enable => rho_in_m_enable_controller,
 
-      CONVOLUTIONAL_FNN_RHO_OUT_I_ENABLE => rho_out_i_enable_controller,
-      CONVOLUTIONAL_FNN_RHO_OUT_M_ENABLE => rho_out_m_enable_controller,
+      convolutional_fnn_rho_out_i_enable => rho_out_i_enable_controller,
+      convolutional_fnn_rho_out_m_enable => rho_out_m_enable_controller,
 
-      CONVOLUTIONAL_FNN_XI_IN_ENABLE => xi_in_enable_controller,
+      convolutional_fnn_xi_in_enable => xi_in_enable_controller,
 
-      CONVOLUTIONAL_FNN_XI_OUT_ENABLE => xi_out_enable_controller,
+      convolutional_fnn_xi_out_enable => xi_out_enable_controller,
 
-      CONVOLUTIONAL_FNN_H_IN_ENABLE => h_in_enable_controller,
+      convolutional_fnn_h_in_enable => h_in_enable_controller,
 
-      CONVOLUTIONAL_FNN_H_OUT_ENABLE => h_out_enable_controller,
+      convolutional_fnn_h_out_enable => h_out_enable_controller,
 
-      CONVOLUTIONAL_FNN_H_ENABLE => h_enable_controller,
+      convolutional_fnn_h_enable => h_enable_controller,
 
       -- DATA
-      CONVOLUTIONAL_FNN_SIZE_X_IN => size_x_in_controller,
-      CONVOLUTIONAL_FNN_SIZE_W_IN => size_w_in_controller,
-      CONVOLUTIONAL_FNN_SIZE_L_IN => size_l_in_controller,
-      CONVOLUTIONAL_FNN_SIZE_R_IN => size_r_in_controller,
-      CONVOLUTIONAL_FNN_SIZE_S_IN => size_s_in_controller,
-      CONVOLUTIONAL_FNN_SIZE_M_IN => size_m_in_controller,
+      convolutional_fnn_size_x_in => size_x_in_controller,
+      convolutional_fnn_size_w_in => size_w_in_controller,
+      convolutional_fnn_size_l_in => size_l_in_controller,
+      convolutional_fnn_size_r_in => size_r_in_controller,
+      convolutional_fnn_size_s_in => size_s_in_controller,
+      convolutional_fnn_size_m_in => size_m_in_controller,
 
-      CONVOLUTIONAL_FNN_W_IN => w_in_controller,
-      CONVOLUTIONAL_FNN_D_IN => d_in_controller,
-      CONVOLUTIONAL_FNN_K_IN => k_in_controller,
-      CONVOLUTIONAL_FNN_U_IN => u_in_controller,
-      CONVOLUTIONAL_FNN_V_IN => v_in_controller,
-      CONVOLUTIONAL_FNN_B_IN => b_in_controller,
+      convolutional_fnn_w_in => w_in_controller,
+      convolutional_fnn_d_in => d_in_controller,
+      convolutional_fnn_k_in => k_in_controller,
+      convolutional_fnn_u_in => u_in_controller,
+      convolutional_fnn_v_in => v_in_controller,
+      convolutional_fnn_b_in => b_in_controller,
 
-      CONVOLUTIONAL_FNN_X_IN   => x_in_controller,
-      CONVOLUTIONAL_FNN_R_IN   => r_in_controller,
-      CONVOLUTIONAL_FNN_RHO_IN => rho_in_controller,
-      CONVOLUTIONAL_FNN_XI_IN  => xi_in_controller,
-      CONVOLUTIONAL_FNN_H_IN   => h_in_controller,
+      convolutional_fnn_x_in   => x_in_controller,
+      convolutional_fnn_r_in   => r_in_controller,
+      convolutional_fnn_rho_in => rho_in_controller,
+      convolutional_fnn_xi_in  => xi_in_controller,
+      convolutional_fnn_h_in   => h_in_controller,
 
-      CONVOLUTIONAL_FNN_H_OUT => h_out_controller
-      );
+      convolutional_fnn_h_out => h_out_controller
+    );
 
   -- CONTROLLER
-  model_convolutional_fnn_test : if (ENABLE_MODEL_CONVOLUTIONAL_FNN_TEST) generate
-    controller : model_controller
+
+  -- Elaborate the convolutional FNN test path when selected.
+
+  gen_convolutional_fnn : if (ENABLE_MODEL_CONVOLUTIONAL_FNN_TEST) generate
+
+    -- Connect the controller path to its stimulus and response signals.
+    u_controller : model_controller
       generic map (
         DATA_SIZE    => DATA_SIZE,
         CONTROL_SIZE => CONTROL_SIZE
-        )
+      )
       port map (
         -- GLOBAL
-        CLK => CLK,
-        RST => RST,
+        clk => clk,
+        rst => rst,
 
         -- CONTROL
-        START => start_controller,
-        READY => ready_controller,
+        start => start_controller,
+        ready => ready_controller,
 
-        W_IN_L_ENABLE => w_in_l_enable_controller,
-        W_IN_X_ENABLE => w_in_x_enable_controller,
+        w_in_l_enable => w_in_l_enable_controller,
+        w_in_x_enable => w_in_x_enable_controller,
 
-        W_OUT_L_ENABLE => w_out_l_enable_controller,
-        W_OUT_X_ENABLE => w_out_x_enable_controller,
+        w_out_l_enable => w_out_l_enable_controller,
+        w_out_x_enable => w_out_x_enable_controller,
 
-        K_IN_I_ENABLE => k_in_i_enable_controller,
-        K_IN_L_ENABLE => k_in_l_enable_controller,
-        K_IN_K_ENABLE => k_in_k_enable_controller,
+        k_in_i_enable => k_in_i_enable_controller,
+        k_in_l_enable => k_in_l_enable_controller,
+        k_in_k_enable => k_in_k_enable_controller,
 
-        K_OUT_I_ENABLE => k_out_i_enable_controller,
-        K_OUT_L_ENABLE => k_out_l_enable_controller,
-        K_OUT_K_ENABLE => k_out_k_enable_controller,
+        k_out_i_enable => k_out_i_enable_controller,
+        k_out_l_enable => k_out_l_enable_controller,
+        k_out_k_enable => k_out_k_enable_controller,
 
-        D_IN_I_ENABLE => d_in_i_enable_controller,
-        D_IN_L_ENABLE => d_in_l_enable_controller,
-        D_IN_M_ENABLE => d_in_m_enable_controller,
+        d_in_i_enable => d_in_i_enable_controller,
+        d_in_l_enable => d_in_l_enable_controller,
+        d_in_m_enable => d_in_m_enable_controller,
 
-        D_OUT_I_ENABLE => d_out_i_enable_controller,
-        D_OUT_L_ENABLE => d_out_l_enable_controller,
-        D_OUT_M_ENABLE => d_out_m_enable_controller,
+        d_out_i_enable => d_out_i_enable_controller,
+        d_out_l_enable => d_out_l_enable_controller,
+        d_out_m_enable => d_out_m_enable_controller,
 
-        U_IN_L_ENABLE => u_in_l_enable_controller,
-        U_IN_P_ENABLE => u_in_p_enable_controller,
+        u_in_l_enable => u_in_l_enable_controller,
+        u_in_p_enable => u_in_p_enable_controller,
 
-        U_OUT_L_ENABLE => u_out_l_enable_controller,
-        U_OUT_P_ENABLE => u_out_p_enable_controller,
+        u_out_l_enable => u_out_l_enable_controller,
+        u_out_p_enable => u_out_p_enable_controller,
 
-        V_IN_L_ENABLE => v_in_l_enable_controller,
-        V_IN_S_ENABLE => v_in_s_enable_controller,
+        v_in_l_enable => v_in_l_enable_controller,
+        v_in_s_enable => v_in_s_enable_controller,
 
-        V_OUT_L_ENABLE => v_out_l_enable_controller,
-        V_OUT_S_ENABLE => v_out_s_enable_controller,
+        v_out_l_enable => v_out_l_enable_controller,
+        v_out_s_enable => v_out_s_enable_controller,
 
-        B_IN_ENABLE => b_in_enable_controller,
+        b_in_enable => b_in_enable_controller,
 
-        B_OUT_ENABLE => b_out_enable_controller,
+        b_out_enable => b_out_enable_controller,
 
-        X_IN_ENABLE => x_in_enable_controller,
+        x_in_enable => x_in_enable_controller,
 
-        X_OUT_ENABLE => x_out_enable_controller,
+        x_out_enable => x_out_enable_controller,
 
-        R_IN_I_ENABLE => r_in_i_enable_controller,
-        R_IN_K_ENABLE => r_in_k_enable_controller,
+        r_in_i_enable => r_in_i_enable_controller,
+        r_in_k_enable => r_in_k_enable_controller,
 
-        R_OUT_I_ENABLE => r_out_i_enable_controller,
-        R_OUT_K_ENABLE => r_out_k_enable_controller,
+        r_out_i_enable => r_out_i_enable_controller,
+        r_out_k_enable => r_out_k_enable_controller,
 
-        RHO_IN_I_ENABLE => rho_in_i_enable_controller,
-        RHO_IN_M_ENABLE => rho_in_m_enable_controller,
+        rho_in_i_enable => rho_in_i_enable_controller,
+        rho_in_m_enable => rho_in_m_enable_controller,
 
-        RHO_OUT_I_ENABLE => rho_out_i_enable_controller,
-        RHO_OUT_M_ENABLE => rho_out_m_enable_controller,
+        rho_out_i_enable => rho_out_i_enable_controller,
+        rho_out_m_enable => rho_out_m_enable_controller,
 
-        XI_IN_ENABLE => xi_in_enable_controller,
+        xi_in_enable => xi_in_enable_controller,
 
-        XI_OUT_ENABLE => xi_out_enable_controller,
+        xi_out_enable => xi_out_enable_controller,
 
-        H_IN_ENABLE => h_in_enable_controller,
+        h_in_enable => h_in_enable_controller,
 
-        H_OUT_ENABLE => h_out_enable_controller,
+        h_out_enable => h_out_enable_controller,
 
-        H_ENABLE => h_enable_controller,
+        h_enable => h_enable_controller,
 
         -- DATA
         SIZE_X_IN => size_x_in_controller,
@@ -373,21 +412,22 @@ begin
         SIZE_S_IN => size_s_in_controller,
         SIZE_M_IN => size_m_in_controller,
 
-        W_IN => w_in_controller,
-        D_IN => d_in_controller,
-        K_IN => k_in_controller,
-        U_IN => u_in_controller,
-        V_IN => v_in_controller,
-        B_IN => b_in_controller,
+        w_in => w_in_controller,
+        d_in => d_in_controller,
+        k_in => k_in_controller,
+        u_in => u_in_controller,
+        v_in => v_in_controller,
+        b_in => b_in_controller,
 
-        X_IN   => x_in_controller,
-        R_IN   => r_in_controller,
-        RHO_IN => rho_in_controller,
-        XI_IN  => xi_in_controller,
-        H_IN   => h_in_controller,
+        x_in   => x_in_controller,
+        r_in   => r_in_controller,
+        rho_in => rho_in_controller,
+        xi_in  => xi_in_controller,
+        h_in   => h_in_controller,
 
-        H_OUT => h_out_controller
-        );
-  end generate model_convolutional_fnn_test;
+        h_out => h_out_controller
+      );
+
+  end generate gen_convolutional_fnn;
 
 end model_convolutional_fnn_testbench_architecture;

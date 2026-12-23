@@ -39,41 +39,50 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.accelerator_arithmetic_vhdl_pkg.all;
+  use work.accelerator_math_vhdl_pkg.all;
 
-use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_math_vhdl_pkg.all;
+-- Sequence the input and result transfers for vector multiplication.
+-- Sample START on the rising clock edge. READY indicates completion and RST is active low.
+-- CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 
 entity accelerator_vector_multiplication is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
+  );
   port (
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    DATA_IN_LENGTH_ENABLE : in std_logic;
-    DATA_IN_ENABLE        : in std_logic;
+    -- Operand transfer strobes.
+    data_in_length_enable : in    std_logic;
+    data_in_enable        : in    std_logic;
 
-    DATA_LENGTH_ENABLE : out std_logic;
-    DATA_ENABLE        : out std_logic;
+    -- Stream strobes.
+    data_length_enable : out   std_logic;
+    data_enable        : out   std_logic;
 
-    DATA_OUT_ENABLE : out std_logic;
+    -- Result transfer strobe.
+    data_out_enable : out   std_logic;
 
-    -- DATA
-    SIZE_IN   : in  std_logic_vector(CONTROL_SIZE-1 downto 0);
-    LENGTH_IN : in  std_logic_vector(CONTROL_SIZE-1 downto 0);
-    DATA_IN   : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_OUT  : out std_logic_vector(DATA_SIZE-1 downto 0)
-    );
-end entity;
+    -- Active dimensions, input operands and result word.
+    size_in   : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    length_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    data_in   : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_out  : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+  );
+end entity accelerator_vector_multiplication;
+
+-- Sequence scalar operations and advance the datapath on completion.
 
 architecture accelerator_vector_multiplication_architecture of accelerator_vector_multiplication is
 
@@ -82,47 +91,48 @@ architecture accelerator_vector_multiplication_architecture of accelerator_vecto
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  type multiplication_ctrl_fsm is (
-    STARTER_STATE,                      -- STEP 0
-    INPUT_STATE,                        -- STEP 1
-    INPUT_LENGTH_STATE,                 -- STEP 2
-    ENDER_STATE,                        -- STEP 3
-    ENDER_LENGTH_STATE,                 -- STEP 4
-    CLEAN_STATE,                        -- STEP 5
-    SCALAR_MULTIPLIER_STATE             -- STEP 6
-    );
+
+  type multiplication_ctrl_fsm_t is (
+    STATE_STARTER,          -- STEP 0
+    STATE_INPUT,            -- STEP 1
+    STATE_INPUT_LENGTH,     -- STEP 2
+    STATE_ENDER,            -- STEP 3
+    STATE_ENDER_LENGTH,     -- STEP 4
+    STATE_CLEAN,            -- STEP 5
+    STATE_SCALAR_MULTIPLIER -- STEP 6
+  );
 
   -- Buffer
-  type vector_buffer is array (CONTROL_SIZE-1 downto 0) of std_logic_vector(DATA_SIZE-1 downto 0);
 
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
+  -- Store one data word at each vector position.
+
+  type vector_buffer_t is array(CONTROL_SIZE - 1 downto 0) of std_logic_vector(DATA_SIZE - 1 downto 0);
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  signal multiplication_ctrl_fsm_int : multiplication_ctrl_fsm;
+  signal multiplication_ctrl_fsm_int : multiplication_ctrl_fsm_t;
 
-  -- Buffer
-  signal vector_int : vector_buffer;
+  -- Working storage for the current vector data.
+  signal vector_int : vector_buffer_t;
 
   -- Control Internal
-  signal index_loop   : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_l_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  signal index_loop   : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal index_l_loop : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
   -- SCALAR MULTIPLIER
-  -- CONTROL
+  -- Request and completion for the scalar floating-point multiplier.
   signal start_scalar_float_multiplier : std_logic;
   signal ready_scalar_float_multiplier : std_logic;
 
-  -- DATA
-  signal data_a_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Operand words supplied to the scalar unit.
+  signal data_a_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_scalar_float_multiplier     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Scalar result and arithmetic status.
+  signal data_out_scalar_float_multiplier     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_scalar_float_multiplier : std_logic;
 
 begin
@@ -133,22 +143,23 @@ begin
 
   -- DATA_OUT = multiplication(DATA_IN)
 
-  -- CONTROL
-  ctrl_fsm : process(CLK, RST)
+  -- Advance on rising clock edges with asynchronous active-low reset.
+  p_control : process (clk, rst)
   begin
-    if (RST = '0') then
-      multiplication_ctrl_fsm_int <= STARTER_STATE;
+
+    if (rst = '0') then
+      multiplication_ctrl_fsm_int <= STATE_STARTER;
 
       -- Data Outputs
-      DATA_OUT <= ZERO_DATA;
+      data_out <= ZERO_DATA;
 
       -- Control Outputs
-      READY <= '0';
+      ready <= '0';
 
-      DATA_ENABLE        <= '0';
-      DATA_LENGTH_ENABLE <= '0';
+      data_enable        <= '0';
+      data_length_enable <= '0';
 
-      DATA_OUT_ENABLE <= '0';
+      data_out_enable <= '0';
 
       -- Control Internal
       start_scalar_float_multiplier <= '0';
@@ -159,101 +170,102 @@ begin
       -- Data Internal
       data_a_in_scalar_float_multiplier <= ZERO_DATA;
       data_b_in_scalar_float_multiplier <= ZERO_DATA;
-
-    elsif (rising_edge(CLK)) then
+    elsif (rising_edge(clk)) then
 
       case multiplication_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
+
+        when STATE_STARTER => -- STEP 0
+
           -- Control Outputs
-          READY <= '0';
+          ready <= '0';
 
-          DATA_OUT_ENABLE <= '0';
+          data_out_enable <= '0';
 
-          if (START = '1') then
+          if (start = '1') then
             -- Control Outputs
-            DATA_ENABLE        <= '1';
-            DATA_LENGTH_ENABLE <= '1';
+            data_enable        <= '1';
+            data_length_enable <= '1';
 
             -- Control Internal
             index_loop   <= ZERO_CONTROL;
             index_l_loop <= ZERO_CONTROL;
 
             -- FSM Control
-            multiplication_ctrl_fsm_int <= INPUT_STATE;
+            multiplication_ctrl_fsm_int <= STATE_INPUT;
           else
             -- Control Outputs
-            DATA_ENABLE        <= '0';
-            DATA_LENGTH_ENABLE <= '0';
+            data_enable        <= '0';
+            data_length_enable <= '0';
           end if;
 
-        when INPUT_STATE =>             -- STEP 1
+        when STATE_INPUT => -- STEP 1
 
-          if ((DATA_IN_ENABLE = '1') and (DATA_IN_LENGTH_ENABLE = '1')) then
+          if ((data_in_enable = '1') and (data_in_length_enable = '1')) then
             -- Data Inputs
-            vector_int(to_integer(unsigned(index_loop))) <= DATA_IN;
+            vector_int(to_integer(unsigned(index_loop))) <= data_in;
 
             -- FSM Control
-            multiplication_ctrl_fsm_int <= ENDER_LENGTH_STATE;
+            multiplication_ctrl_fsm_int <= STATE_ENDER_LENGTH;
           end if;
 
           -- Control Outputs
-          DATA_ENABLE        <= '0';
-          DATA_LENGTH_ENABLE <= '0';
+          data_enable        <= '0';
+          data_length_enable <= '0';
 
-        when INPUT_LENGTH_STATE =>      -- STEP 2
+        when STATE_INPUT_LENGTH => -- STEP 2
 
-          if (DATA_IN_LENGTH_ENABLE = '1') then
+          if (data_in_length_enable = '1') then
             -- Data Inputs
-            vector_int(to_integer(unsigned(index_loop))) <= DATA_IN;
+            vector_int(to_integer(unsigned(index_loop))) <= data_in;
 
             -- FSM Control
-            if (unsigned(index_l_loop) = unsigned(LENGTH_IN)-unsigned(ONE_CONTROL)) then
-              multiplication_ctrl_fsm_int <= ENDER_STATE;
+            if (unsigned(index_l_loop) = unsigned(length_in) - unsigned(ONE_CONTROL)) then
+              multiplication_ctrl_fsm_int <= STATE_ENDER;
             else
-              multiplication_ctrl_fsm_int <= ENDER_LENGTH_STATE;
+              multiplication_ctrl_fsm_int <= STATE_ENDER_LENGTH;
             end if;
           end if;
 
           -- Control Outputs
-          DATA_ENABLE        <= '0';
-          DATA_LENGTH_ENABLE <= '0';
+          data_enable        <= '0';
+          data_length_enable <= '0';
 
-        when ENDER_STATE =>             -- STEP 3
+        when STATE_ENDER => -- STEP 3
 
-          if ((unsigned(index_loop) = unsigned(SIZE_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_l_loop) = unsigned(LENGTH_IN)-unsigned(ONE_CONTROL))) then
+          if ((unsigned(index_loop) = unsigned(size_in) - unsigned(ONE_CONTROL)) and (unsigned(index_l_loop) = unsigned(length_in) - unsigned(ONE_CONTROL))) then
             -- Control Internal
             index_loop   <= ZERO_CONTROL;
             index_l_loop <= ZERO_CONTROL;
 
             -- FSM Control
-            multiplication_ctrl_fsm_int <= CLEAN_STATE;
-          elsif ((unsigned(index_loop) < unsigned(SIZE_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_l_loop) = unsigned(LENGTH_IN)-unsigned(ONE_CONTROL))) then
+            multiplication_ctrl_fsm_int <= STATE_CLEAN;
+          elsif ((unsigned(index_loop) < unsigned(size_in) - unsigned(ONE_CONTROL)) and (unsigned(index_l_loop) = unsigned(length_in) - unsigned(ONE_CONTROL))) then
             -- Control Outputs
-            DATA_ENABLE        <= '1';
-            DATA_LENGTH_ENABLE <= '1';
+            data_enable        <= '1';
+            data_length_enable <= '1';
 
             -- Control Internal
-            index_loop   <= std_logic_vector(unsigned(index_loop)+unsigned(ONE_CONTROL));
+            index_loop   <= std_logic_vector(unsigned(index_loop) + unsigned(ONE_CONTROL));
             index_l_loop <= ZERO_CONTROL;
 
             -- FSM Control
-            multiplication_ctrl_fsm_int <= INPUT_STATE;
+            multiplication_ctrl_fsm_int <= STATE_INPUT;
           end if;
 
-        when ENDER_LENGTH_STATE =>      -- STEP 4
+        when STATE_ENDER_LENGTH => -- STEP 4
 
-          if (unsigned(index_l_loop) < unsigned(LENGTH_IN)-unsigned(ONE_CONTROL)) then
+          if (unsigned(index_l_loop) < unsigned(length_in) - unsigned(ONE_CONTROL)) then
             -- Control Outputs
-            DATA_LENGTH_ENABLE <= '1';
+            data_length_enable <= '1';
 
             -- Control Internal
-            index_l_loop <= std_logic_vector(unsigned(index_l_loop)+unsigned(ONE_CONTROL));
+            index_l_loop <= std_logic_vector(unsigned(index_l_loop) + unsigned(ONE_CONTROL));
 
             -- FSM Control
-            multiplication_ctrl_fsm_int <= INPUT_LENGTH_STATE;
+            multiplication_ctrl_fsm_int <= STATE_INPUT_LENGTH;
           end if;
 
-        when CLEAN_STATE =>             -- STEP 5
+        when STATE_CLEAN => -- STEP 5
 
           -- Data Inputs
           data_a_in_scalar_float_multiplier <= vector_int(to_integer(unsigned(index_loop)));
@@ -265,75 +277,79 @@ begin
           end if;
 
           -- Control Outputs
-          DATA_ENABLE        <= '0';
-          DATA_LENGTH_ENABLE <= '0';
+          data_enable        <= '0';
+          data_length_enable <= '0';
 
-          DATA_OUT_ENABLE <= '0';
+          data_out_enable <= '0';
 
           -- Control Internal
           start_scalar_float_multiplier <= '1';
 
           -- FSM Control
-          multiplication_ctrl_fsm_int <= SCALAR_MULTIPLIER_STATE;
+          multiplication_ctrl_fsm_int <= STATE_SCALAR_MULTIPLIER;
 
-        when SCALAR_MULTIPLIER_STATE =>  -- STEP 7
+        when STATE_SCALAR_MULTIPLIER => -- STEP 7
 
           if (ready_scalar_float_multiplier = '1') then
-            if ((unsigned(index_loop) = unsigned(SIZE_IN)-unsigned(ONE_CONTROL))) then
+            if ((unsigned(index_loop) = unsigned(size_in) - unsigned(ONE_CONTROL))) then
               -- Control Outputs
-              READY <= '1';
+              ready <= '1';
 
               -- Control Internal
               index_loop <= ZERO_CONTROL;
 
               -- FSM Control
-              multiplication_ctrl_fsm_int <= STARTER_STATE;
-            elsif ((unsigned(index_loop) < unsigned(SIZE_IN)-unsigned(ONE_CONTROL))) then
+              multiplication_ctrl_fsm_int <= STATE_STARTER;
+            elsif ((unsigned(index_loop) < unsigned(size_in) - unsigned(ONE_CONTROL))) then
               -- Control Internal
-              index_loop <= std_logic_vector(unsigned(index_loop)+unsigned(ONE_CONTROL));
+              index_loop <= std_logic_vector(unsigned(index_loop) + unsigned(ONE_CONTROL));
 
               -- FSM Control
-              multiplication_ctrl_fsm_int <= CLEAN_STATE;
+              multiplication_ctrl_fsm_int <= STATE_CLEAN;
             end if;
 
             -- Data Outputs
-            DATA_OUT <= data_out_scalar_float_multiplier;
+            data_out <= data_out_scalar_float_multiplier;
 
             -- Control Outputs
-            DATA_OUT_ENABLE <= '1';
+            data_out_enable <= '1';
           else
             -- Control Internal
             start_scalar_float_multiplier <= '0';
           end if;
 
         when others =>
+
           -- FSM Control
-          multiplication_ctrl_fsm_int <= STARTER_STATE;
+          multiplication_ctrl_fsm_int <= STATE_STARTER;
+
       end case;
+
     end if;
-  end process;
+
+  end process p_control;
 
   -- SCALAR MULTIPLIER
-  scalar_float_multiplier : accelerator_scalar_float_multiplier
+  u_scalar_float_multiplier : accelerator_scalar_float_multiplier
     generic map (
       DATA_SIZE    => DATA_SIZE,
       CONTROL_SIZE => CONTROL_SIZE
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       -- CONTROL
-      START => start_scalar_float_multiplier,
-      READY => ready_scalar_float_multiplier,
+      start => start_scalar_float_multiplier,
+      ready => ready_scalar_float_multiplier,
 
       -- DATA
-      DATA_A_IN => data_a_in_scalar_float_multiplier,
-      DATA_B_IN => data_b_in_scalar_float_multiplier,
+      data_a_in => data_a_in_scalar_float_multiplier,
+      data_b_in => data_b_in_scalar_float_multiplier,
 
-      DATA_OUT     => data_out_scalar_float_multiplier,
-      OVERFLOW_OUT => overflow_out_scalar_float_multiplier
-      );
+      data_out     => data_out_scalar_float_multiplier,
+      overflow_out => overflow_out_scalar_float_multiplier
+    );
 
-end architecture;
+end architecture accelerator_vector_multiplication_architecture;

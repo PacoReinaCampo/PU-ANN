@@ -37,6 +37,7 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Collect the state definitions used by the controller design units.
 package model_state_verilog_pkg;
 
   import model_arithmetic_verilog_pkg::*;
@@ -46,21 +47,25 @@ package model_state_verilog_pkg;
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
+  // Zero initial condition for the state-space recurrence.
   localparam logic [CONTROL_SIZE*DATA_SIZE-1:0] INITIAL_X = '0;
 
   //////////////////////////////////////////////////////////////////////////////
   // Functions
   //////////////////////////////////////////////////////////////////////////////
 
-  function automatic matrix_buffer function_matrix_identity(input logic [CONTROL_SIZE-1:0] SIZE_IN);
-    matrix_buffer matrix_output;
+  // Build a square binary64 identity matrix of the requested order.
+  function automatic matrix_buffer_t function_matrix_identity(
+    input logic [CONTROL_SIZE-1:0] size_in  /* Matrix order. */);
+    // Retain the matrix result in the packed data representation.
+    matrix_buffer_t matrix_output;
 
-    for (int i = 0; i < SIZE_IN; i++) begin
-      for (int j = 0; j < SIZE_IN; j++) begin
+    for (int i = 0; i < size_in; i++) begin
+      for (int j = 0; j < size_in; j++) begin
         if (i == j) begin
-          matrix_output[matrix_index(i, j)] = ONE_DATA;
+          matrix_output[matrix_index(i, j)] = ONE_DATA;  // Identity diagonal.
         end else begin
-          matrix_output[matrix_index(i, j)] = ZERO_DATA;
+          matrix_output[matrix_index(i, j)] = ZERO_DATA;  // Off-diagonal term.
         end
       end
     end
@@ -69,243 +74,409 @@ package model_state_verilog_pkg;
 
   endfunction
 
-  function automatic matrix_buffer function_state_matrix_state(input logic [CONTROL_SIZE-1:0] SIZE_A_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_A_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_B_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_B_J_IN,
-                                                               input logic [CONTROL_SIZE-1:0] SIZE_C_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_C_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_D_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_D_J_IN,
-                                                               input logic [CONTROL_SIZE-1:0] SIZE_K_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_K_J_IN, input matrix_buffer matrix_data_a_input, input matrix_buffer matrix_data_b_input,
-                                                               input matrix_buffer matrix_data_c_input, input matrix_buffer matrix_data_d_input, input matrix_buffer matrix_data_k_input);
-    matrix_buffer MATRIX_IDENTITY;
-    matrix_buffer matrix_first_product;
-    matrix_buffer matrix_second_product;
-    matrix_buffer matrix_adder;
-    matrix_buffer matrix_inverse;
-    matrix_buffer matrix_a_output;
+  // Compute the closed-loop state transition matrix.
+  function automatic matrix_buffer_t function_state_matrix_state(
+    input logic [CONTROL_SIZE-1:0] size_a_i_in,  // Active extent of I for operand A.
+    input logic [CONTROL_SIZE-1:0] size_a_j_in,  // Active extent of J for operand A.
+    input logic [CONTROL_SIZE-1:0] size_b_i_in,  // Active extent of I for operand B.
+    input logic [CONTROL_SIZE-1:0] size_b_j_in,  // Active extent of J for operand B.
+    input logic [CONTROL_SIZE-1:0] size_c_i_in,  // Active extent of I for operand C.
+    input logic [CONTROL_SIZE-1:0] size_c_j_in,  // Active extent of J for operand C.
+    input logic [CONTROL_SIZE-1:0] size_d_i_in,  // Active extent of I for operand D.
+    input logic [CONTROL_SIZE-1:0] size_d_j_in,  // Active extent of J for operand D.
+    input logic [CONTROL_SIZE-1:0] size_k_i_in,  // Active extent of I for operand K.
+    input logic [CONTROL_SIZE-1:0] size_k_j_in,  // Active extent of J for operand K.
+    input matrix_buffer_t matrix_data_a_input,  // State transition matrix.
+    input matrix_buffer_t matrix_data_b_input,  // Input matrix of the state equation.
+    input matrix_buffer_t matrix_data_c_input,  // Packed C matrix.
+    input matrix_buffer_t matrix_data_d_input,  // Packed D matrix.
+    input matrix_buffer_t matrix_data_k_input);
+    // Identity and intermediate matrices for closing the feedback loop.
+    matrix_buffer_t matrix_identity;
+    matrix_buffer_t matrix_first_product;
+    matrix_buffer_t matrix_second_product;
+    matrix_buffer_t matrix_adder;
+    matrix_buffer_t matrix_inverse;
+    matrix_buffer_t matrix_a_output;
 
     // a = A-B·K·inv(I+D·K)·C
 
-    MATRIX_IDENTITY       = function_matrix_identity(SIZE_D_I_IN);
+    matrix_identity = function_matrix_identity(size_d_i_in);
 
-    matrix_first_product  = function_matrix_product(SIZE_D_I_IN, SIZE_D_J_IN, SIZE_K_I_IN, SIZE_K_J_IN, matrix_data_d_input, matrix_data_k_input);
+    matrix_first_product = function_matrix_product(size_d_i_in, size_d_j_in, size_k_i_in, size_k_j_in,
+                                                   matrix_data_d_input, matrix_data_k_input);
 
-    matrix_adder          = function_matrix_float_adder(1'b0, SIZE_D_I_IN, SIZE_K_J_IN, MATRIX_IDENTITY, matrix_first_product);
+    matrix_adder = function_matrix_float_adder(1'b0, size_d_i_in, size_k_j_in, matrix_identity, matrix_first_product);
 
-    matrix_inverse        = function_matrix_inverse(SIZE_D_I_IN, SIZE_K_J_IN, matrix_adder);
+    matrix_inverse = function_matrix_inverse(size_d_i_in, size_k_j_in, matrix_adder);
 
-    matrix_first_product  = function_matrix_product(SIZE_K_I_IN, SIZE_K_J_IN, SIZE_K_J_IN, SIZE_D_I_IN, matrix_data_k_input, matrix_inverse);
+    matrix_first_product =
+      function_matrix_product(size_k_i_in, size_k_j_in, size_k_j_in, size_d_i_in, matrix_data_k_input, matrix_inverse);
 
-    matrix_second_product = function_matrix_product(SIZE_B_I_IN, SIZE_B_J_IN, SIZE_K_I_IN, SIZE_K_J_IN, matrix_data_b_input, matrix_first_product);
+    matrix_second_product = function_matrix_product(size_b_i_in, size_b_j_in, size_k_i_in, size_k_j_in,
+                                                    matrix_data_b_input, matrix_first_product);
 
-    matrix_first_product  = function_matrix_product(SIZE_B_I_IN, SIZE_K_J_IN, SIZE_C_I_IN, SIZE_C_J_IN, matrix_second_product, matrix_data_c_input);
+    matrix_first_product = function_matrix_product(size_b_i_in, size_k_j_in, size_c_i_in, size_c_j_in,
+                                                   matrix_second_product, matrix_data_c_input);
 
-    matrix_a_output       = function_matrix_float_adder(1'b1, SIZE_B_I_IN, SIZE_C_J_IN, matrix_data_a_input, matrix_first_product);
+    matrix_a_output =
+      function_matrix_float_adder(1'b1, size_b_i_in, size_c_j_in, matrix_data_a_input, matrix_first_product);
 
     return matrix_a_output;
 
   endfunction
 
-  function automatic matrix_buffer function_state_matrix_input(input logic [CONTROL_SIZE-1:0] SIZE_B_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_B_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_D_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_D_J_IN,
-                                                               input logic [CONTROL_SIZE-1:0] SIZE_K_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_K_J_IN, input matrix_buffer matrix_data_b_input, input matrix_buffer matrix_data_d_input,
-                                                               input matrix_buffer matrix_data_k_input);
-    matrix_buffer MATRIX_IDENTITY;
-    matrix_buffer matrix_first_product;
-    matrix_buffer matrix_second_product;
-    matrix_buffer matrix_adder;
-    matrix_buffer matrix_inverse;
-    matrix_buffer matrix_b_output;
+  // Compute the input coupling after applying output feedback.
+  function automatic matrix_buffer_t function_state_matrix_input(
+    input logic [CONTROL_SIZE-1:0] size_b_i_in,  // Active extent of I for operand B.
+    input logic [CONTROL_SIZE-1:0] size_b_j_in,  // Active extent of J for operand B.
+    input logic [CONTROL_SIZE-1:0] size_d_i_in,  // Active extent of I for operand D.
+    input logic [CONTROL_SIZE-1:0] size_d_j_in,  // Active extent of J for operand D.
+    input logic [CONTROL_SIZE-1:0] size_k_i_in,  // Active extent of I for operand K.
+    input logic [CONTROL_SIZE-1:0] size_k_j_in,  // Active extent of J for operand K.
+    input matrix_buffer_t matrix_data_b_input,  // Input matrix of the state equation.
+    input matrix_buffer_t matrix_data_d_input,  // Packed D matrix.
+    input matrix_buffer_t matrix_data_k_input);
+    // Identity and intermediate matrices for closing the feedback loop.
+    matrix_buffer_t matrix_identity;
+    matrix_buffer_t matrix_first_product;
+    matrix_buffer_t matrix_second_product;
+    matrix_buffer_t matrix_adder;
+    matrix_buffer_t matrix_inverse;
+    matrix_buffer_t matrix_b_output;
 
     // b = B·(I-K·inv(I+D·K)·D)
 
-    MATRIX_IDENTITY       = function_matrix_identity(SIZE_D_I_IN);
+    matrix_identity = function_matrix_identity(size_d_i_in);
 
-    matrix_first_product  = function_matrix_product(SIZE_D_I_IN, SIZE_D_J_IN, SIZE_K_I_IN, SIZE_K_J_IN, matrix_data_d_input, matrix_data_k_input);
+    matrix_first_product = function_matrix_product(size_d_i_in, size_d_j_in, size_k_i_in, size_k_j_in,
+                                                   matrix_data_d_input, matrix_data_k_input);
 
-    matrix_adder          = function_matrix_float_adder(1'b0, SIZE_D_I_IN, SIZE_K_J_IN, MATRIX_IDENTITY, matrix_first_product);
+    matrix_adder = function_matrix_float_adder(1'b0, size_d_i_in, size_k_j_in, matrix_identity, matrix_first_product);
 
-    matrix_inverse        = function_matrix_inverse(SIZE_D_I_IN, SIZE_K_J_IN, matrix_adder);
+    matrix_inverse = function_matrix_inverse(size_d_i_in, size_k_j_in, matrix_adder);
 
-    matrix_first_product  = function_matrix_product(SIZE_K_I_IN, SIZE_K_J_IN, SIZE_K_J_IN, SIZE_D_I_IN, matrix_data_k_input, matrix_inverse);
+    matrix_first_product =
+      function_matrix_product(size_k_i_in, size_k_j_in, size_k_j_in, size_d_i_in, matrix_data_k_input, matrix_inverse);
 
-    matrix_second_product = function_matrix_product(SIZE_K_I_IN, SIZE_K_J_IN, SIZE_D_I_IN, SIZE_D_J_IN, matrix_first_product, matrix_data_d_input);
+    matrix_second_product = function_matrix_product(size_k_i_in, size_k_j_in, size_d_i_in, size_d_j_in,
+                                                    matrix_first_product, matrix_data_d_input);
 
-    matrix_adder          = function_matrix_float_adder(1'b0, SIZE_K_I_IN, SIZE_D_J_IN, MATRIX_IDENTITY, matrix_second_product);
+    matrix_adder = function_matrix_float_adder(1'b0, size_k_i_in, size_d_j_in, matrix_identity, matrix_second_product);
 
-    matrix_b_output       = function_matrix_product(SIZE_B_I_IN, SIZE_B_J_IN, SIZE_K_I_IN, SIZE_B_J_IN, matrix_data_b_input, matrix_adder);
+    matrix_b_output =
+      function_matrix_product(size_b_i_in, size_b_j_in, size_k_i_in, size_b_j_in, matrix_data_b_input, matrix_adder);
 
     return matrix_b_output;
 
   endfunction
 
-  function automatic matrix_buffer function_state_matrix_output(input logic [CONTROL_SIZE-1:0] SIZE_C_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_C_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_D_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_D_J_IN,
-                                                                input logic [CONTROL_SIZE-1:0] SIZE_K_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_K_J_IN, input matrix_buffer matrix_data_c_input, input matrix_buffer matrix_data_d_input,
-                                                                input matrix_buffer matrix_data_k_input);
-    matrix_buffer MATRIX_IDENTITY;
-    matrix_buffer matrix_product;
-    matrix_buffer matrix_adder;
-    matrix_buffer matrix_inverse;
-    matrix_buffer matrix_c_output;
+  // Transform the output mapping through the feedback inverse.
+  function automatic matrix_buffer_t function_state_matrix_output(
+    input logic [CONTROL_SIZE-1:0] size_c_i_in,  // Active extent of I for operand C.
+    input logic [CONTROL_SIZE-1:0] size_c_j_in,  // Active extent of J for operand C.
+    input logic [CONTROL_SIZE-1:0] size_d_i_in,  // Active extent of I for operand D.
+    input logic [CONTROL_SIZE-1:0] size_d_j_in,  // Active extent of J for operand D.
+    input logic [CONTROL_SIZE-1:0] size_k_i_in,  // Active extent of I for operand K.
+    input logic [CONTROL_SIZE-1:0] size_k_j_in,  // Active extent of J for operand K.
+    input matrix_buffer_t matrix_data_c_input,  // Packed C matrix.
+    input matrix_buffer_t matrix_data_d_input,  // Packed D matrix.
+    input matrix_buffer_t matrix_data_k_input);
+    // Identity and intermediate matrices for closing the feedback loop.
+    matrix_buffer_t matrix_identity;
+    matrix_buffer_t matrix_product;
+    matrix_buffer_t matrix_adder;
+    matrix_buffer_t matrix_inverse;
+    matrix_buffer_t matrix_c_output;
 
     // c = inv(I+D·K)·C
 
-    MATRIX_IDENTITY = function_matrix_identity(SIZE_D_I_IN);
+    matrix_identity = function_matrix_identity(size_d_i_in);
 
-    matrix_product  = function_matrix_product(SIZE_D_I_IN, SIZE_D_J_IN, SIZE_K_I_IN, SIZE_K_J_IN, matrix_data_d_input, matrix_data_k_input);
+    matrix_product = function_matrix_product(size_d_i_in, size_d_j_in, size_k_i_in, size_k_j_in, matrix_data_d_input,
+                                             matrix_data_k_input);
 
-    matrix_adder    = function_matrix_float_adder(1'b0, SIZE_D_I_IN, SIZE_K_J_IN, MATRIX_IDENTITY, matrix_product);
+    matrix_adder = function_matrix_float_adder(1'b0, size_d_i_in, size_k_j_in, matrix_identity, matrix_product);
 
-    matrix_inverse  = function_matrix_inverse(SIZE_D_I_IN, SIZE_K_J_IN, matrix_adder);
+    matrix_inverse = function_matrix_inverse(size_d_i_in, size_k_j_in, matrix_adder);
 
-    matrix_c_output = function_matrix_product(SIZE_K_J_IN, SIZE_D_I_IN, SIZE_C_I_IN, SIZE_C_J_IN, matrix_inverse, matrix_data_c_input);
+    matrix_c_output =
+      function_matrix_product(size_k_j_in, size_d_i_in, size_c_i_in, size_c_j_in, matrix_inverse, matrix_data_c_input);
 
     return matrix_c_output;
 
   endfunction
 
-  function automatic matrix_buffer function_state_matrix_feedforward(input logic [CONTROL_SIZE-1:0] SIZE_D_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_D_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_K_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_K_J_IN,
-                                                                     input matrix_buffer matrix_data_d_input, input matrix_buffer matrix_data_k_input);
-    matrix_buffer MATRIX_IDENTITY;
-    matrix_buffer matrix_product;
-    matrix_buffer matrix_adder;
-    matrix_buffer matrix_inverse;
-    matrix_buffer matrix_d_output;
+  // Transform the direct input contribution through the feedback inverse.
+  function automatic matrix_buffer_t function_state_matrix_feedforward(
+    input logic [CONTROL_SIZE-1:0] size_d_i_in,  // Active extent of I for operand D.
+    input logic [CONTROL_SIZE-1:0] size_d_j_in,  // Active extent of J for operand D.
+    input logic [CONTROL_SIZE-1:0] size_k_i_in,  // Active extent of I for operand K.
+    input logic [CONTROL_SIZE-1:0] size_k_j_in,  // Active extent of J for operand K.
+    input matrix_buffer_t matrix_data_d_input,  // Packed D matrix.
+    input matrix_buffer_t matrix_data_k_input);
+    // Identity and intermediate matrices for closing the feedback loop.
+    matrix_buffer_t matrix_identity;
+    matrix_buffer_t matrix_product;
+    matrix_buffer_t matrix_adder;
+    matrix_buffer_t matrix_inverse;
+    matrix_buffer_t matrix_d_output;
 
     // d = inv(I+D·K)·D
 
-    MATRIX_IDENTITY = function_matrix_identity(SIZE_D_I_IN);
+    matrix_identity = function_matrix_identity(size_d_i_in);
 
-    matrix_product  = function_matrix_product(SIZE_D_I_IN, SIZE_D_J_IN, SIZE_K_I_IN, SIZE_K_J_IN, matrix_data_d_input, matrix_data_k_input);
+    matrix_product = function_matrix_product(size_d_i_in, size_d_j_in, size_k_i_in, size_k_j_in, matrix_data_d_input,
+                                             matrix_data_k_input);
 
-    matrix_adder    = function_matrix_float_adder(1'b0, SIZE_D_I_IN, SIZE_K_J_IN, MATRIX_IDENTITY, matrix_product);
+    matrix_adder = function_matrix_float_adder(1'b0, size_d_i_in, size_k_j_in, matrix_identity, matrix_product);
 
-    matrix_inverse  = function_matrix_inverse(SIZE_D_I_IN, SIZE_K_J_IN, matrix_adder);
+    matrix_inverse = function_matrix_inverse(size_d_i_in, size_k_j_in, matrix_adder);
 
-    matrix_d_output = function_matrix_product(SIZE_K_J_IN, SIZE_D_I_IN, SIZE_D_I_IN, SIZE_D_J_IN, matrix_inverse, matrix_data_d_input);
+    matrix_d_output =
+      function_matrix_product(size_k_j_in, size_d_i_in, size_d_i_in, size_d_j_in, matrix_inverse, matrix_data_d_input);
 
     return matrix_d_output;
 
   endfunction
 
-  function automatic vector_buffer function_state_vector_output(input logic [CONTROL_SIZE-1:0] LENGTH_K_IN, input logic [CONTROL_SIZE-1:0] SIZE_A_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_A_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_B_I_IN,
-                                                                input logic [CONTROL_SIZE-1:0] SIZE_B_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_C_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_C_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_D_I_IN,
-                                                                input logic [CONTROL_SIZE-1:0] SIZE_D_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_K_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_K_J_IN, input matrix_buffer matrix_data_a_input,
-                                                                input matrix_buffer matrix_data_b_input, input matrix_buffer matrix_data_c_input, input matrix_buffer matrix_data_d_input, input matrix_buffer matrix_data_k_input,
-                                                                input vector_buffer vector_data_u_input);
-    matrix_buffer matrix_data_a_int;
-    matrix_buffer matrix_data_b_int;
-    matrix_buffer matrix_data_c_int;
-    matrix_buffer matrix_data_d_int;
-    matrix_buffer matrix_exponent;
-    matrix_buffer matrix_first_product;
-    matrix_buffer matrix_second_product;
-    vector_buffer vector_product;
-    vector_buffer data_summation_int;
-    vector_buffer vector_y_output;
+  // Evaluate the output from the state response and direct input term.
+  function automatic vector_buffer_t function_state_vector_output(
+    input logic [CONTROL_SIZE-1:0] length_k_in,  // Sample spacing along K.
+    input logic [CONTROL_SIZE-1:0] size_a_i_in,  // Active extent of I for operand A.
+    input logic [CONTROL_SIZE-1:0] size_a_j_in,  // Active extent of J for operand A.
+    input logic [CONTROL_SIZE-1:0] size_b_i_in,  // Active extent of I for operand B.
+    input logic [CONTROL_SIZE-1:0] size_b_j_in,  // Active extent of J for operand B.
+    input logic [CONTROL_SIZE-1:0] size_c_i_in,  // Active extent of I for operand C.
+    input logic [CONTROL_SIZE-1:0] size_c_j_in,  // Active extent of J for operand C.
+    input logic [CONTROL_SIZE-1:0] size_d_i_in,  // Active extent of I for operand D.
+    input logic [CONTROL_SIZE-1:0] size_d_j_in,  // Active extent of J for operand D.
+    input logic [CONTROL_SIZE-1:0] size_k_i_in,  // Active extent of I for operand K.
+    input logic [CONTROL_SIZE-1:0] size_k_j_in,  // Active extent of J for operand K.
+    input matrix_buffer_t matrix_data_a_input,  // State transition matrix.
+    input matrix_buffer_t matrix_data_b_input,  // Input matrix of the state equation.
+    input matrix_buffer_t matrix_data_c_input,  // Packed C matrix.
+    input matrix_buffer_t matrix_data_d_input,  // Packed D matrix.
+    input matrix_buffer_t matrix_data_k_input,  // Packed K matrix.
+    input vector_buffer_t vector_data_u_input);
+    // State-space coefficients and partial responses.
+    matrix_buffer_t matrix_data_a_int;
+    matrix_buffer_t matrix_data_b_int;
+    matrix_buffer_t matrix_data_c_int;
+    matrix_buffer_t matrix_data_d_int;
+    matrix_buffer_t matrix_exponent;
+    matrix_buffer_t matrix_first_product;
+    matrix_buffer_t matrix_second_product;
+    vector_buffer_t vector_product;
+    vector_buffer_t data_summation_int;
+    vector_buffer_t vector_y_output;
 
     // x(k+1) = A·x(k) + B·u(k)
     // y(k) = C·x(k) + D·u(k)
 
-    matrix_data_a_int = function_state_matrix_state(SIZE_A_I_IN, SIZE_A_J_IN, SIZE_B_I_IN, SIZE_B_J_IN, SIZE_C_I_IN, SIZE_C_J_IN, SIZE_D_I_IN, SIZE_D_J_IN, SIZE_K_I_IN, SIZE_K_J_IN, matrix_data_a_input, matrix_data_b_input, matrix_data_c_input,
-                                                    matrix_data_d_input, matrix_data_k_input);
+    matrix_data_a_int = function_state_matrix_state(
+      size_a_i_in,
+      size_a_j_in,
+      size_b_i_in,
+      size_b_j_in,
+      size_c_i_in,
+      size_c_j_in,
+      size_d_i_in,
+      size_d_j_in,
+      size_k_i_in,
+      size_k_j_in,
+      matrix_data_a_input,
+      matrix_data_b_input,
+      matrix_data_c_input,
+      matrix_data_d_input,
+      matrix_data_k_input
+    );
 
-    matrix_data_b_int = function_state_matrix_input(SIZE_B_I_IN, SIZE_B_J_IN, SIZE_D_I_IN, SIZE_D_J_IN, SIZE_K_I_IN, SIZE_K_J_IN, matrix_data_b_input, matrix_data_d_input, matrix_data_k_input);
+    matrix_data_b_int = function_state_matrix_input(
+      size_b_i_in,
+      size_b_j_in,
+      size_d_i_in,
+      size_d_j_in,
+      size_k_i_in,
+      size_k_j_in,
+      matrix_data_b_input,
+      matrix_data_d_input,
+      matrix_data_k_input
+    );
 
-    matrix_data_c_int = function_state_matrix_output(SIZE_C_I_IN, SIZE_C_J_IN, SIZE_D_I_IN, SIZE_D_J_IN, SIZE_K_I_IN, SIZE_K_J_IN, matrix_data_c_input, matrix_data_d_input, matrix_data_k_input);
+    matrix_data_c_int = function_state_matrix_output(
+      size_c_i_in,
+      size_c_j_in,
+      size_d_i_in,
+      size_d_j_in,
+      size_k_i_in,
+      size_k_j_in,
+      matrix_data_c_input,
+      matrix_data_d_input,
+      matrix_data_k_input
+    );
 
-    matrix_data_d_int = function_state_matrix_feedforward(SIZE_D_I_IN, SIZE_D_J_IN, SIZE_K_I_IN, SIZE_K_J_IN, matrix_data_d_input, matrix_data_k_input);
+    matrix_data_d_int = function_state_matrix_feedforward(size_d_i_in, size_d_j_in, size_k_i_in, size_k_j_in,
+                                                          matrix_data_d_input, matrix_data_k_input);
 
     // y(k) = C·exp(A,k)·x(0) + summation(C·exp(A,k-j)·B·u(j))[j in 0 to k-1] + D·u(k)
 
     matrix_exponent = matrix_data_a_int;
 
-    for (int i = 0; i < LENGTH_K_IN; i++) begin
-      matrix_exponent = function_matrix_product(SIZE_A_I_IN, SIZE_A_J_IN, SIZE_A_I_IN, SIZE_A_J_IN, matrix_data_a_int, matrix_exponent);
+    for (int i = 0; i < length_k_in; i++) begin
+      matrix_exponent =
+        function_matrix_product(size_a_i_in, size_a_j_in, size_a_i_in, size_a_j_in, matrix_data_a_int, matrix_exponent);
     end
 
-    matrix_first_product = function_matrix_product(SIZE_C_I_IN, SIZE_C_J_IN, SIZE_A_I_IN, SIZE_A_J_IN, matrix_data_c_int, matrix_exponent);
+    matrix_first_product =
+      function_matrix_product(size_c_i_in, size_c_j_in, size_a_i_in, size_a_j_in, matrix_data_c_int, matrix_exponent);
 
-    vector_product       = function_matrix_vector_product(SIZE_C_I_IN, SIZE_A_J_IN, SIZE_A_J_IN, matrix_first_product, INITIAL_X);
+    vector_product =
+      function_matrix_vector_product(size_c_i_in, size_a_j_in, size_a_j_in, matrix_first_product, INITIAL_X);
 
     // Initial Summation
-    data_summation_int   = vector_product;
+    data_summation_int = vector_product;
 
     // Summation
-    for (int j = 0; j < LENGTH_K_IN; j++) begin
+    for (int j = 0; j < length_k_in; j++) begin
 
       matrix_exponent = matrix_data_a_int;
 
-      for (int i = 0; i <= int'(LENGTH_K_IN) - j; i++) begin
-        matrix_exponent = function_matrix_product(SIZE_A_I_IN, SIZE_A_J_IN, SIZE_A_I_IN, SIZE_A_J_IN, matrix_data_a_int, matrix_exponent);
+      for (int i = 0; i <= int'(length_k_in) - j; i++) begin
+        matrix_exponent = function_matrix_product(size_a_i_in, size_a_j_in, size_a_i_in, size_a_j_in, matrix_data_a_int,
+                                                  matrix_exponent);
       end
 
-      matrix_first_product  = function_matrix_product(SIZE_C_I_IN, SIZE_C_J_IN, SIZE_A_I_IN, SIZE_A_J_IN, matrix_data_c_int, matrix_exponent);
+      matrix_first_product =
+        function_matrix_product(size_c_i_in, size_c_j_in, size_a_i_in, size_a_j_in, matrix_data_c_int, matrix_exponent);
 
-      matrix_second_product = function_matrix_product(SIZE_C_I_IN, SIZE_A_J_IN, SIZE_B_I_IN, SIZE_B_J_IN, matrix_first_product, matrix_data_b_int);
+      matrix_second_product = function_matrix_product(size_c_i_in, size_a_j_in, size_b_i_in, size_b_j_in,
+                                                      matrix_first_product, matrix_data_b_int);
 
-      vector_product        = function_matrix_vector_product(SIZE_C_I_IN, SIZE_A_J_IN, SIZE_A_J_IN, matrix_second_product, vector_data_u_input);
+      vector_product = function_matrix_vector_product(size_c_i_in, size_a_j_in, size_a_j_in, matrix_second_product,
+                                                      vector_data_u_input);
 
-      data_summation_int    = function_vector_float_adder(1'b0, SIZE_A_J_IN, data_summation_int, vector_product);
+      data_summation_int = function_vector_float_adder(1'b0, size_a_j_in, data_summation_int, vector_product);
 
     end
 
-    vector_product  = function_matrix_vector_product(SIZE_D_I_IN, SIZE_D_J_IN, SIZE_D_J_IN, matrix_data_d_int, vector_data_u_input);
+    vector_product =
+      function_matrix_vector_product(size_d_i_in, size_d_j_in, size_d_j_in, matrix_data_d_int, vector_data_u_input);
 
-    vector_y_output = function_vector_float_adder(1'b0, SIZE_A_J_IN, data_summation_int, vector_product);
+    vector_y_output = function_vector_float_adder(1'b0, size_a_j_in, data_summation_int, vector_product);
 
     return vector_y_output;
 
   endfunction
 
-  function automatic vector_buffer function_state_vector_state(input logic [CONTROL_SIZE-1:0] LENGTH_K_IN, input logic [CONTROL_SIZE-1:0] SIZE_A_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_A_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_B_I_IN,
-                                                               input logic [CONTROL_SIZE-1:0] SIZE_B_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_C_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_C_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_D_I_IN,
-                                                               input logic [CONTROL_SIZE-1:0] SIZE_D_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_K_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_K_J_IN, input matrix_buffer matrix_data_a_input,
-                                                               input matrix_buffer matrix_data_b_input, input matrix_buffer matrix_data_c_input, input matrix_buffer matrix_data_d_input, input matrix_buffer matrix_data_k_input,
-                                                               input vector_buffer vector_data_u_input);
-    matrix_buffer matrix_data_a_int;
-    matrix_buffer matrix_data_b_int;
-    matrix_buffer matrix_data_c_int;
-    matrix_buffer matrix_data_d_int;
-    matrix_buffer matrix_exponent;
-    matrix_buffer matrix_product;
-    vector_buffer vector_product;
-    vector_buffer vector_x_output;
+  // Propagate the initial condition and accumulate input contributions.
+  function automatic vector_buffer_t function_state_vector_state(
+    input logic [CONTROL_SIZE-1:0] length_k_in,  // Sample spacing along K.
+    input logic [CONTROL_SIZE-1:0] size_a_i_in,  // Active extent of I for operand A.
+    input logic [CONTROL_SIZE-1:0] size_a_j_in,  // Active extent of J for operand A.
+    input logic [CONTROL_SIZE-1:0] size_b_i_in,  // Active extent of I for operand B.
+    input logic [CONTROL_SIZE-1:0] size_b_j_in,  // Active extent of J for operand B.
+    input logic [CONTROL_SIZE-1:0] size_c_i_in,  // Active extent of I for operand C.
+    input logic [CONTROL_SIZE-1:0] size_c_j_in,  // Active extent of J for operand C.
+    input logic [CONTROL_SIZE-1:0] size_d_i_in,  // Active extent of I for operand D.
+    input logic [CONTROL_SIZE-1:0] size_d_j_in,  // Active extent of J for operand D.
+    input logic [CONTROL_SIZE-1:0] size_k_i_in,  // Active extent of I for operand K.
+    input logic [CONTROL_SIZE-1:0] size_k_j_in,  // Active extent of J for operand K.
+    input matrix_buffer_t matrix_data_a_input,  // State transition matrix.
+    input matrix_buffer_t matrix_data_b_input,  // Input matrix of the state equation.
+    input matrix_buffer_t matrix_data_c_input,  // Packed C matrix.
+    input matrix_buffer_t matrix_data_d_input,  // Packed D matrix.
+    input matrix_buffer_t matrix_data_k_input,  // Packed K matrix.
+    input vector_buffer_t vector_data_u_input);
+    // State-space coefficients and partial responses.
+    matrix_buffer_t matrix_data_a_int;
+    matrix_buffer_t matrix_data_b_int;
+    matrix_buffer_t matrix_data_c_int;
+    matrix_buffer_t matrix_data_d_int;
+    matrix_buffer_t matrix_exponent;
+    matrix_buffer_t matrix_product;
+    vector_buffer_t vector_product;
+    vector_buffer_t vector_x_output;
 
     // x(k+1) = A·x(k) + B·u(k)
     // y(k) = C·x(k) + D·u(k)
 
-    matrix_data_a_int = function_state_matrix_state(SIZE_A_I_IN, SIZE_A_J_IN, SIZE_B_I_IN, SIZE_B_J_IN, SIZE_C_I_IN, SIZE_C_J_IN, SIZE_D_I_IN, SIZE_D_J_IN, SIZE_K_I_IN, SIZE_K_J_IN, matrix_data_a_input, matrix_data_b_input, matrix_data_c_input,
-                                                    matrix_data_d_input, matrix_data_k_input);
+    matrix_data_a_int = function_state_matrix_state(
+      size_a_i_in,
+      size_a_j_in,
+      size_b_i_in,
+      size_b_j_in,
+      size_c_i_in,
+      size_c_j_in,
+      size_d_i_in,
+      size_d_j_in,
+      size_k_i_in,
+      size_k_j_in,
+      matrix_data_a_input,
+      matrix_data_b_input,
+      matrix_data_c_input,
+      matrix_data_d_input,
+      matrix_data_k_input
+    );
 
-    matrix_data_b_int = function_state_matrix_input(SIZE_B_I_IN, SIZE_B_J_IN, SIZE_D_I_IN, SIZE_D_J_IN, SIZE_K_I_IN, SIZE_K_J_IN, matrix_data_b_input, matrix_data_d_input, matrix_data_k_input);
+    matrix_data_b_int = function_state_matrix_input(
+      size_b_i_in,
+      size_b_j_in,
+      size_d_i_in,
+      size_d_j_in,
+      size_k_i_in,
+      size_k_j_in,
+      matrix_data_b_input,
+      matrix_data_d_input,
+      matrix_data_k_input
+    );
 
-    matrix_data_c_int = function_state_matrix_output(SIZE_C_I_IN, SIZE_C_J_IN, SIZE_D_I_IN, SIZE_D_J_IN, SIZE_K_I_IN, SIZE_K_J_IN, matrix_data_c_input, matrix_data_d_input, matrix_data_k_input);
+    matrix_data_c_int = function_state_matrix_output(
+      size_c_i_in,
+      size_c_j_in,
+      size_d_i_in,
+      size_d_j_in,
+      size_k_i_in,
+      size_k_j_in,
+      matrix_data_c_input,
+      matrix_data_d_input,
+      matrix_data_k_input
+    );
 
-    matrix_data_d_int = function_state_matrix_feedforward(SIZE_D_I_IN, SIZE_D_J_IN, SIZE_K_I_IN, SIZE_K_J_IN, matrix_data_d_input, matrix_data_k_input);
+    matrix_data_d_int = function_state_matrix_feedforward(size_d_i_in, size_d_j_in, size_k_i_in, size_k_j_in,
+                                                          matrix_data_d_input, matrix_data_k_input);
 
     // x(k) = exp(A,k)·x(0) + summation(exp(A,k-j-1)·B·u(j))[j in 0 to k-1]
 
     matrix_exponent = matrix_data_a_int;
 
-    for (int i = 0; i < LENGTH_K_IN; i++) begin
-      matrix_exponent = function_matrix_product(SIZE_A_I_IN, SIZE_A_J_IN, SIZE_A_I_IN, SIZE_A_J_IN, matrix_data_a_int, matrix_exponent);
+    for (int i = 0; i < length_k_in; i++) begin
+      matrix_exponent =
+        function_matrix_product(size_a_i_in, size_a_j_in, size_a_i_in, size_a_j_in, matrix_data_a_int, matrix_exponent);
     end
 
-    vector_product  = function_matrix_vector_product(SIZE_C_I_IN, SIZE_A_J_IN, SIZE_A_J_IN, matrix_exponent, INITIAL_X);
+    vector_product = function_matrix_vector_product(size_c_i_in, size_a_j_in, size_a_j_in, matrix_exponent, INITIAL_X);
 
     // Initial Summation
     vector_x_output = vector_product;
 
     // Summation
-    for (int j = 0; j < LENGTH_K_IN; j++) begin
+    for (int j = 0; j < length_k_in; j++) begin
 
       matrix_exponent = matrix_data_a_int;
 
-      for (int i = 0; i <= int'(LENGTH_K_IN) - j; i++) begin
-        matrix_exponent = function_matrix_product(SIZE_A_I_IN, SIZE_A_J_IN, SIZE_A_I_IN, SIZE_A_J_IN, matrix_data_a_int, matrix_exponent);
+      for (int i = 0; i <= int'(length_k_in) - j; i++) begin
+        matrix_exponent = function_matrix_product(size_a_i_in, size_a_j_in, size_a_i_in, size_a_j_in, matrix_data_a_int,
+                                                  matrix_exponent);
       end
 
-      matrix_product  = function_matrix_product(SIZE_A_I_IN, SIZE_A_J_IN, SIZE_B_I_IN, SIZE_B_J_IN, matrix_exponent, matrix_data_b_int);
+      matrix_product =
+        function_matrix_product(size_a_i_in, size_a_j_in, size_b_i_in, size_b_j_in, matrix_exponent, matrix_data_b_int);
 
-      vector_product  = function_matrix_vector_product(SIZE_A_I_IN, SIZE_B_J_IN, SIZE_B_J_IN, matrix_product, vector_data_u_input);
+      vector_product =
+        function_matrix_vector_product(size_a_i_in, size_b_j_in, size_b_j_in, matrix_product, vector_data_u_input);
 
-      vector_x_output = function_vector_float_adder(1'b0, SIZE_A_J_IN, vector_x_output, vector_product);
+      vector_x_output = function_vector_float_adder(1'b0, size_a_j_in, vector_x_output, vector_product);
 
     end
 
@@ -313,12 +484,27 @@ package model_state_verilog_pkg;
 
   endfunction
 
-  function automatic vector_buffer function_state_top(input logic [CONTROL_SIZE-1:0] LENGTH_K_IN, input logic [CONTROL_SIZE-1:0] SIZE_A_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_A_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_B_I_IN,
-                                                      input logic [CONTROL_SIZE-1:0] SIZE_B_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_C_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_C_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_D_I_IN,
-                                                      input logic [CONTROL_SIZE-1:0] SIZE_D_J_IN, input logic [CONTROL_SIZE-1:0] SIZE_K_I_IN, input logic [CONTROL_SIZE-1:0] SIZE_K_J_IN, input matrix_buffer matrix_data_a_input,
-                                                      input matrix_buffer matrix_data_b_input, input matrix_buffer matrix_data_c_input, input matrix_buffer matrix_data_d_input, input matrix_buffer matrix_data_k_input,
-                                                      input vector_buffer vector_data_u_input);
-    vector_buffer vector_y_output;
+  // Evaluate the state-space model from its initial condition.
+  function automatic vector_buffer_t function_state_top(
+    input logic [CONTROL_SIZE-1:0] length_k_in,  // Sample spacing along K.
+    input logic [CONTROL_SIZE-1:0] size_a_i_in,  // Active extent of I for operand A.
+    input logic [CONTROL_SIZE-1:0] size_a_j_in,  // Active extent of J for operand A.
+    input logic [CONTROL_SIZE-1:0] size_b_i_in,  // Active extent of I for operand B.
+    input logic [CONTROL_SIZE-1:0] size_b_j_in,  // Active extent of J for operand B.
+    input logic [CONTROL_SIZE-1:0] size_c_i_in,  // Active extent of I for operand C.
+    input logic [CONTROL_SIZE-1:0] size_c_j_in,  // Active extent of J for operand C.
+    input logic [CONTROL_SIZE-1:0] size_d_i_in,  // Active extent of I for operand D.
+    input logic [CONTROL_SIZE-1:0] size_d_j_in,  // Active extent of J for operand D.
+    input logic [CONTROL_SIZE-1:0] size_k_i_in,  // Active extent of I for operand K.
+    input logic [CONTROL_SIZE-1:0] size_k_j_in,  // Active extent of J for operand K.
+    input matrix_buffer_t matrix_data_a_input,  // State transition matrix.
+    input matrix_buffer_t matrix_data_b_input,  // Input matrix of the state equation.
+    input matrix_buffer_t matrix_data_c_input,  // Packed C matrix.
+    input matrix_buffer_t matrix_data_d_input,  // Packed D matrix.
+    input matrix_buffer_t matrix_data_k_input,  // Packed K matrix.
+    input vector_buffer_t vector_data_u_input);
+    // Retain the vector result in the packed data representation.
+    vector_buffer_t vector_y_output;
 
     // x(k+1) = A·x(k) + B·u(k)
     // y(k) = C·x(k) + D·u(k)
@@ -329,17 +515,17 @@ package model_state_verilog_pkg;
     // SIZE: A[N,N]; B[N,P]; C[Q,N]; D[Q,P]; K[P,P]; x[N,1]; y[Q,1]; u[P,1];
 
     vector_y_output = function_state_vector_output(
-      LENGTH_K_IN,
-      SIZE_A_I_IN,
-      SIZE_A_J_IN,
-      SIZE_B_I_IN,
-      SIZE_B_J_IN,
-      SIZE_C_I_IN,
-      SIZE_C_J_IN,
-      SIZE_D_I_IN,
-      SIZE_D_J_IN,
-      SIZE_K_I_IN,
-      SIZE_K_J_IN,
+      length_k_in,
+      size_a_i_in,
+      size_a_j_in,
+      size_b_i_in,
+      size_b_j_in,
+      size_c_i_in,
+      size_c_j_in,
+      size_d_i_in,
+      size_d_j_in,
+      size_k_i_in,
+      size_k_j_in,
       matrix_data_a_input,
       matrix_data_b_input,
       matrix_data_c_input,
@@ -352,4 +538,4 @@ package model_state_verilog_pkg;
 
   endfunction
 
-endpackage
+endpackage : model_state_verilog_pkg

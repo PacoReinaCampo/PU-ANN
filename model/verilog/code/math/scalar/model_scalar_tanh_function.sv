@@ -37,19 +37,22 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Evaluate the tanh function on scalar inputs.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
 module model_scalar_tanh_function #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
+  // Rising-edge clock and active-low reset.
   input CLK,
   input RST,
 
-  // CONTROL
+  // START requests an operation and READY indicates completion.
   input      START,
   output reg READY,
 
-  // DATA
+  // Input operands and corresponding result word.
   input      [DATA_SIZE-1:0] DATA_IN,
   output reg [DATA_SIZE-1:0] DATA_OUT
 );
@@ -61,21 +64,18 @@ module model_scalar_tanh_function #(
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
+  // State encoding for the tanh sequencer.
   typedef enum logic [0:0] {
-    STARTER_STATE,
-    ENDER_STATE
-  } tanh_ctrl_fsm;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
+    STATE_STARTER,
+    STATE_ENDER
+  } tanh_ctrl_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
   // Finite State Machine
-  tanh_ctrl_fsm tanh_ctrl_fsm_int;
+  tanh_ctrl_fsm_t tanh_ctrl_fsm_int;
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
@@ -83,47 +83,47 @@ module model_scalar_tanh_function #(
 
   // DATA_OUT = tanh(DATA_IN)
 
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  always @(posedge CLK or negedge RST) begin : p_control
     if (RST == 1'b0) begin
-      tanh_ctrl_fsm_int <= STARTER_STATE;
+      tanh_ctrl_fsm_int <= STATE_STARTER;
 
       // Data Outputs
       DATA_OUT <= ZERO_DATA;
 
       // Control Outputs
-      READY    <= 1'b0;
+      READY <= 1'b0;
 
     end else begin
 
       case (tanh_ctrl_fsm_int)
-        STARTER_STATE: begin
+        STATE_STARTER: begin
           // Control Outputs
           READY <= 1'b0;
 
           if (START == 1'b1) begin
             // FSM Control
-            tanh_ctrl_fsm_int <= ENDER_STATE;
+            tanh_ctrl_fsm_int <= STATE_ENDER;
           end
 
         end
-        ENDER_STATE: begin
+        STATE_ENDER: begin
 
           // Data Outputs
-          DATA_OUT          <= function_scalar_tanh(DATA_IN);
+          DATA_OUT <= function_scalar_tanh(DATA_IN);
 
           // Control Outputs
-          READY             <= 1'b1;
+          READY <= 1'b1;
 
           // FSM Control
-          tanh_ctrl_fsm_int <= STARTER_STATE;
+          tanh_ctrl_fsm_int <= STATE_STARTER;
 
         end
         default: begin
           // FSM Control
-          tanh_ctrl_fsm_int <= STARTER_STATE;
+          tanh_ctrl_fsm_int <= STATE_STARTER;
         end
       endcase
     end
   end
 
-endmodule
+endmodule : model_scalar_tanh_function

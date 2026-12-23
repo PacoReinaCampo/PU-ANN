@@ -37,10 +37,11 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Collect the state definitions used by the controller design units.
 package accelerator_state_verilog_pkg;
 
   import accelerator_arithmetic_verilog_pkg::*;
   import accelerator_math_verilog_pkg::*;
 
   // Component interfaces are declared on the SystemVerilog modules.
-endpackage
+endpackage : accelerator_state_verilog_pkg

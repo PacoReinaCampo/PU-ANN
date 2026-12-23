@@ -37,12 +37,12 @@
 --------------------------------------------------------------------------------
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.accelerator_arithmetic_vhdl_pkg.all;
+  use work.accelerator_math_vhdl_pkg.all;
 
-use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_math_vhdl_pkg.all;
-
+-- Declare the algebra test data and stimulus interface.
 package accelerator_algebra_pkg is
 
   ------------------------------------------------------------------------------
@@ -53,133 +53,146 @@ package accelerator_algebra_pkg is
   constant CONTROL_T_SIZE : integer := 3;
 
   ------------------------------------------------------------------------------
-  -- Signals
-  ------------------------------------------------------------------------------
-
-  signal MONITOR_TEST : string(70 downto 1) := "                                                                      ";
-  signal MONITOR_CASE : string(70 downto 1) := "                                                                      ";
-
-  ------------------------------------------------------------------------------
   -- Constants
   ------------------------------------------------------------------------------
 
   -- SYSTEM-SIZE
-  constant X : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- x in 0 to X-1
-  constant Y : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- y in 0 to Y-1
-  constant N : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- j in 0 to N-1
-  constant W : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- k in 0 to W-1
-  constant L : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- l in 0 to L-1
-  constant R : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- i in 0 to R-1
+  constant X : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- x in 0 to X-1
+  constant Y : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- y in 0 to Y-1
+  constant N : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- j in 0 to N-1
+  constant W : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- k in 0 to W-1
+  constant L : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- l in 0 to L-1
+  constant R : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- i in 0 to R-1
 
   -- FLOATS
-  constant FLOAT_P_ZERO  : std_logic_vector(DATA_SIZE-1 downto 0) := X"0000000000000000";
-  constant FLOAT_P_ONE   : std_logic_vector(DATA_SIZE-1 downto 0) := X"3FF199999999999A";
-  constant FLOAT_P_TWO   : std_logic_vector(DATA_SIZE-1 downto 0) := X"400199999999999A";
-  constant FLOAT_P_THREE : std_logic_vector(DATA_SIZE-1 downto 0) := X"400A666666666666";
-  constant FLOAT_P_FOUR  : std_logic_vector(DATA_SIZE-1 downto 0) := X"401199999999999A";
-  constant FLOAT_P_FIVE  : std_logic_vector(DATA_SIZE-1 downto 0) := X"4016000000000000";
-  constant FLOAT_P_SIX   : std_logic_vector(DATA_SIZE-1 downto 0) := X"401A666666666666";
-  constant FLOAT_P_SEVEN : std_logic_vector(DATA_SIZE-1 downto 0) := X"401ECCCCCCCCCCCD";
-  constant FLOAT_P_EIGHT : std_logic_vector(DATA_SIZE-1 downto 0) := X"402199999999999A";
-  constant FLOAT_P_NINE  : std_logic_vector(DATA_SIZE-1 downto 0) := X"4023CCCCCCCCCCCD";
-  constant FLOAT_P_INF   : std_logic_vector(DATA_SIZE-1 downto 0) := X"7FF0000000000000";
+  -- Encode positive test values as bit patterns.
+  constant FLOAT_P_ZERO  : std_logic_vector(DATA_SIZE - 1 downto 0) := X"0000000000000000";
+  constant FLOAT_P_ONE   : std_logic_vector(DATA_SIZE - 1 downto 0) := X"3FF199999999999A";
+  constant FLOAT_P_TWO   : std_logic_vector(DATA_SIZE - 1 downto 0) := X"400199999999999A";
+  constant FLOAT_P_THREE : std_logic_vector(DATA_SIZE - 1 downto 0) := X"400A666666666666";
+  constant FLOAT_P_FOUR  : std_logic_vector(DATA_SIZE - 1 downto 0) := X"401199999999999A";
+  constant FLOAT_P_FIVE  : std_logic_vector(DATA_SIZE - 1 downto 0) := X"4016000000000000";
+  constant FLOAT_P_SIX   : std_logic_vector(DATA_SIZE - 1 downto 0) := X"401A666666666666";
+  constant FLOAT_P_SEVEN : std_logic_vector(DATA_SIZE - 1 downto 0) := X"401ECCCCCCCCCCCD";
+  constant FLOAT_P_EIGHT : std_logic_vector(DATA_SIZE - 1 downto 0) := X"402199999999999A";
+  constant FLOAT_P_NINE  : std_logic_vector(DATA_SIZE - 1 downto 0) := X"4023CCCCCCCCCCCD";
+  constant FLOAT_P_INF   : std_logic_vector(DATA_SIZE - 1 downto 0) := X"7FF0000000000000";
 
-  constant FLOAT_N_ZERO  : std_logic_vector(DATA_SIZE-1 downto 0) := X"8000000000000000";
-  constant FLOAT_N_ONE   : std_logic_vector(DATA_SIZE-1 downto 0) := X"BFF199999999999A";
-  constant FLOAT_N_TWO   : std_logic_vector(DATA_SIZE-1 downto 0) := X"C00199999999999A";
-  constant FLOAT_N_THREE : std_logic_vector(DATA_SIZE-1 downto 0) := X"C00A666666666666";
-  constant FLOAT_N_FOUR  : std_logic_vector(DATA_SIZE-1 downto 0) := X"C01199999999999A";
-  constant FLOAT_N_FIVE  : std_logic_vector(DATA_SIZE-1 downto 0) := X"C016000000000000";
-  constant FLOAT_N_SIX   : std_logic_vector(DATA_SIZE-1 downto 0) := X"C01A666666666666";
-  constant FLOAT_N_SEVEN : std_logic_vector(DATA_SIZE-1 downto 0) := X"C01ECCCCCCCCCCCD";
-  constant FLOAT_N_EIGHT : std_logic_vector(DATA_SIZE-1 downto 0) := X"C02199999999999A";
-  constant FLOAT_N_NINE  : std_logic_vector(DATA_SIZE-1 downto 0) := X"C023CCCCCCCCCCCD";
-  constant FLOAT_N_INF   : std_logic_vector(DATA_SIZE-1 downto 0) := X"FFF0000000000000";
+  -- Encode negative test values as bit patterns.
+  constant FLOAT_N_ZERO  : std_logic_vector(DATA_SIZE - 1 downto 0) := X"8000000000000000";
+  constant FLOAT_N_ONE   : std_logic_vector(DATA_SIZE - 1 downto 0) := X"BFF199999999999A";
+  constant FLOAT_N_TWO   : std_logic_vector(DATA_SIZE - 1 downto 0) := X"C00199999999999A";
+  constant FLOAT_N_THREE : std_logic_vector(DATA_SIZE - 1 downto 0) := X"C00A666666666666";
+  constant FLOAT_N_FOUR  : std_logic_vector(DATA_SIZE - 1 downto 0) := X"C01199999999999A";
+  constant FLOAT_N_FIVE  : std_logic_vector(DATA_SIZE - 1 downto 0) := X"C016000000000000";
+  constant FLOAT_N_SIX   : std_logic_vector(DATA_SIZE - 1 downto 0) := X"C01A666666666666";
+  constant FLOAT_N_SEVEN : std_logic_vector(DATA_SIZE - 1 downto 0) := X"C01ECCCCCCCCCCCD";
+  constant FLOAT_N_EIGHT : std_logic_vector(DATA_SIZE - 1 downto 0) := X"C02199999999999A";
+  constant FLOAT_N_NINE  : std_logic_vector(DATA_SIZE - 1 downto 0) := X"C023CCCCCCCCCCCD";
+  constant FLOAT_N_INF   : std_logic_vector(DATA_SIZE - 1 downto 0) := X"FFF0000000000000";
 
   -- Buffer
+  -- Provide paired tensor operands for the test cases.
   constant TENSOR_SAMPLE_A : tensor_buffer := (((FLOAT_P_TWO, FLOAT_P_ONE, FLOAT_P_THREE, FLOAT_P_FOUR), (FLOAT_P_TWO, FLOAT_P_ONE, FLOAT_P_ONE, FLOAT_P_TWO), (FLOAT_P_NINE, FLOAT_P_ONE, FLOAT_P_FOUR, FLOAT_P_TWO), (FLOAT_P_ONE, FLOAT_P_SIX, FLOAT_P_ONE, FLOAT_P_TWO)), ((FLOAT_P_FOUR, FLOAT_P_NINE, FLOAT_P_FOUR, FLOAT_P_EIGHT), (FLOAT_P_TWO, FLOAT_P_TWO, FLOAT_P_ONE, FLOAT_P_ONE), (FLOAT_P_THREE, FLOAT_P_ONE, FLOAT_P_SIX, FLOAT_P_FIVE), (FLOAT_P_FOUR, FLOAT_P_FOUR, FLOAT_P_FIVE, FLOAT_P_EIGHT)), ((FLOAT_P_EIGHT, FLOAT_P_ONE, FLOAT_P_SIX, FLOAT_P_TWO), (FLOAT_P_EIGHT, FLOAT_P_FIVE, FLOAT_P_SIX, FLOAT_P_TWO), (FLOAT_P_NINE, FLOAT_P_ONE, FLOAT_P_FIVE, FLOAT_P_NINE), (FLOAT_P_ONE, FLOAT_P_FOUR, FLOAT_P_ONE, FLOAT_P_FOUR)), ((FLOAT_P_ONE, FLOAT_P_THREE, FLOAT_P_ONE, FLOAT_P_TWO), (FLOAT_P_EIGHT, FLOAT_P_FOUR, FLOAT_P_ONE, FLOAT_P_EIGHT), (FLOAT_P_FIVE, FLOAT_P_EIGHT, FLOAT_P_THREE, FLOAT_P_FOUR), (FLOAT_P_ONE, FLOAT_P_FOUR, FLOAT_N_THREE, FLOAT_P_EIGHT)));
   constant TENSOR_SAMPLE_B : tensor_buffer := (((FLOAT_P_TWO, FLOAT_P_FIVE, FLOAT_P_THREE, FLOAT_P_ONE), (FLOAT_P_ONE, FLOAT_P_FOUR, FLOAT_P_ONE, FLOAT_P_FOUR), (FLOAT_P_TWO, FLOAT_P_FOUR, FLOAT_P_NINE, FLOAT_P_EIGHT), (FLOAT_P_FOUR, FLOAT_P_TWO, FLOAT_P_ONE, FLOAT_P_TWO)), ((FLOAT_P_THREE, FLOAT_P_ONE, FLOAT_P_FIVE, FLOAT_P_SIX), (FLOAT_P_FIVE, FLOAT_P_FOUR, FLOAT_P_EIGHT, FLOAT_P_FOUR), (FLOAT_P_FOUR, FLOAT_P_FIVE, FLOAT_P_FOUR, FLOAT_P_ONE), (FLOAT_P_FIVE, FLOAT_P_SIX, FLOAT_P_EIGHT, FLOAT_P_FIVE)), ((FLOAT_P_EIGHT, FLOAT_P_NINE, FLOAT_P_ONE, FLOAT_P_FIVE), (FLOAT_P_ONE, FLOAT_P_TWO, FLOAT_P_SIX, FLOAT_P_ONE), (FLOAT_P_NINE, FLOAT_P_FOUR, FLOAT_P_EIGHT, FLOAT_P_ONE), (FLOAT_P_FIVE, FLOAT_P_FOUR, FLOAT_P_EIGHT, FLOAT_P_FOUR)), ((FLOAT_P_FIVE, FLOAT_P_FOUR, FLOAT_N_NINE, FLOAT_P_ONE), (FLOAT_P_THREE, FLOAT_P_EIGHT, FLOAT_P_FOUR, FLOAT_P_FOUR), (FLOAT_P_THREE, FLOAT_P_six, FLOAT_P_FOUR, FLOAT_P_SIX), (FLOAT_P_ONE, FLOAT_P_EIGHT, FLOAT_N_ONE, FLOAT_P_EIGHT)));
 
+  -- Provide paired matrix operands for the test cases.
   constant MATRIX_SAMPLE_A : matrix_buffer := ((FLOAT_P_ONE, FLOAT_N_ONE, FLOAT_P_FOUR, FLOAT_P_ONE), (FLOAT_P_THREE, FLOAT_P_SIX, FLOAT_N_ONE, FLOAT_N_NINE), (FLOAT_P_SEVEN, FLOAT_P_FOUR, FLOAT_P_EIGHT, FLOAT_P_FOUR), (FLOAT_P_FIVE, FLOAT_P_SIX, FLOAT_P_THREE, FLOAT_P_NINE));
   constant MATRIX_SAMPLE_B : matrix_buffer := ((FLOAT_P_ONE, FLOAT_P_TWO, FLOAT_P_SEVEN, FLOAT_P_SIX), (FLOAT_P_FOUR, FLOAT_P_NINE, FLOAT_P_TWO, FLOAT_P_ONE), (FLOAT_P_ONE, FLOAT_P_FIVE, FLOAT_P_THREE, FLOAT_P_SIX), (FLOAT_P_EIGHT, FLOAT_P_FOUR, FLOAT_N_ONE, FLOAT_P_FOUR));
 
+  -- Provide paired vector operands for the test cases.
   constant VECTOR_SAMPLE_A : vector_buffer := (FLOAT_P_FOUR, FLOAT_N_ONE, FLOAT_P_SEVEN, FLOAT_N_THREE);
   constant VECTOR_SAMPLE_B : vector_buffer := (FLOAT_P_THREE, FLOAT_P_SIX, FLOAT_N_NINE, FLOAT_N_ONE);
 
-  constant SCALAR_SAMPLE_A : std_logic_vector(DATA_SIZE-1 downto 0) := FLOAT_P_NINE;
-  constant SCALAR_SAMPLE_B : std_logic_vector(DATA_SIZE-1 downto 0) := FLOAT_N_FOUR;
+  -- Provide paired scalar operands for the test cases.
+  constant SCALAR_SAMPLE_A : std_logic_vector(DATA_SIZE - 1 downto 0) := FLOAT_P_NINE;
+  constant SCALAR_SAMPLE_B : std_logic_vector(DATA_SIZE - 1 downto 0) := FLOAT_N_FOUR;
+
+  ------------------------------------------------------------------------------
+  -- Signals
+  ------------------------------------------------------------------------------
+
+  -- Expose the active test and case names in waveforms.
+  signal monitor_test : string(70 downto 1) := "                                                                      ";
+  signal monitor_case : string(70 downto 1) := "                                                                      ";
 
   -- VECTOR-FUNCTIONALITY
-  signal STIMULUS_ACCELERATOR_DOT_PRODUCT_TEST              : boolean := false;
-  signal STIMULUS_ACCELERATOR_VECTOR_CONVOLUTION_TEST       : boolean := false;
-  signal STIMULUS_ACCELERATOR_VECTOR_COSINE_SIMILARITY_TEST : boolean := false;
-  signal STIMULUS_ACCELERATOR_VECTOR_MULTIPLICATION_TEST    : boolean := false;
-  signal STIMULUS_ACCELERATOR_VECTOR_SUMMATION_TEST         : boolean := false;
-  signal STIMULUS_ACCELERATOR_VECTOR_MODULE_TEST            : boolean := false;
+  signal stimulus_accelerator_dot_product_test              : boolean := false;
+  signal stimulus_accelerator_vector_convolution_test       : boolean := false;
+  signal stimulus_accelerator_vector_cosine_similarity_test : boolean := false;
+  signal stimulus_accelerator_vector_multiplication_test    : boolean := false;
+  signal stimulus_accelerator_vector_summation_test         : boolean := false;
+  signal stimulus_accelerator_vector_module_test            : boolean := false;
 
-  signal STIMULUS_ACCELERATOR_DOT_PRODUCT_CASE_0              : boolean := false;
-  signal STIMULUS_ACCELERATOR_VECTOR_CONVOLUTION_CASE_0       : boolean := false;
-  signal STIMULUS_ACCELERATOR_VECTOR_COSINE_SIMILARITY_CASE_0 : boolean := false;
-  signal STIMULUS_ACCELERATOR_VECTOR_MULTIPLICATION_CASE_0    : boolean := false;
-  signal STIMULUS_ACCELERATOR_VECTOR_SUMMATION_CASE_0         : boolean := false;
-  signal STIMULUS_ACCELERATOR_VECTOR_MODULE_CASE_0            : boolean := false;
+  -- Enable the selected stimulus cases.
+  signal stimulus_accelerator_dot_product_case_0              : boolean := false;
+  signal stimulus_accelerator_vector_convolution_case_0       : boolean := false;
+  signal stimulus_accelerator_vector_cosine_similarity_case_0 : boolean := false;
+  signal stimulus_accelerator_vector_multiplication_case_0    : boolean := false;
+  signal stimulus_accelerator_vector_summation_case_0         : boolean := false;
+  signal stimulus_accelerator_vector_module_case_0            : boolean := false;
 
-  signal STIMULUS_ACCELERATOR_DOT_PRODUCT_CASE_1              : boolean := false;
-  signal STIMULUS_ACCELERATOR_VECTOR_CONVOLUTION_CASE_1       : boolean := false;
-  signal STIMULUS_ACCELERATOR_VECTOR_COSINE_SIMILARITY_CASE_1 : boolean := false;
-  signal STIMULUS_ACCELERATOR_VECTOR_MULTIPLICATION_CASE_1    : boolean := false;
-  signal STIMULUS_ACCELERATOR_VECTOR_SUMMATION_CASE_1         : boolean := false;
-  signal STIMULUS_ACCELERATOR_VECTOR_MODULE_CASE_1            : boolean := false;
+  -- Enable the selected stimulus cases.
+  signal stimulus_accelerator_dot_product_case_1              : boolean := false;
+  signal stimulus_accelerator_vector_convolution_case_1       : boolean := false;
+  signal stimulus_accelerator_vector_cosine_similarity_case_1 : boolean := false;
+  signal stimulus_accelerator_vector_multiplication_case_1    : boolean := false;
+  signal stimulus_accelerator_vector_summation_case_1         : boolean := false;
+  signal stimulus_accelerator_vector_module_case_1            : boolean := false;
 
   -- MATRIX-FUNCTIONALITY
-  signal STIMULUS_ACCELERATOR_MATRIX_CONVOLUTION_TEST        : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_VECTOR_CONVOLUTION_TEST : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_INVERSE_TEST            : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_MULTIPLICATION_TEST     : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_PRODUCT_TEST            : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_VECTOR_PRODUCT_TEST     : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_SUMMATION_TEST          : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_TRANSPOSE_TEST          : boolean := false;
+  signal stimulus_accelerator_matrix_convolution_test        : boolean := false;
+  signal stimulus_accelerator_matrix_vector_convolution_test : boolean := false;
+  signal stimulus_accelerator_matrix_inverse_test            : boolean := false;
+  signal stimulus_accelerator_matrix_multiplication_test     : boolean := false;
+  signal stimulus_accelerator_matrix_product_test            : boolean := false;
+  signal stimulus_accelerator_matrix_vector_product_test     : boolean := false;
+  signal stimulus_accelerator_matrix_summation_test          : boolean := false;
+  signal stimulus_accelerator_matrix_transpose_test          : boolean := false;
 
-  signal STIMULUS_ACCELERATOR_MATRIX_CONVOLUTION_CASE_0        : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_VECTOR_CONVOLUTION_CASE_0 : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_INVERSE_CASE_0            : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_MULTIPLICATION_CASE_0     : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_PRODUCT_CASE_0            : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_VECTOR_PRODUCT_CASE_0     : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_SUMMATION_CASE_0          : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_TRANSPOSE_CASE_0          : boolean := false;
+  -- Enable the selected stimulus cases.
+  signal stimulus_accelerator_matrix_convolution_case_0        : boolean := false;
+  signal stimulus_accelerator_matrix_vector_convolution_case_0 : boolean := false;
+  signal stimulus_accelerator_matrix_inverse_case_0            : boolean := false;
+  signal stimulus_accelerator_matrix_multiplication_case_0     : boolean := false;
+  signal stimulus_accelerator_matrix_product_case_0            : boolean := false;
+  signal stimulus_accelerator_matrix_vector_product_case_0     : boolean := false;
+  signal stimulus_accelerator_matrix_summation_case_0          : boolean := false;
+  signal stimulus_accelerator_matrix_transpose_case_0          : boolean := false;
 
-  signal STIMULUS_ACCELERATOR_MATRIX_CONVOLUTION_CASE_1        : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_VECTOR_CONVOLUTION_CASE_1 : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_INVERSE_CASE_1            : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_MULTIPLICATION_CASE_1     : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_PRODUCT_CASE_1            : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_VECTOR_PRODUCT_CASE_1     : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_SUMMATION_CASE_1          : boolean := false;
-  signal STIMULUS_ACCELERATOR_MATRIX_TRANSPOSE_CASE_1          : boolean := false;
+  -- Enable the selected stimulus cases.
+  signal stimulus_accelerator_matrix_convolution_case_1        : boolean := false;
+  signal stimulus_accelerator_matrix_vector_convolution_case_1 : boolean := false;
+  signal stimulus_accelerator_matrix_inverse_case_1            : boolean := false;
+  signal stimulus_accelerator_matrix_multiplication_case_1     : boolean := false;
+  signal stimulus_accelerator_matrix_product_case_1            : boolean := false;
+  signal stimulus_accelerator_matrix_vector_product_case_1     : boolean := false;
+  signal stimulus_accelerator_matrix_summation_case_1          : boolean := false;
+  signal stimulus_accelerator_matrix_transpose_case_1          : boolean := false;
 
   -- TENSOR-FUNCTIONALITY
-  signal STIMULUS_ACCELERATOR_TENSOR_CONVOLUTION_TEST        : boolean := false;
-  signal STIMULUS_ACCELERATOR_TENSOR_MATRIX_CONVOLUTION_TEST : boolean := false;
-  signal STIMULUS_ACCELERATOR_TENSOR_INVERSE_TEST            : boolean := false;
-  signal STIMULUS_ACCELERATOR_TENSOR_PRODUCT_TEST            : boolean := false;
-  signal STIMULUS_ACCELERATOR_TENSOR_MATRIX_PRODUCT_TEST     : boolean := false;
-  signal STIMULUS_ACCELERATOR_TENSOR_TRANSPOSE_TEST          : boolean := false;
+  signal stimulus_accelerator_tensor_convolution_test        : boolean := false;
+  signal stimulus_accelerator_tensor_matrix_convolution_test : boolean := false;
+  signal stimulus_accelerator_tensor_inverse_test            : boolean := false;
+  signal stimulus_accelerator_tensor_product_test            : boolean := false;
+  signal stimulus_accelerator_tensor_matrix_product_test     : boolean := false;
+  signal stimulus_accelerator_tensor_transpose_test          : boolean := false;
 
-  signal STIMULUS_ACCELERATOR_TENSOR_CONVOLUTION_CASE_0        : boolean := false;
-  signal STIMULUS_ACCELERATOR_TENSOR_MATRIX_CONVOLUTION_CASE_0 : boolean := false;
-  signal STIMULUS_ACCELERATOR_TENSOR_INVERSE_CASE_0            : boolean := false;
-  signal STIMULUS_ACCELERATOR_TENSOR_PRODUCT_CASE_0            : boolean := false;
-  signal STIMULUS_ACCELERATOR_TENSOR_MATRIX_PRODUCT_CASE_0     : boolean := false;
-  signal STIMULUS_ACCELERATOR_TENSOR_TRANSPOSE_CASE_0          : boolean := false;
+  -- Enable the selected stimulus cases.
+  signal stimulus_accelerator_tensor_convolution_case_0        : boolean := false;
+  signal stimulus_accelerator_tensor_matrix_convolution_case_0 : boolean := false;
+  signal stimulus_accelerator_tensor_inverse_case_0            : boolean := false;
+  signal stimulus_accelerator_tensor_product_case_0            : boolean := false;
+  signal stimulus_accelerator_tensor_matrix_product_case_0     : boolean := false;
+  signal stimulus_accelerator_tensor_transpose_case_0          : boolean := false;
 
-  signal STIMULUS_ACCELERATOR_TENSOR_CONVOLUTION_CASE_1        : boolean := false;
-  signal STIMULUS_ACCELERATOR_TENSOR_MATRIX_CONVOLUTION_CASE_1 : boolean := false;
-  signal STIMULUS_ACCELERATOR_TENSOR_INVERSE_CASE_1            : boolean := false;
-  signal STIMULUS_ACCELERATOR_TENSOR_PRODUCT_CASE_1            : boolean := false;
-  signal STIMULUS_ACCELERATOR_TENSOR_MATRIX_PRODUCT_CASE_1     : boolean := false;
-  signal STIMULUS_ACCELERATOR_TENSOR_TRANSPOSE_CASE_1          : boolean := false;
+  -- Enable the selected stimulus cases.
+  signal stimulus_accelerator_tensor_convolution_case_1        : boolean := false;
+  signal stimulus_accelerator_tensor_matrix_convolution_case_1 : boolean := false;
+  signal stimulus_accelerator_tensor_inverse_case_1            : boolean := false;
+  signal stimulus_accelerator_tensor_product_case_1            : boolean := false;
+  signal stimulus_accelerator_tensor_matrix_product_case_1     : boolean := false;
+  signal stimulus_accelerator_tensor_transpose_case_1          : boolean := false;
 
   ------------------------------------------------------------------------------
   -- Components
@@ -191,472 +204,571 @@ package accelerator_algebra_pkg is
       DATA_SIZE    : integer := 128;
       CONTROL_SIZE : integer := 4;
 
-      X : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- x in 0 to X-1
-      Y : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- y in 0 to Y-1
-      N : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- j in 0 to N-1
-      W : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- k in 0 to W-1
-      L : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE));  -- l in 0 to L-1
-      R : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE))  -- i in 0 to R-1
-      );
+      X : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- x in 0 to X-1
+      Y : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- y in 0 to Y-1
+      N : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- j in 0 to N-1
+      W : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- k in 0 to W-1
+      L : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE)); -- l in 0 to L-1
+      R : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(64, DATA_SIZE))  -- i in 0 to R-1
+    );
     port (
       -- GLOBAL
-      CLK : out std_logic;
-      RST : out std_logic;
+      -- Time the stimulus and reset sequence with the test clock.
+      clk : out   std_logic;
+      rst : out   std_logic;
 
       -- DOT PRODUCT
       -- CONTROL
-      DOT_PRODUCT_START : out std_logic;
-      DOT_PRODUCT_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      dot_product_start : out   std_logic;
+      dot_product_ready : in    std_logic;
 
-      DOT_PRODUCT_DATA_A_IN_ENABLE : out std_logic;
-      DOT_PRODUCT_DATA_B_IN_ENABLE : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      dot_product_data_a_in_enable : out   std_logic;
+      dot_product_data_b_in_enable : out   std_logic;
 
-      DOT_PRODUCT_DATA_OUT_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      dot_product_data_out_enable : in    std_logic;
 
       -- DATA
-      DOT_PRODUCT_LENGTH_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DOT_PRODUCT_DATA_A_IN : out std_logic_vector(DATA_SIZE-1 downto 0);
-      DOT_PRODUCT_DATA_B_IN : out std_logic_vector(DATA_SIZE-1 downto 0);
-      DOT_PRODUCT_DATA_OUT  : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      dot_product_length_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      dot_product_data_a_in : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      dot_product_data_b_in : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      dot_product_data_out  : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- VECTOR CONVOLUTION
       -- CONTROL
-      VECTOR_CONVOLUTION_START : out std_logic;
-      VECTOR_CONVOLUTION_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      vector_convolution_start : out   std_logic;
+      vector_convolution_ready : in    std_logic;
 
-      VECTOR_CONVOLUTION_DATA_A_IN_ENABLE : out std_logic;
-      VECTOR_CONVOLUTION_DATA_B_IN_ENABLE : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      vector_convolution_data_a_in_enable : out   std_logic;
+      vector_convolution_data_b_in_enable : out   std_logic;
 
-      VECTOR_CONVOLUTION_DATA_ENABLE : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      vector_convolution_data_enable : in    std_logic;
 
-      VECTOR_CONVOLUTION_DATA_OUT_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      vector_convolution_data_out_enable : in    std_logic;
 
       -- DATA
-      VECTOR_CONVOLUTION_LENGTH_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      VECTOR_CONVOLUTION_DATA_A_IN : out std_logic_vector(DATA_SIZE-1 downto 0);
-      VECTOR_CONVOLUTION_DATA_B_IN : out std_logic_vector(DATA_SIZE-1 downto 0);
-      VECTOR_CONVOLUTION_DATA_OUT  : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      vector_convolution_length_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      vector_convolution_data_a_in : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      vector_convolution_data_b_in : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      vector_convolution_data_out  : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- VECTOR COSINE_SIMILARITY
       -- CONTROL
-      VECTOR_COSINE_SIMILARITY_START : out std_logic;
-      VECTOR_COSINE_SIMILARITY_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      vector_cosine_similarity_start : out   std_logic;
+      vector_cosine_similarity_ready : in    std_logic;
 
-      VECTOR_COSINE_SIMILARITY_DATA_A_IN_ENABLE : out std_logic;
-      VECTOR_COSINE_SIMILARITY_DATA_B_IN_ENABLE : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      vector_cosine_similarity_data_a_in_enable : out   std_logic;
+      vector_cosine_similarity_data_b_in_enable : out   std_logic;
 
-      VECTOR_COSINE_SIMILARITY_DATA_OUT_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      vector_cosine_similarity_data_out_enable : in    std_logic;
 
       -- DATA
-      VECTOR_COSINE_SIMILARITY_LENGTH_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      VECTOR_COSINE_SIMILARITY_DATA_A_IN : out std_logic_vector(DATA_SIZE-1 downto 0);
-      VECTOR_COSINE_SIMILARITY_DATA_B_IN : out std_logic_vector(DATA_SIZE-1 downto 0);
-      VECTOR_COSINE_SIMILARITY_DATA_OUT  : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      vector_cosine_similarity_length_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      vector_cosine_similarity_data_a_in : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      vector_cosine_similarity_data_b_in : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      vector_cosine_similarity_data_out  : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- VECTOR MULTIPLICATION
       -- CONTROL
-      VECTOR_MULTIPLICATION_START : out std_logic;
-      VECTOR_MULTIPLICATION_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      vector_multiplication_start : out   std_logic;
+      vector_multiplication_ready : in    std_logic;
 
-      VECTOR_MULTIPLICATION_DATA_IN_LENGTH_ENABLE : out std_logic;
-      VECTOR_MULTIPLICATION_DATA_IN_ENABLE        : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      vector_multiplication_data_in_length_enable : out   std_logic;
+      vector_multiplication_data_in_enable        : out   std_logic;
 
-      VECTOR_MULTIPLICATION_DATA_LENGTH_ENABLE : in std_logic;
-      VECTOR_MULTIPLICATION_DATA_ENABLE        : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      vector_multiplication_data_length_enable : in    std_logic;
+      vector_multiplication_data_enable        : in    std_logic;
 
-      VECTOR_MULTIPLICATION_DATA_OUT_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      vector_multiplication_data_out_enable : in    std_logic;
 
       -- DATA
-      VECTOR_MULTIPLICATION_SIZE_IN   : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      VECTOR_MULTIPLICATION_LENGTH_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      VECTOR_MULTIPLICATION_DATA_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      VECTOR_MULTIPLICATION_DATA_OUT  : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      vector_multiplication_size_in   : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      vector_multiplication_length_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      vector_multiplication_data_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      vector_multiplication_data_out  : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- VECTOR SUMMATION
       -- CONTROL
-      VECTOR_SUMMATION_START : out std_logic;
-      VECTOR_SUMMATION_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      vector_summation_start : out   std_logic;
+      vector_summation_ready : in    std_logic;
 
-      VECTOR_SUMMATION_DATA_IN_LENGTH_ENABLE : out std_logic;
-      VECTOR_SUMMATION_DATA_IN_ENABLE        : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      vector_summation_data_in_length_enable : out   std_logic;
+      vector_summation_data_in_enable        : out   std_logic;
 
-      VECTOR_SUMMATION_DATA_LENGTH_ENABLE : in std_logic;
-      VECTOR_SUMMATION_DATA_ENABLE        : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      vector_summation_data_length_enable : in    std_logic;
+      vector_summation_data_enable        : in    std_logic;
 
-      VECTOR_SUMMATION_DATA_OUT_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      vector_summation_data_out_enable : in    std_logic;
 
       -- DATA
-      VECTOR_SUMMATION_SIZE_IN   : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      VECTOR_SUMMATION_LENGTH_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      VECTOR_SUMMATION_DATA_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      VECTOR_SUMMATION_DATA_OUT  : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      vector_summation_size_in   : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      vector_summation_length_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      vector_summation_data_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      vector_summation_data_out  : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- VECTOR MODULE
       -- CONTROL
-      VECTOR_MODULE_START : out std_logic;
-      VECTOR_MODULE_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      vector_module_start : out   std_logic;
+      vector_module_ready : in    std_logic;
 
-      VECTOR_MODULE_DATA_IN_ENABLE : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      vector_module_data_in_enable : out   std_logic;
 
-      VECTOR_MODULE_DATA_ENABLE : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      vector_module_data_enable : in    std_logic;
 
-      VECTOR_MODULE_DATA_OUT_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      vector_module_data_out_enable : in    std_logic;
 
       -- DATA
-      VECTOR_MODULE_LENGTH_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      VECTOR_MODULE_DATA_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      VECTOR_MODULE_DATA_OUT  : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      vector_module_length_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      vector_module_data_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      vector_module_data_out  : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- MATRIX CONVOLUTION
       -- CONTROL
-      MATRIX_CONVOLUTION_START : out std_logic;
-      MATRIX_CONVOLUTION_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      matrix_convolution_start : out   std_logic;
+      matrix_convolution_ready : in    std_logic;
 
-      MATRIX_CONVOLUTION_DATA_A_IN_I_ENABLE : out std_logic;
-      MATRIX_CONVOLUTION_DATA_A_IN_J_ENABLE : out std_logic;
-      MATRIX_CONVOLUTION_DATA_B_IN_I_ENABLE : out std_logic;
-      MATRIX_CONVOLUTION_DATA_B_IN_J_ENABLE : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      matrix_convolution_data_a_in_i_enable : out   std_logic;
+      matrix_convolution_data_a_in_j_enable : out   std_logic;
+      matrix_convolution_data_b_in_i_enable : out   std_logic;
+      matrix_convolution_data_b_in_j_enable : out   std_logic;
 
-      MATRIX_CONVOLUTION_DATA_I_ENABLE : in std_logic;
-      MATRIX_CONVOLUTION_DATA_J_ENABLE : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      matrix_convolution_data_i_enable : in    std_logic;
+      matrix_convolution_data_j_enable : in    std_logic;
 
-      MATRIX_CONVOLUTION_DATA_OUT_I_ENABLE : in std_logic;
-      MATRIX_CONVOLUTION_DATA_OUT_J_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      matrix_convolution_data_out_i_enable : in    std_logic;
+      matrix_convolution_data_out_j_enable : in    std_logic;
 
       -- DATA
-      MATRIX_CONVOLUTION_SIZE_A_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_CONVOLUTION_SIZE_A_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_CONVOLUTION_SIZE_B_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_CONVOLUTION_SIZE_B_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_CONVOLUTION_DATA_A_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      MATRIX_CONVOLUTION_DATA_B_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      MATRIX_CONVOLUTION_DATA_OUT    : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      matrix_convolution_size_a_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_convolution_size_a_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_convolution_size_b_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_convolution_size_b_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_convolution_data_a_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      matrix_convolution_data_b_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      matrix_convolution_data_out    : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- MATRIX VECTOR CONVOLUTION
       -- CONTROL
-      MATRIX_VECTOR_CONVOLUTION_START : out std_logic;
-      MATRIX_VECTOR_CONVOLUTION_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      matrix_vector_convolution_start : out   std_logic;
+      matrix_vector_convolution_ready : in    std_logic;
 
-      MATRIX_VECTOR_CONVOLUTION_DATA_A_IN_I_ENABLE : out std_logic;
-      MATRIX_VECTOR_CONVOLUTION_DATA_A_IN_J_ENABLE : out std_logic;
-      MATRIX_VECTOR_CONVOLUTION_DATA_B_IN_ENABLE   : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      matrix_vector_convolution_data_a_in_i_enable : out   std_logic;
+      matrix_vector_convolution_data_a_in_j_enable : out   std_logic;
+      matrix_vector_convolution_data_b_in_enable   : out   std_logic;
 
-      MATRIX_VECTOR_CONVOLUTION_DATA_I_ENABLE : in std_logic;
-      MATRIX_VECTOR_CONVOLUTION_DATA_J_ENABLE : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      matrix_vector_convolution_data_i_enable : in    std_logic;
+      matrix_vector_convolution_data_j_enable : in    std_logic;
 
-      MATRIX_VECTOR_CONVOLUTION_DATA_OUT_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      matrix_vector_convolution_data_out_enable : in    std_logic;
 
       -- DATA
-      MATRIX_VECTOR_CONVOLUTION_SIZE_A_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_VECTOR_CONVOLUTION_SIZE_A_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_VECTOR_CONVOLUTION_SIZE_B_IN   : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_VECTOR_CONVOLUTION_DATA_A_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      MATRIX_VECTOR_CONVOLUTION_DATA_B_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      MATRIX_VECTOR_CONVOLUTION_DATA_OUT    : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      matrix_vector_convolution_size_a_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_vector_convolution_size_a_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_vector_convolution_size_b_in   : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_vector_convolution_data_a_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      matrix_vector_convolution_data_b_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      matrix_vector_convolution_data_out    : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- MATRIX INVERSE
       -- CONTROL
-      MATRIX_INVERSE_START : out std_logic;
-      MATRIX_INVERSE_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      matrix_inverse_start : out   std_logic;
+      matrix_inverse_ready : in    std_logic;
 
-      MATRIX_INVERSE_DATA_IN_I_ENABLE : out std_logic;
-      MATRIX_INVERSE_DATA_IN_J_ENABLE : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      matrix_inverse_data_in_i_enable : out   std_logic;
+      matrix_inverse_data_in_j_enable : out   std_logic;
 
-      MATRIX_INVERSE_DATA_I_ENABLE : in std_logic;
-      MATRIX_INVERSE_DATA_J_ENABLE : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      matrix_inverse_data_i_enable : in    std_logic;
+      matrix_inverse_data_j_enable : in    std_logic;
 
-      MATRIX_INVERSE_DATA_OUT_I_ENABLE : in std_logic;
-      MATRIX_INVERSE_DATA_OUT_J_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      matrix_inverse_data_out_i_enable : in    std_logic;
+      matrix_inverse_data_out_j_enable : in    std_logic;
 
       -- DATA
-      MATRIX_INVERSE_SIZE_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_INVERSE_SIZE_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_INVERSE_DATA_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      MATRIX_INVERSE_DATA_OUT  : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      matrix_inverse_size_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_inverse_size_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_inverse_data_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      matrix_inverse_data_out  : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- MATRIX MULTIPLICATION
       -- CONTROL
-      MATRIX_MULTIPLICATION_START : out std_logic;
-      MATRIX_MULTIPLICATION_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      matrix_multiplication_start : out   std_logic;
+      matrix_multiplication_ready : in    std_logic;
 
-      MATRIX_MULTIPLICATION_DATA_IN_LENGTH_ENABLE : out std_logic;
-      MATRIX_MULTIPLICATION_DATA_IN_I_ENABLE      : out std_logic;
-      MATRIX_MULTIPLICATION_DATA_IN_J_ENABLE      : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      matrix_multiplication_data_in_length_enable : out   std_logic;
+      matrix_multiplication_data_in_i_enable      : out   std_logic;
+      matrix_multiplication_data_in_j_enable      : out   std_logic;
 
-      MATRIX_MULTIPLICATION_DATA_LENGTH_ENABLE : in std_logic;
-      MATRIX_MULTIPLICATION_DATA_I_ENABLE      : in std_logic;
-      MATRIX_MULTIPLICATION_DATA_J_ENABLE      : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      matrix_multiplication_data_length_enable : in    std_logic;
+      matrix_multiplication_data_i_enable      : in    std_logic;
+      matrix_multiplication_data_j_enable      : in    std_logic;
 
-      MATRIX_MULTIPLICATION_DATA_OUT_I_ENABLE : in std_logic;
-      MATRIX_MULTIPLICATION_DATA_OUT_J_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      matrix_multiplication_data_out_i_enable : in    std_logic;
+      matrix_multiplication_data_out_j_enable : in    std_logic;
 
       -- DATA
-      MATRIX_MULTIPLICATION_SIZE_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_MULTIPLICATION_SIZE_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_MULTIPLICATION_LENGTH_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_MULTIPLICATION_DATA_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      MATRIX_MULTIPLICATION_DATA_OUT  : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      matrix_multiplication_size_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_multiplication_size_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_multiplication_length_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_multiplication_data_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      matrix_multiplication_data_out  : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- MATRIX PRODUCT
       -- CONTROL
-      MATRIX_PRODUCT_START : out std_logic;
-      MATRIX_PRODUCT_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      matrix_product_start : out   std_logic;
+      matrix_product_ready : in    std_logic;
 
-      MATRIX_PRODUCT_DATA_A_IN_I_ENABLE : out std_logic;
-      MATRIX_PRODUCT_DATA_A_IN_J_ENABLE : out std_logic;
-      MATRIX_PRODUCT_DATA_B_IN_I_ENABLE : out std_logic;
-      MATRIX_PRODUCT_DATA_B_IN_J_ENABLE : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      matrix_product_data_a_in_i_enable : out   std_logic;
+      matrix_product_data_a_in_j_enable : out   std_logic;
+      matrix_product_data_b_in_i_enable : out   std_logic;
+      matrix_product_data_b_in_j_enable : out   std_logic;
 
-      MATRIX_PRODUCT_DATA_I_ENABLE : in std_logic;
-      MATRIX_PRODUCT_DATA_J_ENABLE : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      matrix_product_data_i_enable : in    std_logic;
+      matrix_product_data_j_enable : in    std_logic;
 
-      MATRIX_PRODUCT_DATA_OUT_I_ENABLE : in std_logic;
-      MATRIX_PRODUCT_DATA_OUT_J_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      matrix_product_data_out_i_enable : in    std_logic;
+      matrix_product_data_out_j_enable : in    std_logic;
 
       -- DATA
-      MATRIX_PRODUCT_SIZE_A_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_PRODUCT_SIZE_A_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_PRODUCT_SIZE_B_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_PRODUCT_SIZE_B_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_PRODUCT_DATA_A_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      MATRIX_PRODUCT_DATA_B_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      MATRIX_PRODUCT_DATA_OUT    : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      matrix_product_size_a_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_product_size_a_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_product_size_b_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_product_size_b_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_product_data_a_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      matrix_product_data_b_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      matrix_product_data_out    : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- MATRIX VECTOR PRODUCT
       -- CONTROL
-      MATRIX_VECTOR_PRODUCT_START : out std_logic;
-      MATRIX_VECTOR_PRODUCT_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      matrix_vector_product_start : out   std_logic;
+      matrix_vector_product_ready : in    std_logic;
 
-      MATRIX_VECTOR_PRODUCT_DATA_A_IN_I_ENABLE : out std_logic;
-      MATRIX_VECTOR_PRODUCT_DATA_A_IN_J_ENABLE : out std_logic;
-      MATRIX_VECTOR_PRODUCT_DATA_B_IN_ENABLE   : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      matrix_vector_product_data_a_in_i_enable : out   std_logic;
+      matrix_vector_product_data_a_in_j_enable : out   std_logic;
+      matrix_vector_product_data_b_in_enable   : out   std_logic;
 
-      MATRIX_VECTOR_PRODUCT_DATA_I_ENABLE : in std_logic;
-      MATRIX_VECTOR_PRODUCT_DATA_J_ENABLE : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      matrix_vector_product_data_i_enable : in    std_logic;
+      matrix_vector_product_data_j_enable : in    std_logic;
 
-      MATRIX_VECTOR_PRODUCT_DATA_OUT_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      matrix_vector_product_data_out_enable : in    std_logic;
 
       -- DATA
-      MATRIX_VECTOR_PRODUCT_SIZE_A_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_VECTOR_PRODUCT_SIZE_A_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_VECTOR_PRODUCT_SIZE_B_IN   : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_VECTOR_PRODUCT_DATA_A_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      MATRIX_VECTOR_PRODUCT_DATA_B_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      MATRIX_VECTOR_PRODUCT_DATA_OUT    : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      matrix_vector_product_size_a_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_vector_product_size_a_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_vector_product_size_b_in   : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_vector_product_data_a_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      matrix_vector_product_data_b_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      matrix_vector_product_data_out    : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- MATRIX SUMMATION
       -- CONTROL
-      MATRIX_SUMMATION_START : out std_logic;
-      MATRIX_SUMMATION_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      matrix_summation_start : out   std_logic;
+      matrix_summation_ready : in    std_logic;
 
-      MATRIX_SUMMATION_DATA_IN_LENGTH_ENABLE : out std_logic;
-      MATRIX_SUMMATION_DATA_IN_I_ENABLE      : out std_logic;
-      MATRIX_SUMMATION_DATA_IN_J_ENABLE      : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      matrix_summation_data_in_length_enable : out   std_logic;
+      matrix_summation_data_in_i_enable      : out   std_logic;
+      matrix_summation_data_in_j_enable      : out   std_logic;
 
-      MATRIX_SUMMATION_DATA_LENGTH_ENABLE : in std_logic;
-      MATRIX_SUMMATION_DATA_I_ENABLE      : in std_logic;
-      MATRIX_SUMMATION_DATA_J_ENABLE      : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      matrix_summation_data_length_enable : in    std_logic;
+      matrix_summation_data_i_enable      : in    std_logic;
+      matrix_summation_data_j_enable      : in    std_logic;
 
-      MATRIX_SUMMATION_DATA_OUT_I_ENABLE : in std_logic;
-      MATRIX_SUMMATION_DATA_OUT_J_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      matrix_summation_data_out_i_enable : in    std_logic;
+      matrix_summation_data_out_j_enable : in    std_logic;
 
       -- DATA
-      MATRIX_SUMMATION_SIZE_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_SUMMATION_SIZE_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_SUMMATION_LENGTH_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_SUMMATION_DATA_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      MATRIX_SUMMATION_DATA_OUT  : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      matrix_summation_size_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_summation_size_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_summation_length_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_summation_data_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      matrix_summation_data_out  : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- MATRIX TRANSPOSE
       -- CONTROL
-      MATRIX_TRANSPOSE_START : out std_logic;
-      MATRIX_TRANSPOSE_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      matrix_transpose_start : out   std_logic;
+      matrix_transpose_ready : in    std_logic;
 
-      MATRIX_TRANSPOSE_DATA_IN_I_ENABLE : out std_logic;
-      MATRIX_TRANSPOSE_DATA_IN_J_ENABLE : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      matrix_transpose_data_in_i_enable : out   std_logic;
+      matrix_transpose_data_in_j_enable : out   std_logic;
 
-      MATRIX_TRANSPOSE_DATA_I_ENABLE : in std_logic;
-      MATRIX_TRANSPOSE_DATA_J_ENABLE : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      matrix_transpose_data_i_enable : in    std_logic;
+      matrix_transpose_data_j_enable : in    std_logic;
 
-      MATRIX_TRANSPOSE_DATA_OUT_I_ENABLE : in std_logic;
-      MATRIX_TRANSPOSE_DATA_OUT_J_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      matrix_transpose_data_out_i_enable : in    std_logic;
+      matrix_transpose_data_out_j_enable : in    std_logic;
 
       -- DATA
-      MATRIX_TRANSPOSE_SIZE_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_TRANSPOSE_SIZE_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      MATRIX_TRANSPOSE_DATA_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      MATRIX_TRANSPOSE_DATA_OUT  : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      matrix_transpose_size_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_transpose_size_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      matrix_transpose_data_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      matrix_transpose_data_out  : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- TENSOR CONVOLUTION
       -- CONTROL
-      TENSOR_CONVOLUTION_START : out std_logic;
-      TENSOR_CONVOLUTION_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      tensor_convolution_start : out   std_logic;
+      tensor_convolution_ready : in    std_logic;
 
-      TENSOR_CONVOLUTION_DATA_A_IN_I_ENABLE : out std_logic;
-      TENSOR_CONVOLUTION_DATA_A_IN_J_ENABLE : out std_logic;
-      TENSOR_CONVOLUTION_DATA_A_IN_K_ENABLE : out std_logic;
-      TENSOR_CONVOLUTION_DATA_B_IN_I_ENABLE : out std_logic;
-      TENSOR_CONVOLUTION_DATA_B_IN_J_ENABLE : out std_logic;
-      TENSOR_CONVOLUTION_DATA_B_IN_K_ENABLE : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      tensor_convolution_data_a_in_i_enable : out   std_logic;
+      tensor_convolution_data_a_in_j_enable : out   std_logic;
+      tensor_convolution_data_a_in_k_enable : out   std_logic;
+      tensor_convolution_data_b_in_i_enable : out   std_logic;
+      tensor_convolution_data_b_in_j_enable : out   std_logic;
+      tensor_convolution_data_b_in_k_enable : out   std_logic;
 
-      TENSOR_CONVOLUTION_DATA_I_ENABLE : in std_logic;
-      TENSOR_CONVOLUTION_DATA_J_ENABLE : in std_logic;
-      TENSOR_CONVOLUTION_DATA_K_ENABLE : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      tensor_convolution_data_i_enable : in    std_logic;
+      tensor_convolution_data_j_enable : in    std_logic;
+      tensor_convolution_data_k_enable : in    std_logic;
 
-      TENSOR_CONVOLUTION_DATA_OUT_I_ENABLE : in std_logic;
-      TENSOR_CONVOLUTION_DATA_OUT_J_ENABLE : in std_logic;
-      TENSOR_CONVOLUTION_DATA_OUT_K_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      tensor_convolution_data_out_i_enable : in    std_logic;
+      tensor_convolution_data_out_j_enable : in    std_logic;
+      tensor_convolution_data_out_k_enable : in    std_logic;
 
       -- DATA
-      TENSOR_CONVOLUTION_SIZE_A_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_CONVOLUTION_SIZE_A_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_CONVOLUTION_SIZE_A_K_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_CONVOLUTION_SIZE_B_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_CONVOLUTION_SIZE_B_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_CONVOLUTION_SIZE_B_K_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_CONVOLUTION_DATA_A_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      TENSOR_CONVOLUTION_DATA_B_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      TENSOR_CONVOLUTION_DATA_OUT    : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      tensor_convolution_size_a_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_convolution_size_a_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_convolution_size_a_k_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_convolution_size_b_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_convolution_size_b_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_convolution_size_b_k_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_convolution_data_a_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      tensor_convolution_data_b_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      tensor_convolution_data_out    : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- TENSOR MATRIX CONVOLUTION
       -- CONTROL
-      TENSOR_MATRIX_CONVOLUTION_START : out std_logic;
-      TENSOR_MATRIX_CONVOLUTION_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      tensor_matrix_convolution_start : out   std_logic;
+      tensor_matrix_convolution_ready : in    std_logic;
 
-      TENSOR_MATRIX_CONVOLUTION_DATA_A_IN_I_ENABLE : out std_logic;
-      TENSOR_MATRIX_CONVOLUTION_DATA_A_IN_J_ENABLE : out std_logic;
-      TENSOR_MATRIX_CONVOLUTION_DATA_A_IN_K_ENABLE : out std_logic;
-      TENSOR_MATRIX_CONVOLUTION_DATA_B_IN_I_ENABLE : out std_logic;
-      TENSOR_MATRIX_CONVOLUTION_DATA_B_IN_J_ENABLE : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      tensor_matrix_convolution_data_a_in_i_enable : out   std_logic;
+      tensor_matrix_convolution_data_a_in_j_enable : out   std_logic;
+      tensor_matrix_convolution_data_a_in_k_enable : out   std_logic;
+      tensor_matrix_convolution_data_b_in_i_enable : out   std_logic;
+      tensor_matrix_convolution_data_b_in_j_enable : out   std_logic;
 
-      TENSOR_MATRIX_CONVOLUTION_DATA_I_ENABLE : in std_logic;
-      TENSOR_MATRIX_CONVOLUTION_DATA_J_ENABLE : in std_logic;
-      TENSOR_MATRIX_CONVOLUTION_DATA_K_ENABLE : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      tensor_matrix_convolution_data_i_enable : in    std_logic;
+      tensor_matrix_convolution_data_j_enable : in    std_logic;
+      tensor_matrix_convolution_data_k_enable : in    std_logic;
 
-      TENSOR_MATRIX_CONVOLUTION_DATA_OUT_I_ENABLE : in std_logic;
-      TENSOR_MATRIX_CONVOLUTION_DATA_OUT_J_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      tensor_matrix_convolution_data_out_i_enable : in    std_logic;
+      tensor_matrix_convolution_data_out_j_enable : in    std_logic;
 
       -- DATA
-      TENSOR_MATRIX_CONVOLUTION_SIZE_A_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_MATRIX_CONVOLUTION_SIZE_A_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_MATRIX_CONVOLUTION_SIZE_A_K_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_MATRIX_CONVOLUTION_SIZE_B_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_MATRIX_CONVOLUTION_SIZE_B_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_MATRIX_CONVOLUTION_DATA_A_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      TENSOR_MATRIX_CONVOLUTION_DATA_B_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      TENSOR_MATRIX_CONVOLUTION_DATA_OUT    : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      tensor_matrix_convolution_size_a_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_matrix_convolution_size_a_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_matrix_convolution_size_a_k_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_matrix_convolution_size_b_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_matrix_convolution_size_b_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_matrix_convolution_data_a_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      tensor_matrix_convolution_data_b_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      tensor_matrix_convolution_data_out    : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- TENSOR INVERSE
       -- CONTROL
-      TENSOR_INVERSE_START : out std_logic;
-      TENSOR_INVERSE_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      tensor_inverse_start : out   std_logic;
+      tensor_inverse_ready : in    std_logic;
 
-      TENSOR_INVERSE_DATA_IN_I_ENABLE : out std_logic;
-      TENSOR_INVERSE_DATA_IN_J_ENABLE : out std_logic;
-      TENSOR_INVERSE_DATA_IN_K_ENABLE : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      tensor_inverse_data_in_i_enable : out   std_logic;
+      tensor_inverse_data_in_j_enable : out   std_logic;
+      tensor_inverse_data_in_k_enable : out   std_logic;
 
-      TENSOR_INVERSE_DATA_I_ENABLE : in std_logic;
-      TENSOR_INVERSE_DATA_J_ENABLE : in std_logic;
-      TENSOR_INVERSE_DATA_K_ENABLE : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      tensor_inverse_data_i_enable : in    std_logic;
+      tensor_inverse_data_j_enable : in    std_logic;
+      tensor_inverse_data_k_enable : in    std_logic;
 
-      TENSOR_INVERSE_DATA_OUT_I_ENABLE : in std_logic;
-      TENSOR_INVERSE_DATA_OUT_J_ENABLE : in std_logic;
-      TENSOR_INVERSE_DATA_OUT_K_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      tensor_inverse_data_out_i_enable : in    std_logic;
+      tensor_inverse_data_out_j_enable : in    std_logic;
+      tensor_inverse_data_out_k_enable : in    std_logic;
 
       -- DATA
-      TENSOR_INVERSE_SIZE_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_INVERSE_SIZE_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_INVERSE_SIZE_K_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_INVERSE_DATA_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      TENSOR_INVERSE_DATA_OUT  : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      tensor_inverse_size_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_inverse_size_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_inverse_size_k_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_inverse_data_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      tensor_inverse_data_out  : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- TENSOR PRODUCT
       -- CONTROL
-      TENSOR_PRODUCT_START : out std_logic;
-      TENSOR_PRODUCT_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      tensor_product_start : out   std_logic;
+      tensor_product_ready : in    std_logic;
 
-      TENSOR_PRODUCT_DATA_A_IN_I_ENABLE : out std_logic;
-      TENSOR_PRODUCT_DATA_A_IN_J_ENABLE : out std_logic;
-      TENSOR_PRODUCT_DATA_A_IN_K_ENABLE : out std_logic;
-      TENSOR_PRODUCT_DATA_B_IN_I_ENABLE : out std_logic;
-      TENSOR_PRODUCT_DATA_B_IN_J_ENABLE : out std_logic;
-      TENSOR_PRODUCT_DATA_B_IN_K_ENABLE : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      tensor_product_data_a_in_i_enable : out   std_logic;
+      tensor_product_data_a_in_j_enable : out   std_logic;
+      tensor_product_data_a_in_k_enable : out   std_logic;
+      tensor_product_data_b_in_i_enable : out   std_logic;
+      tensor_product_data_b_in_j_enable : out   std_logic;
+      tensor_product_data_b_in_k_enable : out   std_logic;
 
-      TENSOR_PRODUCT_DATA_I_ENABLE : in std_logic;
-      TENSOR_PRODUCT_DATA_J_ENABLE : in std_logic;
-      TENSOR_PRODUCT_DATA_K_ENABLE : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      tensor_product_data_i_enable : in    std_logic;
+      tensor_product_data_j_enable : in    std_logic;
+      tensor_product_data_k_enable : in    std_logic;
 
-      TENSOR_PRODUCT_DATA_OUT_I_ENABLE : in std_logic;
-      TENSOR_PRODUCT_DATA_OUT_J_ENABLE : in std_logic;
-      TENSOR_PRODUCT_DATA_OUT_K_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      tensor_product_data_out_i_enable : in    std_logic;
+      tensor_product_data_out_j_enable : in    std_logic;
+      tensor_product_data_out_k_enable : in    std_logic;
 
       -- DATA
-      TENSOR_PRODUCT_SIZE_A_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_PRODUCT_SIZE_A_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_PRODUCT_SIZE_A_K_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_PRODUCT_SIZE_B_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_PRODUCT_SIZE_B_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_PRODUCT_SIZE_B_K_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_PRODUCT_DATA_A_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      TENSOR_PRODUCT_DATA_B_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      TENSOR_PRODUCT_DATA_OUT    : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      tensor_product_size_a_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_product_size_a_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_product_size_a_k_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_product_size_b_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_product_size_b_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_product_size_b_k_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_product_data_a_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      tensor_product_data_b_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      tensor_product_data_out    : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- TENSOR MATRIX PRODUCT
       -- CONTROL
-      TENSOR_MATRIX_PRODUCT_START : out std_logic;
-      TENSOR_MATRIX_PRODUCT_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      tensor_matrix_product_start : out   std_logic;
+      tensor_matrix_product_ready : in    std_logic;
 
-      TENSOR_MATRIX_PRODUCT_DATA_A_IN_I_ENABLE : out std_logic;
-      TENSOR_MATRIX_PRODUCT_DATA_A_IN_J_ENABLE : out std_logic;
-      TENSOR_MATRIX_PRODUCT_DATA_A_IN_K_ENABLE : out std_logic;
-      TENSOR_MATRIX_PRODUCT_DATA_B_IN_I_ENABLE : out std_logic;
-      TENSOR_MATRIX_PRODUCT_DATA_B_IN_J_ENABLE : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      tensor_matrix_product_data_a_in_i_enable : out   std_logic;
+      tensor_matrix_product_data_a_in_j_enable : out   std_logic;
+      tensor_matrix_product_data_a_in_k_enable : out   std_logic;
+      tensor_matrix_product_data_b_in_i_enable : out   std_logic;
+      tensor_matrix_product_data_b_in_j_enable : out   std_logic;
 
-      TENSOR_MATRIX_PRODUCT_DATA_I_ENABLE : in std_logic;
-      TENSOR_MATRIX_PRODUCT_DATA_J_ENABLE : in std_logic;
-      TENSOR_MATRIX_PRODUCT_DATA_K_ENABLE : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      tensor_matrix_product_data_i_enable : in    std_logic;
+      tensor_matrix_product_data_j_enable : in    std_logic;
+      tensor_matrix_product_data_k_enable : in    std_logic;
 
-      TENSOR_MATRIX_PRODUCT_DATA_OUT_I_ENABLE : in std_logic;
-      TENSOR_MATRIX_PRODUCT_DATA_OUT_J_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      tensor_matrix_product_data_out_i_enable : in    std_logic;
+      tensor_matrix_product_data_out_j_enable : in    std_logic;
 
       -- DATA
-      TENSOR_MATRIX_PRODUCT_SIZE_A_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_MATRIX_PRODUCT_SIZE_A_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_MATRIX_PRODUCT_SIZE_A_K_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_MATRIX_PRODUCT_SIZE_B_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_MATRIX_PRODUCT_SIZE_B_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_MATRIX_PRODUCT_DATA_A_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      TENSOR_MATRIX_PRODUCT_DATA_B_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      TENSOR_MATRIX_PRODUCT_DATA_OUT    : in  std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Specify the bounds of the current sample sequence.
+      tensor_matrix_product_size_a_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_matrix_product_size_a_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_matrix_product_size_a_k_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_matrix_product_size_b_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_matrix_product_size_b_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_matrix_product_data_a_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      tensor_matrix_product_data_b_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      tensor_matrix_product_data_out    : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
       -- TENSOR TRANSPOSE
       -- CONTROL
-      TENSOR_TRANSPOSE_START : out std_logic;
-      TENSOR_TRANSPOSE_READY : in  std_logic;
+      -- Coordinate operation launch and completion with the test driver.
+      tensor_transpose_start : out   std_logic;
+      tensor_transpose_ready : in    std_logic;
 
-      TENSOR_TRANSPOSE_DATA_IN_I_ENABLE : out std_logic;
-      TENSOR_TRANSPOSE_DATA_IN_J_ENABLE : out std_logic;
-      TENSOR_TRANSPOSE_DATA_IN_K_ENABLE : out std_logic;
+      -- Qualify input elements at the corresponding dimension boundaries.
+      tensor_transpose_data_in_i_enable : out   std_logic;
+      tensor_transpose_data_in_j_enable : out   std_logic;
+      tensor_transpose_data_in_k_enable : out   std_logic;
 
-      TENSOR_TRANSPOSE_DATA_I_ENABLE : in std_logic;
-      TENSOR_TRANSPOSE_DATA_J_ENABLE : in std_logic;
-      TENSOR_TRANSPOSE_DATA_K_ENABLE : in std_logic;
+      -- Qualify sample elements at the corresponding dimension boundaries.
+      tensor_transpose_data_i_enable : in    std_logic;
+      tensor_transpose_data_j_enable : in    std_logic;
+      tensor_transpose_data_k_enable : in    std_logic;
 
-      TENSOR_TRANSPOSE_DATA_OUT_I_ENABLE : in std_logic;
-      TENSOR_TRANSPOSE_DATA_OUT_J_ENABLE : in std_logic;
-      TENSOR_TRANSPOSE_DATA_OUT_K_ENABLE : in std_logic;
+      -- Qualify output elements at the corresponding dimension boundaries.
+      tensor_transpose_data_out_i_enable : in    std_logic;
+      tensor_transpose_data_out_j_enable : in    std_logic;
+      tensor_transpose_data_out_k_enable : in    std_logic;
 
       -- DATA
-      TENSOR_TRANSPOSE_SIZE_I_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_TRANSPOSE_SIZE_J_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_TRANSPOSE_SIZE_K_IN : out std_logic_vector(CONTROL_SIZE-1 downto 0);
-      TENSOR_TRANSPOSE_DATA_IN   : out std_logic_vector(DATA_SIZE-1 downto 0);
-      TENSOR_TRANSPOSE_DATA_OUT  : in  std_logic_vector(DATA_SIZE-1 downto 0)
-      );
+      -- Specify the bounds of the current sample sequence.
+      tensor_transpose_size_i_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_transpose_size_j_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_transpose_size_k_in : out   std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      tensor_transpose_data_in   : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      tensor_transpose_data_out  : in    std_logic_vector(DATA_SIZE - 1 downto 0)
+    );
   end component;
 
-  ------------------------------------------------------------------------------
-  -- Functions
-  ------------------------------------------------------------------------------
+------------------------------------------------------------------------------
+-- Functions
+------------------------------------------------------------------------------
 
 end accelerator_algebra_pkg;

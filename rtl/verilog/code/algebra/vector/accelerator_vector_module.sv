@@ -37,25 +37,28 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Sequence the input and result transfers for vector module.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
 module accelerator_vector_module #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
-  input  wire  CLK,
-  input  wire  RST,
+  // Rising-edge clock and active-low reset.
+  input wire CLK,
+  input wire RST,
 
-  // CONTROL
+  // START and READY frame the operation. Enable signals coordinate individual transfers.
   input  wire  START,
   output logic READY,
   input  wire  DATA_IN_ENABLE,
   output logic DATA_ENABLE,
   output logic DATA_OUT_ENABLE,
 
-  // DATA
+  // Dimension limits and data words for the active streams.
   input  wire  [CONTROL_SIZE-1:0] LENGTH_IN,
-  input  wire  [DATA_SIZE-1:0] DATA_IN,
-  output logic [DATA_SIZE-1:0] DATA_OUT
+  input  wire  [   DATA_SIZE-1:0] DATA_IN,
+  output logic [   DATA_SIZE-1:0] DATA_OUT
 );
 
   import accelerator_arithmetic_verilog_pkg::*;
@@ -72,99 +75,105 @@ module accelerator_vector_module #(
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
-  localparam integer MAX_DIM = 2**CONTROL_SIZE-1;
+  // Largest dimension representable by the control inputs.
+  localparam integer MAX_DIM = 2 ** CONTROL_SIZE - 1;
+  // State encoding for the operation sequence.
   typedef enum logic [2:0] {
-    STARTER_STATE,
-    INPUT_STATE,
-    CLEAR_STATE,
-    SUM_STATE,
-    OUTPUT_STATE
-  } controller_fsm;
+    STATE_STARTER,
+    STATE_INPUT,
+    STATE_CLEAR,
+    STATE_SUM,
+    STATE_OUTPUT
+  } controller_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  controller_fsm state;
-  logic [$clog2(MAX_DIM+1)-1:0] len_i;
-  logic [$clog2(MAX_DIM+1)-1:0] idx_i;
-  logic [$clog2(MAX_DIM+1)-1:0] count_data;
+  // Current phase of the operation.
+  controller_fsm_t                         state;
+  // Latched dimensions and counters for traversing the active samples.
+  logic            [$clog2(MAX_DIM+1)-1:0] len_i;
+  logic            [$clog2(MAX_DIM+1)-1:0] idx_i;
+  logic            [$clog2(MAX_DIM+1)-1:0] count_data;
 
-  ann_word squares;
-  ann_word data_buf [0:MAX_DIM-1];
+  // Accumulate squared samples while retaining input data.
+  ann_word_t squares;
+  ann_word_t data_buf[0:MAX_DIM-1];
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  // Advance the operation state and coordinate data transfers on each clock edge.
+  always @(posedge CLK or negedge RST) begin : p_control
     if (RST == 1'b0) begin
-      state <= STARTER_STATE;
-      READY <= 1'b0;
-      DATA_ENABLE <= 1'b0;
+      state           <= STATE_STARTER;
+      READY           <= 1'b0;
+      DATA_ENABLE     <= 1'b0;
       DATA_OUT_ENABLE <= 1'b0;
-      DATA_OUT <= ZERO_DATA;
-      idx_i <= 0;
-      len_i <= 0;
-      count_data <= 0;
+      DATA_OUT        <= ZERO_DATA;
+      idx_i           <= 0;
+      len_i           <= 0;
+      count_data      <= 0;
     end else begin
-      READY <= 1'b0;
-      DATA_ENABLE <= 1'b0;
+      READY           <= 1'b0;
+      DATA_ENABLE     <= 1'b0;
       DATA_OUT_ENABLE <= 1'b0;
       case (state)
 
-        STARTER_STATE: begin
+        STATE_STARTER: begin
           if (START == 1'b1) begin
             len_i <= LENGTH_IN;
             idx_i <= 0;
             if (LENGTH_IN == 0) begin
               READY <= 1'b1;
             end else begin
-              count_data <= 0;
+              count_data  <= 0;
               DATA_ENABLE <= 1'b1;
-              state <= INPUT_STATE;
+              state       <= STATE_INPUT;
             end
           end
         end
 
-        INPUT_STATE: begin
+        STATE_INPUT: begin
           if (count_data < len_i && DATA_IN_ENABLE == 1'b1) begin
             data_buf[count_data] <= DATA_IN;
-            count_data <= count_data + 1;
+            count_data           <= count_data + 1;
             if (count_data + 1 < len_i) begin
               DATA_ENABLE <= 1'b1;
             end
           end
           if (count_data == len_i) begin
-            state <= CLEAR_STATE;
+            state <= STATE_CLEAR;
           end
         end
 
-        CLEAR_STATE: begin
+        STATE_CLEAR: begin
           squares <= ZERO_DATA;
-          state <= SUM_STATE;
+          state   <= STATE_SUM;
         end
 
-        SUM_STATE: begin
+        STATE_SUM: begin
           squares <= fp_add(squares, fp_mul(data_buf[idx_i], data_buf[idx_i]));
           if (idx_i + 1 == len_i) begin
             idx_i <= 0;
-            state <= OUTPUT_STATE;
+            state <= STATE_OUTPUT;
           end else begin
             idx_i <= idx_i + 1;
           end
         end
 
-        OUTPUT_STATE: begin
-          DATA_OUT <= fp_sqrt(squares);
+        STATE_OUTPUT: begin
+          DATA_OUT        <= fp_sqrt(squares);
           DATA_OUT_ENABLE <= 1'b1;
-          state <= STARTER_STATE;
-          READY <= 1'b1;
+          state           <= STATE_STARTER;
+          READY           <= 1'b1;
         end
 
-        default: state <= STARTER_STATE;
+        default: state <= STATE_STARTER;
       endcase
     end
   end
 
-endmodule
+endmodule : accelerator_vector_module

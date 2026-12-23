@@ -107,10 +107,28 @@ def cases(tree):
                {'DATA_OUT': ('DATA_OUT_'+suffix if suffix else 'READY', [12]*(2**n))})
 
 
+def module_ports(source):
+    """Read project ANSI headers independently of line wrapping and alignment."""
+    source = re.sub(r'/\*.*?\*/|//[^\n]*', '', source, flags=re.S)
+    for unit, header in re.findall(r'\bmodule\s+(\w+)\b(.*?);', source, re.S):
+        ports = []
+        # The final parenthesized list follows the optional parameter list.
+        for item in header.rsplit('(', 1)[-1].rstrip().removesuffix(')').split(','):
+            port = re.fullmatch(r'\s*(input|output|inout)\s+(?:(?:logic|wire|reg|signed)\s+)*'
+                                r'(\[[^\]]+\])?\s*(\w+)\s*', item)
+            if port:
+                direction, width, name = port.groups()
+            elif ports and item.strip().isidentifier():
+                name = item.strip()
+            else:
+                raise ValueError(f'{unit}: unsupported port declaration {item}')
+            ports.append((direction, width, name))
+        yield unit, ports
+
+
 def bench(unit, header, inputs, outputs, sv):
     # Use named connections so different declaration orders are harmless.
-    header = header.split('module '+unit+' ', 1)[1].split('\n);', 1)[0]
-    ports = re.findall(r'^\s*(input|output)\s+(?:(?:logic|wire|reg)\s+)*(\[[^]]+\])?\s*(\w+)', header, re.M)
+    ports = dict(module_ports(header))[unit]
     declarations, mapping, drive, monitor = [], [], [], []
     for direction, width, name in ports:
         size = 1 if not width else 4 if 'CONTROL_SIZE' in width else 64
@@ -296,31 +314,21 @@ def order(path):
 
 def check_ports(sv, vh):
     """Compare named interfaces, including grouped declarations and bus widths."""
-    verilog = re.sub(r'/\*.*?\*/|//[^\n]*', '', sv.read_text(), flags=re.S).lower()
     vhdl = re.sub(r'--.*', '', vh.read_text()).lower()
-    for unit, header in re.findall(r'\bmodule\s+(\w+)\b(.*?);', verilog, re.S):
+    for unit, ports in module_ports(sv.read_text()):
         entity = re.search(r'\bentity\s+'+unit+r'\s+is\b(.*?)\bend\b', vhdl, re.S)
         if not entity:
             raise ValueError(f'{vh}: missing counterpart of {unit}')
         actual, expected = {}, {}
-        # The project uses ANSI ports with optional shared directions and ranges.
-        for item in header.split('(')[-1].rstrip(' \n\t)').split(','):
-            port = re.fullmatch(r'\s*(input|output|inout)\s+(?:(?:logic|wire|reg|signed)\s+)*'
-                                r'(\[[^\]]+\])?\s*(\w+)\s*', item)
-            if port:
-                direction = {'input': 'in', 'output': 'out', 'inout': 'inout'}[port[1]]
-                kind = direction + re.sub(r'\s+', '', port[2] or '')
-                actual[port[3]] = kind
-            elif actual and item.strip().isidentifier():
-                actual[item.strip()] = kind
-            else:
-                raise ValueError(f'{sv}: unsupported port declaration {item}')
+        for direction, width, name in ports:
+            mode = {'input': 'in', 'output': 'out', 'inout': 'inout'}[direction]
+            actual[name.lower()] = mode + re.sub(r'\s+', '', width or '').lower()
         for names, spec in re.findall(r'^\s*([\w ,]+)\s*:\s*((?:inout|in|out)\b[^;\n]+)',
                                       entity[1], re.M):
             spec = re.sub(r'\s+', '', spec.split(':=')[0])
             spec = spec.replace('std_logic_vector(', '[').replace('downto', ':').replace(')', ']')
             for name in names.split(','):
-                expected[name.strip()] = spec.replace('std_logic', '').replace('ann_word', '[63:0]')
+                expected[name.strip()] = re.sub(r'ann_word(?:_t)?$', '[63:0]', spec.replace('std_logic', ''))
         if actual != expected:
             raise ValueError(f'{sv}: {unit} port differences {actual.items() ^ expected.items()}')
 

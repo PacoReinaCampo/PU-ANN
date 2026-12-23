@@ -37,83 +37,87 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Coordinate sample transfers for the attention network positional encoding.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
+// CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 module model_positional_encoding #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
-  input  wire  CLK,
-  input  wire  RST,
+  // Rising-edge clock and active-low reset.
+  input wire CLK,
+  input wire RST,
 
-  // CONTROL
-  input  wire  START,
-  output logic READY,
-  input  wire  W_IN_L_ENABLE,
-  input  wire  W_IN_X_ENABLE,
-  output logic W_OUT_L_ENABLE,
-  output logic W_OUT_X_ENABLE,
-  input  wire  K_IN_I_ENABLE,
-  input  wire  K_IN_L_ENABLE,
-  input  wire  K_IN_K_ENABLE,
-  output logic K_OUT_I_ENABLE,
-  output logic K_OUT_L_ENABLE,
-  output logic K_OUT_K_ENABLE,
-  input  wire  D_IN_I_ENABLE,
-  input  wire  D_IN_L_ENABLE,
-  input  wire  D_IN_M_ENABLE,
-  output logic D_OUT_I_ENABLE,
-  output logic D_OUT_L_ENABLE,
-  output logic D_OUT_M_ENABLE,
-  input  wire  U_IN_L_ENABLE,
-  input  wire  U_IN_P_ENABLE,
-  output logic U_OUT_L_ENABLE,
-  output logic U_OUT_P_ENABLE,
-  input  wire  V_IN_L_ENABLE,
-  input  wire  V_IN_S_ENABLE,
-  output logic V_OUT_L_ENABLE,
-  output logic V_OUT_S_ENABLE,
-  input  wire  B_IN_ENABLE,
-  output logic B_OUT_ENABLE,
-  input  wire  X_IN_ENABLE,
-  output logic X_OUT_ENABLE,
-  input  wire  R_IN_I_ENABLE,
-  input  wire  R_IN_K_ENABLE,
-  output logic R_OUT_I_ENABLE,
-  output logic R_OUT_K_ENABLE,
-  input  wire  RHO_IN_I_ENABLE,
-  input  wire  RHO_IN_M_ENABLE,
-  output logic RHO_OUT_I_ENABLE,
-  output logic RHO_OUT_M_ENABLE,
-  input  wire  XI_IN_ENABLE,
-  output logic XI_OUT_ENABLE,
-  input  wire  H_IN_ENABLE,
-  output logic H_OUT_ENABLE,
+  // START and READY frame the operation. Enable signals coordinate individual transfers.
+  input  wire                     START,
+  output logic                    READY,
+  input  wire                     W_IN_L_ENABLE,
+  input  wire                     W_IN_X_ENABLE,
+  output logic                    W_OUT_L_ENABLE,
+  output logic                    W_OUT_X_ENABLE,
+  input  wire                     K_IN_I_ENABLE,
+  input  wire                     K_IN_L_ENABLE,
+  input  wire                     K_IN_K_ENABLE,
+  output logic                    K_OUT_I_ENABLE,
+  output logic                    K_OUT_L_ENABLE,
+  output logic                    K_OUT_K_ENABLE,
+  input  wire                     D_IN_I_ENABLE,
+  input  wire                     D_IN_L_ENABLE,
+  input  wire                     D_IN_M_ENABLE,
+  output logic                    D_OUT_I_ENABLE,
+  output logic                    D_OUT_L_ENABLE,
+  output logic                    D_OUT_M_ENABLE,
+  input  wire                     U_IN_L_ENABLE,
+  input  wire                     U_IN_P_ENABLE,
+  output logic                    U_OUT_L_ENABLE,
+  output logic                    U_OUT_P_ENABLE,
+  input  wire                     V_IN_L_ENABLE,
+  input  wire                     V_IN_S_ENABLE,
+  output logic                    V_OUT_L_ENABLE,
+  output logic                    V_OUT_S_ENABLE,
+  input  wire                     B_IN_ENABLE,
+  output logic                    B_OUT_ENABLE,
+  input  wire                     X_IN_ENABLE,
+  output logic                    X_OUT_ENABLE,
+  input  wire                     R_IN_I_ENABLE,
+  input  wire                     R_IN_K_ENABLE,
+  output logic                    R_OUT_I_ENABLE,
+  output logic                    R_OUT_K_ENABLE,
+  input  wire                     RHO_IN_I_ENABLE,
+  input  wire                     RHO_IN_M_ENABLE,
+  output logic                    RHO_OUT_I_ENABLE,
+  output logic                    RHO_OUT_M_ENABLE,
+  input  wire                     XI_IN_ENABLE,
+  output logic                    XI_OUT_ENABLE,
+  input  wire                     H_IN_ENABLE,
+  output logic                    H_OUT_ENABLE,
   input  wire  [CONTROL_SIZE-1:0] SIZE_X_IN,
   input  wire  [CONTROL_SIZE-1:0] SIZE_W_IN,
 
-  // DATA
+  // Dimension limits and data words for the active streams.
   input  wire  [CONTROL_SIZE-1:0] SIZE_L_IN,
   input  wire  [CONTROL_SIZE-1:0] SIZE_R_IN,
   input  wire  [CONTROL_SIZE-1:0] SIZE_S_IN,
   input  wire  [CONTROL_SIZE-1:0] SIZE_M_IN,
-  input  wire  [DATA_SIZE-1:0] W_IN,
-  input  wire  [DATA_SIZE-1:0] D_IN,
-  input  wire  [DATA_SIZE-1:0] K_IN,
-  input  wire  [DATA_SIZE-1:0] U_IN,
-  input  wire  [DATA_SIZE-1:0] V_IN,
-  input  wire  [DATA_SIZE-1:0] B_IN,
-  input  wire  [DATA_SIZE-1:0] X_IN,
-  input  wire  [DATA_SIZE-1:0] R_IN,
-  input  wire  [DATA_SIZE-1:0] RHO_IN,
-  input  wire  [DATA_SIZE-1:0] XI_IN,
-  input  wire  [DATA_SIZE-1:0] H_IN,
-  output logic [DATA_SIZE-1:0] W_OUT,
-  output logic [DATA_SIZE-1:0] D_OUT,
-  output logic [DATA_SIZE-1:0] K_OUT,
-  output logic [DATA_SIZE-1:0] U_OUT,
-  output logic [DATA_SIZE-1:0] V_OUT,
-  output logic [DATA_SIZE-1:0] B_OUT,
-  output logic [DATA_SIZE-1:0] H_OUT
+  input  wire  [   DATA_SIZE-1:0] W_IN,
+  input  wire  [   DATA_SIZE-1:0] D_IN,
+  input  wire  [   DATA_SIZE-1:0] K_IN,
+  input  wire  [   DATA_SIZE-1:0] U_IN,
+  input  wire  [   DATA_SIZE-1:0] V_IN,
+  input  wire  [   DATA_SIZE-1:0] B_IN,
+  input  wire  [   DATA_SIZE-1:0] X_IN,
+  input  wire  [   DATA_SIZE-1:0] R_IN,
+  input  wire  [   DATA_SIZE-1:0] RHO_IN,
+  input  wire  [   DATA_SIZE-1:0] XI_IN,
+  input  wire  [   DATA_SIZE-1:0] H_IN,
+  output logic [   DATA_SIZE-1:0] W_OUT,
+  output logic [   DATA_SIZE-1:0] D_OUT,
+  output logic [   DATA_SIZE-1:0] K_OUT,
+  output logic [   DATA_SIZE-1:0] U_OUT,
+  output logic [   DATA_SIZE-1:0] V_OUT,
+  output logic [   DATA_SIZE-1:0] B_OUT,
+  output logic [   DATA_SIZE-1:0] H_OUT
 );
 
   import model_arithmetic_verilog_pkg::*;
@@ -131,25 +135,30 @@ module model_positional_encoding #(
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
-  localparam integer MAX_DIM = 2**CONTROL_SIZE-1;
+  // Largest dimension representable by the control inputs.
+  localparam integer MAX_DIM = 2 ** CONTROL_SIZE - 1;
+  // State encoding for the operation sequence.
   typedef enum logic [1:0] {
-    STARTER_STATE,
-    INPUT_STATE,
-    OUTPUT_STATE
-  } controller_fsm;
+    STATE_STARTER,
+    STATE_INPUT,
+    STATE_OUTPUT
+  } controller_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  controller_fsm state;
-  logic [$clog2(MAX_DIM+1)-1:0] len_l;
-  logic [$clog2(MAX_DIM+1)-1:0] idx_l;
-  logic [$clog2(MAX_DIM+1)-1:0] count_h;
-  logic [$clog2(MAX_DIM+1)-1:0] count_b;
+  // Current phase of the operation.
+  controller_fsm_t                         state;
+  // Latched dimensions and counters for traversing the active samples.
+  logic            [$clog2(MAX_DIM+1)-1:0] len_l;
+  logic            [$clog2(MAX_DIM+1)-1:0] idx_l;
+  logic            [$clog2(MAX_DIM+1)-1:0] count_h;
+  logic            [$clog2(MAX_DIM+1)-1:0] count_b;
 
-  ann_word h_buf [0:MAX_DIM-1];
-  ann_word b_buf [0:MAX_DIM-1];
+  // Store hidden samples and offsets for the current layer.
+  ann_word_t h_buf[0:MAX_DIM-1];
+  ann_word_t b_buf[0:MAX_DIM-1];
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
@@ -162,108 +171,109 @@ module model_positional_encoding #(
   assign U_OUT = '0;
   assign V_OUT = '0;
 
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  // Advance the operation state and coordinate data transfers on each clock edge.
+  always @(posedge CLK or negedge RST) begin : p_control
     if (RST == 1'b0) begin
-      state <= STARTER_STATE;
-      READY <= 1'b0;
-      W_OUT_L_ENABLE <= 1'b0;
-      W_OUT_X_ENABLE <= 1'b0;
-      K_OUT_I_ENABLE <= 1'b0;
-      K_OUT_L_ENABLE <= 1'b0;
-      K_OUT_K_ENABLE <= 1'b0;
-      D_OUT_I_ENABLE <= 1'b0;
-      D_OUT_L_ENABLE <= 1'b0;
-      D_OUT_M_ENABLE <= 1'b0;
-      U_OUT_L_ENABLE <= 1'b0;
-      U_OUT_P_ENABLE <= 1'b0;
-      V_OUT_L_ENABLE <= 1'b0;
-      V_OUT_S_ENABLE <= 1'b0;
-      B_OUT_ENABLE <= 1'b0;
-      X_OUT_ENABLE <= 1'b0;
-      R_OUT_I_ENABLE <= 1'b0;
-      R_OUT_K_ENABLE <= 1'b0;
+      state            <= STATE_STARTER;
+      READY            <= 1'b0;
+      W_OUT_L_ENABLE   <= 1'b0;
+      W_OUT_X_ENABLE   <= 1'b0;
+      K_OUT_I_ENABLE   <= 1'b0;
+      K_OUT_L_ENABLE   <= 1'b0;
+      K_OUT_K_ENABLE   <= 1'b0;
+      D_OUT_I_ENABLE   <= 1'b0;
+      D_OUT_L_ENABLE   <= 1'b0;
+      D_OUT_M_ENABLE   <= 1'b0;
+      U_OUT_L_ENABLE   <= 1'b0;
+      U_OUT_P_ENABLE   <= 1'b0;
+      V_OUT_L_ENABLE   <= 1'b0;
+      V_OUT_S_ENABLE   <= 1'b0;
+      B_OUT_ENABLE     <= 1'b0;
+      X_OUT_ENABLE     <= 1'b0;
+      R_OUT_I_ENABLE   <= 1'b0;
+      R_OUT_K_ENABLE   <= 1'b0;
       RHO_OUT_I_ENABLE <= 1'b0;
       RHO_OUT_M_ENABLE <= 1'b0;
-      XI_OUT_ENABLE <= 1'b0;
-      H_OUT_ENABLE <= 1'b0;
-      B_OUT <= ZERO_DATA;
-      H_OUT <= ZERO_DATA;
-      idx_l <= 0;
-      len_l <= 0;
-      count_h <= 0;
-      count_b <= 0;
+      XI_OUT_ENABLE    <= 1'b0;
+      H_OUT_ENABLE     <= 1'b0;
+      B_OUT            <= ZERO_DATA;
+      H_OUT            <= ZERO_DATA;
+      idx_l            <= 0;
+      len_l            <= 0;
+      count_h          <= 0;
+      count_b          <= 0;
     end else begin
-      READY <= 1'b0;
-      W_OUT_L_ENABLE <= 1'b0;
-      W_OUT_X_ENABLE <= 1'b0;
-      K_OUT_I_ENABLE <= 1'b0;
-      K_OUT_L_ENABLE <= 1'b0;
-      K_OUT_K_ENABLE <= 1'b0;
-      D_OUT_I_ENABLE <= 1'b0;
-      D_OUT_L_ENABLE <= 1'b0;
-      D_OUT_M_ENABLE <= 1'b0;
-      U_OUT_L_ENABLE <= 1'b0;
-      U_OUT_P_ENABLE <= 1'b0;
-      V_OUT_L_ENABLE <= 1'b0;
-      V_OUT_S_ENABLE <= 1'b0;
-      B_OUT_ENABLE <= 1'b0;
-      X_OUT_ENABLE <= 1'b0;
-      R_OUT_I_ENABLE <= 1'b0;
-      R_OUT_K_ENABLE <= 1'b0;
+      READY            <= 1'b0;
+      W_OUT_L_ENABLE   <= 1'b0;
+      W_OUT_X_ENABLE   <= 1'b0;
+      K_OUT_I_ENABLE   <= 1'b0;
+      K_OUT_L_ENABLE   <= 1'b0;
+      K_OUT_K_ENABLE   <= 1'b0;
+      D_OUT_I_ENABLE   <= 1'b0;
+      D_OUT_L_ENABLE   <= 1'b0;
+      D_OUT_M_ENABLE   <= 1'b0;
+      U_OUT_L_ENABLE   <= 1'b0;
+      U_OUT_P_ENABLE   <= 1'b0;
+      V_OUT_L_ENABLE   <= 1'b0;
+      V_OUT_S_ENABLE   <= 1'b0;
+      B_OUT_ENABLE     <= 1'b0;
+      X_OUT_ENABLE     <= 1'b0;
+      R_OUT_I_ENABLE   <= 1'b0;
+      R_OUT_K_ENABLE   <= 1'b0;
       RHO_OUT_I_ENABLE <= 1'b0;
       RHO_OUT_M_ENABLE <= 1'b0;
-      XI_OUT_ENABLE <= 1'b0;
-      H_OUT_ENABLE <= 1'b0;
+      XI_OUT_ENABLE    <= 1'b0;
+      H_OUT_ENABLE     <= 1'b0;
       case (state)
 
-        STARTER_STATE: begin
+        STATE_STARTER: begin
           if (START == 1'b1) begin
             len_l <= SIZE_L_IN;
             idx_l <= 0;
             if (SIZE_L_IN == 0) begin
               READY <= 1'b1;
             end else begin
-              count_h <= 0;
-              count_b <= 0;
+              count_h      <= 0;
+              count_b      <= 0;
               B_OUT_ENABLE <= 1'b1;
-              state <= INPUT_STATE;
+              state        <= STATE_INPUT;
             end
           end
         end
 
-        INPUT_STATE: begin
+        STATE_INPUT: begin
           if (count_h < len_l && H_IN_ENABLE == 1'b1) begin
             h_buf[count_h] <= H_IN;
-            count_h <= count_h + 1;
+            count_h        <= count_h + 1;
           end
           if (count_b < len_l && B_IN_ENABLE == 1'b1) begin
             b_buf[count_b] <= B_IN;
-            count_b <= count_b + 1;
-            B_OUT <= B_IN;
+            count_b        <= count_b + 1;
+            B_OUT          <= B_IN;
             if (count_b + 1 < len_l) begin
               B_OUT_ENABLE <= 1'b1;
             end
           end
           if (count_h == len_l && count_b == len_l) begin
-            state <= OUTPUT_STATE;
+            state <= STATE_OUTPUT;
           end
         end
 
-        OUTPUT_STATE: begin
-          H_OUT <= fp_add(h_buf[idx_l], b_buf[idx_l]);
+        STATE_OUTPUT: begin
+          H_OUT        <= fp_add(h_buf[idx_l], b_buf[idx_l]);
           H_OUT_ENABLE <= 1'b1;
           if (idx_l + 1 == len_l) begin
             idx_l <= 0;
-            state <= STARTER_STATE;
+            state <= STATE_STARTER;
             READY <= 1'b1;
           end else begin
             idx_l <= idx_l + 1;
           end
         end
 
-        default: state <= STARTER_STATE;
+        default: state <= STATE_STARTER;
       endcase
     end
   end
 
-endmodule
+endmodule : model_positional_encoding

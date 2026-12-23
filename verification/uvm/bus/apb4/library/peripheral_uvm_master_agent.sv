@@ -2,10 +2,12 @@
 // CLASS: peripheral_uvm_master_agent
 ////////////////////////////////////////////////////////////////////////////////
 
+// Connect bus monitoring and active stimulus in the master agent.
 class peripheral_uvm_master_agent extends uvm_agent;
 
-  protected int                            master_id;
+  protected int master_id;  // Identifier of the active master.
 
+  // Transaction components used to apply and check stimulus.
   peripheral_uvm_master_driver             driver;
   uvm_sequencer #(peripheral_uvm_transfer) sequencer;
   peripheral_uvm_master_monitor            monitor;
@@ -16,12 +18,13 @@ class peripheral_uvm_master_agent extends uvm_agent;
   `uvm_component_utils_end
 
   // new - constructor
-  function new(string name, uvm_component parent);
+  function new(input string name,  // Instance name in the UVM hierarchy.
+               input uvm_component parent);
     super.new(name, parent);
   endfunction : new
 
   // build_phase
-  function void build_phase(uvm_phase phase);
+  function void build_phase(  /* Current UVM phase. */ uvm_phase phase);
     super.build_phase(phase);
     monitor = peripheral_uvm_master_monitor::type_id::create("monitor", this);
 
@@ -32,7 +35,7 @@ class peripheral_uvm_master_agent extends uvm_agent;
   endfunction : build_phase
 
   // connect_phase
-  function void connect_phase(uvm_phase phase);
+  function void connect_phase(  /* Current UVM phase. */ uvm_phase phase);
     if (get_is_active() == UVM_ACTIVE) begin
       driver.seq_item_port.connect(sequencer.seq_item_export);
     end

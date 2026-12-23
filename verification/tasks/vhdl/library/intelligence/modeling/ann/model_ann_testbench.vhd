@@ -37,27 +37,30 @@
 --------------------------------------------------------------------------------
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.model_arithmetic_vhdl_pkg.all;
+  use work.model_math_vhdl_pkg.all;
+  use work.model_ann_controller_vhdl_pkg.all;
+  use work.model_ann_pkg.all;
 
-use work.model_arithmetic_vhdl_pkg.all;
-use work.model_math_vhdl_pkg.all;
-use work.model_ann_controller_vhdl_pkg.all;
-use work.model_ann_pkg.all;
+-- Connect the ANN stimulus to the selected test instances.
 
 entity model_ann_testbench is
 end model_ann_testbench;
 
+-- Connect stimulus and response signals for the selected test cases.
+
 architecture model_ann_testbench_architecture of model_ann_testbench is
 
-  ------------------------------------------------------------------------------
-  -- Signals
-  ------------------------------------------------------------------------------
+------------------------------------------------------------------------------
+-- Signals
+------------------------------------------------------------------------------
 
 begin
 
-  ------------------------------------------------------------------------------
-  -- Body
-  ------------------------------------------------------------------------------
+------------------------------------------------------------------------------
+-- Body
+------------------------------------------------------------------------------
 
 end model_ann_testbench_architecture;

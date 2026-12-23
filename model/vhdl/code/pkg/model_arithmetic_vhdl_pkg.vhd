@@ -37,43 +37,48 @@
 --------------------------------------------------------------------------------
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use ieee.math_real.all;
+  use ieee.fixed_pkg.all;
+  use ieee.float_pkg.all;
 
-use ieee.math_real.all;
-use ieee.fixed_pkg.all;
-use ieee.float_pkg.all;
-
+-- Share numeric constants, operand types and arithmetic operations across the datapath.
 package model_arithmetic_vhdl_pkg is
 
   ------------------------------------------------------------------------------
   -- Constants
   ------------------------------------------------------------------------------
 
+  -- Word and control widths in bits.
   constant DATA_SIZE    : integer := 64;
   constant CONTROL_SIZE : integer := 4;
 
-  constant ZERO_CONTROL  : std_logic_vector(CONTROL_SIZE-1 downto 0) := std_logic_vector(to_unsigned(0, CONTROL_SIZE));
-  constant ONE_CONTROL   : std_logic_vector(CONTROL_SIZE-1 downto 0) := std_logic_vector(to_unsigned(1, CONTROL_SIZE));
-  constant TWO_CONTROL   : std_logic_vector(CONTROL_SIZE-1 downto 0) := std_logic_vector(to_unsigned(2, CONTROL_SIZE));
-  constant THREE_CONTROL : std_logic_vector(CONTROL_SIZE-1 downto 0) := std_logic_vector(to_unsigned(3, CONTROL_SIZE));
-  constant FOUR_CONTROL  : std_logic_vector(CONTROL_SIZE-1 downto 0) := std_logic_vector(to_unsigned(4, CONTROL_SIZE));
-  constant FIVE_CONTROL  : std_logic_vector(CONTROL_SIZE-1 downto 0) := std_logic_vector(to_unsigned(5, CONTROL_SIZE));
+  -- Encoded index and count values.
+  constant ZERO_CONTROL  : std_logic_vector(CONTROL_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(0, CONTROL_SIZE));
+  constant ONE_CONTROL   : std_logic_vector(CONTROL_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(1, CONTROL_SIZE));
+  constant TWO_CONTROL   : std_logic_vector(CONTROL_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(2, CONTROL_SIZE));
+  constant THREE_CONTROL : std_logic_vector(CONTROL_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(3, CONTROL_SIZE));
+  constant FOUR_CONTROL  : std_logic_vector(CONTROL_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(4, CONTROL_SIZE));
+  constant FIVE_CONTROL  : std_logic_vector(CONTROL_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(5, CONTROL_SIZE));
 
-  constant ZERO_UDATA  : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(0, DATA_SIZE));
-  constant ONE_UDATA   : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(1, DATA_SIZE));
-  constant TWO_UDATA   : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(2, DATA_SIZE));
-  constant THREE_UDATA : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(3, DATA_SIZE));
-  constant FOUR_UDATA  : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(4, DATA_SIZE));
-  constant FIVE_UDATA  : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_unsigned(5, DATA_SIZE));
+  -- Unsigned integer operands at the datapath width.
+  constant ZERO_UDATA  : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(0, DATA_SIZE));
+  constant ONE_UDATA   : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(1, DATA_SIZE));
+  constant TWO_UDATA   : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(2, DATA_SIZE));
+  constant THREE_UDATA : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(3, DATA_SIZE));
+  constant FOUR_UDATA  : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(4, DATA_SIZE));
+  constant FIVE_UDATA  : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_unsigned(5, DATA_SIZE));
 
-  constant ZERO_SDATA  : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_signed(0, DATA_SIZE));
-  constant ONE_SDATA   : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_signed(1, DATA_SIZE));
-  constant TWO_SDATA   : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_signed(2, DATA_SIZE));
-  constant THREE_SDATA : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_signed(3, DATA_SIZE));
-  constant FOUR_SDATA  : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_signed(4, DATA_SIZE));
-  constant FIVE_SDATA  : std_logic_vector(DATA_SIZE-1 downto 0) := std_logic_vector(to_signed(5, DATA_SIZE));
+  -- Signed integer operands at the datapath width.
+  constant ZERO_SDATA  : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_signed(0, DATA_SIZE));
+  constant ONE_SDATA   : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_signed(1, DATA_SIZE));
+  constant TWO_SDATA   : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_signed(2, DATA_SIZE));
+  constant THREE_SDATA : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_signed(3, DATA_SIZE));
+  constant FOUR_SDATA  : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_signed(4, DATA_SIZE));
+  constant FIVE_SDATA  : std_logic_vector(DATA_SIZE - 1 downto 0) := std_logic_vector(to_signed(5, DATA_SIZE));
 
+  -- Real values used to construct the floating-point words.
   constant ZERO_REAL  : real := 0.0;
   constant ONE_REAL   : real := 1.0;
   constant TWO_REAL   : real := 2.0;
@@ -81,22 +86,35 @@ package model_arithmetic_vhdl_pkg is
   constant FOUR_REAL  : real := 4.0;
   constant FIVE_REAL  : real := 5.0;
 
-  constant ZERO_DATA  : std_logic_vector(DATA_SIZE-1 downto 0) := to_slv(to_float(ZERO_REAL, float64'high, -float64'low));
-  constant ONE_DATA   : std_logic_vector(DATA_SIZE-1 downto 0) := to_slv(to_float(ONE_REAL, float64'high, -float64'low));
-  constant TWO_DATA   : std_logic_vector(DATA_SIZE-1 downto 0) := to_slv(to_float(TWO_REAL, float64'high, -float64'low));
-  constant THREE_DATA : std_logic_vector(DATA_SIZE-1 downto 0) := to_slv(to_float(THREE_REAL, float64'high, -float64'low));
-  constant FOUR_DATA  : std_logic_vector(DATA_SIZE-1 downto 0) := to_slv(to_float(FOUR_REAL, float64'high, -float64'low));
-  constant FIVE_DATA  : std_logic_vector(DATA_SIZE-1 downto 0) := to_slv(to_float(FIVE_REAL, float64'high, -float64'low));
+  -- Binary64 encodings of the corresponding real values.
+  constant ZERO_DATA  : std_logic_vector(DATA_SIZE - 1 downto 0) := to_slv(to_float(ZERO_REAL, float64'high, -float64'low));
+  constant ONE_DATA   : std_logic_vector(DATA_SIZE - 1 downto 0) := to_slv(to_float(ONE_REAL, float64'high, -float64'low));
+  constant TWO_DATA   : std_logic_vector(DATA_SIZE - 1 downto 0) := to_slv(to_float(TWO_REAL, float64'high, -float64'low));
+  constant THREE_DATA : std_logic_vector(DATA_SIZE - 1 downto 0) := to_slv(to_float(THREE_REAL, float64'high, -float64'low));
+  constant FOUR_DATA  : std_logic_vector(DATA_SIZE - 1 downto 0) := to_slv(to_float(FOUR_REAL, float64'high, -float64'low));
+  constant FIVE_DATA  : std_logic_vector(DATA_SIZE - 1 downto 0) := to_slv(to_float(FIVE_REAL, float64'high, -float64'low));
 
   ------------------------------------------------------------------------------
   -- Types
   ------------------------------------------------------------------------------
 
   -- Buffer
-  type vector_buffer is array (CONTROL_SIZE-1 downto 0) of std_logic_vector(DATA_SIZE-1 downto 0);
-  type matrix_buffer is array (CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0) of std_logic_vector(DATA_SIZE-1 downto 0);
-  type tensor_buffer is array (CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0) of std_logic_vector(DATA_SIZE-1 downto 0);
-  type array4_buffer is array (CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0, CONTROL_SIZE-1 downto 0) of std_logic_vector(DATA_SIZE-1 downto 0);
+
+  -- One word per vector element.
+
+  type vector_buffer is array(CONTROL_SIZE - 1 downto 0) of std_logic_vector(DATA_SIZE - 1 downto 0);
+
+  -- Rows and columns of datapath words.
+
+  type matrix_buffer is array(CONTROL_SIZE - 1 downto 0, CONTROL_SIZE - 1 downto 0) of std_logic_vector(DATA_SIZE - 1 downto 0);
+
+  -- Three independent indices select each tensor word.
+
+  type tensor_buffer is array(CONTROL_SIZE - 1 downto 0, CONTROL_SIZE - 1 downto 0, CONTROL_SIZE - 1 downto 0) of std_logic_vector(DATA_SIZE - 1 downto 0);
+
+  -- Store samples indexed by four independent coordinates.
+
+  type array4_buffer_t is array(CONTROL_SIZE - 1 downto 0, CONTROL_SIZE - 1 downto 0, CONTROL_SIZE - 1 downto 0, CONTROL_SIZE - 1 downto 0) of std_logic_vector(DATA_SIZE - 1 downto 0);
 
   ------------------------------------------------------------------------------
   -- Components
@@ -109,379 +127,425 @@ package model_arithmetic_vhdl_pkg is
   -- SCALAR
   component model_scalar_integer_adder is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      OPERATION : in std_logic;
+      -- Select the arithmetic operation on the input pair.
+      operation : in    std_logic;
 
-      -- DATA
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Input operand words.
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_scalar_integer_multiplier is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      -- DATA
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Input operand words.
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+    );
   end component;
 
   component model_scalar_integer_divider is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      -- DATA
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Input operand words.
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT      : out std_logic_vector(DATA_SIZE-1 downto 0);
-      REMAINDER_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
-      );
+      -- Quotient and remainder of the division.
+      data_out      : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      remainder_out : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+    );
   end component;
 
   -- VECTOR
   component model_vector_integer_adder is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      OPERATION : in std_logic;
+      -- Select the arithmetic operation on the input pair.
+      operation : in    std_logic;
 
-      DATA_A_IN_ENABLE : in std_logic;
-      DATA_B_IN_ENABLE : in std_logic;
+      -- Operand transfer strobes.
+      data_a_in_enable : in    std_logic;
+      data_b_in_enable : in    std_logic;
 
-      DATA_OUT_ENABLE : out std_logic;
+      -- Result transfer strobe.
+      data_out_enable : out   std_logic;
 
-      -- DATA
-      SIZE_IN   : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_in   : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_vector_integer_multiplier is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_ENABLE : in std_logic;
-      DATA_B_IN_ENABLE : in std_logic;
+      -- Operand transfer strobes.
+      data_a_in_enable : in    std_logic;
+      data_b_in_enable : in    std_logic;
 
-      DATA_OUT_ENABLE : out std_logic;
+      -- Result transfer strobe.
+      data_out_enable : out   std_logic;
 
-      -- DATA
-      SIZE_IN   : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_in   : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+    );
   end component;
 
   component model_vector_integer_divider is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_ENABLE : in std_logic;
-      DATA_B_IN_ENABLE : in std_logic;
+      -- Operand transfer strobes.
+      data_a_in_enable : in    std_logic;
+      data_b_in_enable : in    std_logic;
 
-      DATA_OUT_ENABLE : out std_logic;
+      -- Result transfer strobe.
+      data_out_enable : out   std_logic;
 
-      -- DATA
-      SIZE_IN   : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_in   : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT      : out std_logic_vector(DATA_SIZE-1 downto 0);
-      REMAINDER_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
-      );
+      -- Quotient and remainder of the division.
+      data_out      : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      remainder_out : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+    );
   end component;
 
   -- MATRIX
   component model_matrix_integer_adder is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      OPERATION : in std_logic;
+      -- Select the arithmetic operation on the input pair.
+      operation : in    std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_matrix_integer_multiplier is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+    );
   end component;
 
   component model_matrix_integer_divider is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT      : out std_logic_vector(DATA_SIZE-1 downto 0);
-      REMAINDER_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
-      );
+      -- Quotient and remainder of the division.
+      data_out      : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      remainder_out : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+    );
   end component;
 
   -- TENSOR
   component model_tensor_integer_adder is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      OPERATION : in std_logic;
+      -- Select the arithmetic operation on the input pair.
+      operation : in    std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_A_IN_K_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_K_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_a_in_k_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
+      data_b_in_k_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
-      DATA_OUT_K_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
+      data_out_k_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_k_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_tensor_integer_multiplier is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_A_IN_K_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_K_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_a_in_k_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
+      data_b_in_k_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
-      DATA_OUT_K_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
+      data_out_k_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_k_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+    );
   end component;
 
   component model_tensor_integer_divider is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_A_IN_K_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_K_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_a_in_k_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
+      data_b_in_k_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
-      DATA_OUT_K_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
+      data_out_k_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_k_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT      : out std_logic_vector(DATA_SIZE-1 downto 0);
-      REMAINDER_OUT : out std_logic_vector(DATA_SIZE-1 downto 0)
-      );
+      -- Quotient and remainder of the division.
+      data_out      : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      remainder_out : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+    );
   end component;
 
   ------------------------------------------------------------------------------
@@ -491,379 +555,425 @@ package model_arithmetic_vhdl_pkg is
   -- SCALAR
   component model_scalar_float_adder is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      OPERATION : in std_logic;
+      -- Select the arithmetic operation on the input pair.
+      operation : in    std_logic;
 
-      -- DATA
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Input operand words.
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_scalar_float_multiplier is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      -- DATA
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Input operand words.
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_scalar_float_divider is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      -- DATA
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Input operand words.
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   -- VECTOR
   component model_vector_float_adder is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      OPERATION : in std_logic;
+      -- Select the arithmetic operation on the input pair.
+      operation : in    std_logic;
 
-      DATA_A_IN_ENABLE : in std_logic;
-      DATA_B_IN_ENABLE : in std_logic;
+      -- Operand transfer strobes.
+      data_a_in_enable : in    std_logic;
+      data_b_in_enable : in    std_logic;
 
-      DATA_OUT_ENABLE : out std_logic;
+      -- Result transfer strobe.
+      data_out_enable : out   std_logic;
 
-      -- DATA
-      SIZE_IN   : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_in   : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_vector_float_multiplier is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_ENABLE : in std_logic;
-      DATA_B_IN_ENABLE : in std_logic;
+      -- Operand transfer strobes.
+      data_a_in_enable : in    std_logic;
+      data_b_in_enable : in    std_logic;
 
-      DATA_OUT_ENABLE : out std_logic;
+      -- Result transfer strobe.
+      data_out_enable : out   std_logic;
 
-      -- DATA
-      SIZE_IN   : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_in   : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_vector_float_divider is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_ENABLE : in std_logic;
-      DATA_B_IN_ENABLE : in std_logic;
+      -- Operand transfer strobes.
+      data_a_in_enable : in    std_logic;
+      data_b_in_enable : in    std_logic;
 
-      DATA_OUT_ENABLE : out std_logic;
+      -- Result transfer strobe.
+      data_out_enable : out   std_logic;
 
-      -- DATA
-      SIZE_IN   : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_in   : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   -- MATRIX
   component model_matrix_float_adder is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      OPERATION : in std_logic;
+      -- Select the arithmetic operation on the input pair.
+      operation : in    std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_matrix_float_multiplier is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_matrix_float_divider is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   -- TENSOR
   component model_tensor_float_adder is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      OPERATION : in std_logic;
+      -- Select the arithmetic operation on the input pair.
+      operation : in    std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_A_IN_K_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_K_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_a_in_k_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
+      data_b_in_k_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
-      DATA_OUT_K_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
+      data_out_k_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_k_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_tensor_float_multiplier is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_A_IN_K_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_K_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_a_in_k_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
+      data_b_in_k_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
-      DATA_OUT_K_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
+      data_out_k_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_k_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_tensor_float_divider is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_A_IN_K_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_K_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_a_in_k_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
+      data_b_in_k_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
-      DATA_OUT_K_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
+      data_out_k_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_k_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   ------------------------------------------------------------------------------
@@ -873,379 +983,425 @@ package model_arithmetic_vhdl_pkg is
   -- SCALAR
   component model_scalar_fixed_adder is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      OPERATION : in std_logic;
+      -- Select the arithmetic operation on the input pair.
+      operation : in    std_logic;
 
-      -- DATA
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Input operand words.
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_scalar_fixed_multiplier is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      -- DATA
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Input operand words.
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_scalar_fixed_divider is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      -- DATA
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Input operand words.
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   -- VECTOR
   component model_vector_fixed_adder is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      OPERATION : in std_logic;
+      -- Select the arithmetic operation on the input pair.
+      operation : in    std_logic;
 
-      DATA_A_IN_ENABLE : in std_logic;
-      DATA_B_IN_ENABLE : in std_logic;
+      -- Operand transfer strobes.
+      data_a_in_enable : in    std_logic;
+      data_b_in_enable : in    std_logic;
 
-      DATA_OUT_ENABLE : out std_logic;
+      -- Result transfer strobe.
+      data_out_enable : out   std_logic;
 
-      -- DATA
-      SIZE_IN   : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_in   : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_vector_fixed_multiplier is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_ENABLE : in std_logic;
-      DATA_B_IN_ENABLE : in std_logic;
+      -- Operand transfer strobes.
+      data_a_in_enable : in    std_logic;
+      data_b_in_enable : in    std_logic;
 
-      DATA_OUT_ENABLE : out std_logic;
+      -- Result transfer strobe.
+      data_out_enable : out   std_logic;
 
-      -- DATA
-      SIZE_IN   : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_in   : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_vector_fixed_divider is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_ENABLE : in std_logic;
-      DATA_B_IN_ENABLE : in std_logic;
+      -- Operand transfer strobes.
+      data_a_in_enable : in    std_logic;
+      data_b_in_enable : in    std_logic;
 
-      DATA_OUT_ENABLE : out std_logic;
+      -- Result transfer strobe.
+      data_out_enable : out   std_logic;
 
-      -- DATA
-      SIZE_IN   : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_in   : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   -- MATRIX
   component model_matrix_fixed_adder is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      OPERATION : in std_logic;
+      -- Select the arithmetic operation on the input pair.
+      operation : in    std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_matrix_fixed_multiplier is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_matrix_fixed_divider is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   -- TENSOR
   component model_tensor_fixed_adder is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      OPERATION : in std_logic;
+      -- Select the arithmetic operation on the input pair.
+      operation : in    std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_A_IN_K_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_K_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_a_in_k_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
+      data_b_in_k_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
-      DATA_OUT_K_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
+      data_out_k_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_k_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_tensor_fixed_multiplier is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_A_IN_K_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_K_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_a_in_k_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
+      data_b_in_k_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
-      DATA_OUT_K_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
+      data_out_k_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_k_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   component model_tensor_fixed_divider is
     generic (
+      -- Word and control widths in bits.
       DATA_SIZE    : integer := 64;
       CONTROL_SIZE : integer := 4
-      );
+    );
     port (
-      -- GLOBAL
-      CLK : in std_logic;
-      RST : in std_logic;
+      -- Processing clock and reset.
+      clk : in    std_logic;
+      rst : in    std_logic;
 
-      -- CONTROL
-      START : in  std_logic;
-      READY : out std_logic;
+      -- Request an operation and indicate completion.
+      start : in    std_logic;
+      ready : out   std_logic;
 
-      DATA_A_IN_I_ENABLE : in std_logic;
-      DATA_A_IN_J_ENABLE : in std_logic;
-      DATA_A_IN_K_ENABLE : in std_logic;
-      DATA_B_IN_I_ENABLE : in std_logic;
-      DATA_B_IN_J_ENABLE : in std_logic;
-      DATA_B_IN_K_ENABLE : in std_logic;
+      -- Operand transfer strobes for the active dimensions.
+      data_a_in_i_enable : in    std_logic;
+      data_a_in_j_enable : in    std_logic;
+      data_a_in_k_enable : in    std_logic;
+      data_b_in_i_enable : in    std_logic;
+      data_b_in_j_enable : in    std_logic;
+      data_b_in_k_enable : in    std_logic;
 
-      DATA_OUT_I_ENABLE : out std_logic;
-      DATA_OUT_J_ENABLE : out std_logic;
-      DATA_OUT_K_ENABLE : out std_logic;
+      -- Result transfer strobes for the active dimensions.
+      data_out_i_enable : out   std_logic;
+      data_out_j_enable : out   std_logic;
+      data_out_k_enable : out   std_logic;
 
-      -- DATA
-      SIZE_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      SIZE_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-      DATA_A_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
-      DATA_B_IN : in std_logic_vector(DATA_SIZE-1 downto 0);
+      -- Active dimensions and input operands.
+      size_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      size_k_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+      data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+      data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
 
-      DATA_OUT     : out std_logic_vector(DATA_SIZE-1 downto 0);
-      OVERFLOW_OUT : out std_logic
-      );
+      -- Arithmetic result and overflow information.
+      data_out     : out   std_logic_vector(DATA_SIZE - 1 downto 0);
+      overflow_out : out   std_logic
+    );
   end component;
 
   ------------------------------------------------------------------------------
@@ -1257,348 +1413,528 @@ package model_arithmetic_vhdl_pkg is
   ------------------------------------------------------------------------------
 
   -- SCALAR
-  function function_scalar_integer_adder (
-    OPERATION : std_logic;
 
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector;
+  -- Add or subtract the integer scalar operands.
+
+  function function_scalar_integer_adder (
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
+
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector;
+
+  -- Multiply the integer scalar operands.
 
   function function_scalar_integer_multiplier (
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector;
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector;
+
+  -- Divide the integer scalar operands.
 
   function function_scalar_integer_divider (
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector;
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector;
 
   -- VECTOR
+
+  -- Add or subtract the integer vector operands element by element.
+
   function function_vector_integer_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer;
+  ) return vector_buffer;
+
+  -- Multiply the integer vector operands element by element.
 
   function function_vector_integer_multiplier (
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer;
+  ) return vector_buffer;
+
+  -- Divide the integer vector operands element by element.
 
   function function_vector_integer_divider (
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer;
+  ) return vector_buffer;
 
   -- MATRIX
+
+  -- Add or subtract the integer matrix operands element by element.
+
   function function_matrix_integer_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer;
+  ) return matrix_buffer;
+
+  -- Multiply the integer matrix operands element by element.
 
   function function_matrix_integer_multiplier (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer;
+  ) return matrix_buffer;
+
+  -- Divide the integer matrix operands element by element.
 
   function function_matrix_integer_divider (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer;
+  ) return matrix_buffer;
 
   -- TENSOR
+
+  -- Add or subtract the integer tensor operands element by element.
+
   function function_tensor_integer_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer;
+  ) return tensor_buffer;
+
+  -- Multiply the integer tensor operands element by element.
 
   function function_tensor_integer_multiplier (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer;
+  ) return tensor_buffer;
+
+  -- Divide the integer tensor operands element by element.
 
   function function_tensor_integer_divider (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer;
+  ) return tensor_buffer;
 
   ------------------------------------------------------------------------------
   -- ARITHMETIC - FLOAT
   ------------------------------------------------------------------------------
 
   -- SCALAR
-  function function_scalar_float_adder (
-    OPERATION : std_logic;
 
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector;
+  -- Add or subtract the floating-point scalar operands.
+
+  function function_scalar_float_adder (
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
+
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector;
+
+  -- Multiply the floating-point scalar operands.
 
   function function_scalar_float_multiplier (
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector;
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector;
+
+  -- Divide the floating-point scalar operands.
 
   function function_scalar_float_divider (
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector;
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector;
 
   -- VECTOR
+
+  -- Add or subtract the floating-point vector operands element by element.
+
   function function_vector_float_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer;
+  ) return vector_buffer;
+
+  -- Multiply the floating-point vector operands element by element.
 
   function function_vector_float_multiplier (
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer;
+  ) return vector_buffer;
+
+  -- Divide the floating-point vector operands element by element.
 
   function function_vector_float_divider (
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer;
+  ) return vector_buffer;
 
   -- MATRIX
+
+  -- Add or subtract the floating-point matrix operands element by element.
+
   function function_matrix_float_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer;
+  ) return matrix_buffer;
+
+  -- Multiply the floating-point matrix operands element by element.
 
   function function_matrix_float_multiplier (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer;
+  ) return matrix_buffer;
+
+  -- Divide the floating-point matrix operands element by element.
 
   function function_matrix_float_divider (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer;
+  ) return matrix_buffer;
 
   -- TENSOR
+
+  -- Add or subtract the floating-point tensor operands element by element.
+
   function function_tensor_float_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer;
+  ) return tensor_buffer;
+
+  -- Multiply the floating-point tensor operands element by element.
 
   function function_tensor_float_multiplier (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer;
+  ) return tensor_buffer;
+
+  -- Divide the floating-point tensor operands element by element.
 
   function function_tensor_float_divider (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer;
+  ) return tensor_buffer;
 
   ------------------------------------------------------------------------------
   -- ARITHMETIC - FIXED
   ------------------------------------------------------------------------------
 
   -- SCALAR
-  function function_scalar_fixed_adder (
-    OPERATION : std_logic;
 
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector;
+  -- Add or subtract the fixed-point scalar operands.
+
+  function function_scalar_fixed_adder (
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
+
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector;
+
+  -- Multiply the fixed-point scalar operands.
 
   function function_scalar_fixed_multiplier (
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector;
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector;
+
+  -- Divide the fixed-point scalar operands.
 
   function function_scalar_fixed_divider (
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector;
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector;
 
   -- VECTOR
+
+  -- Add or subtract the fixed-point vector operands element by element.
+
   function function_vector_fixed_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer;
+  ) return vector_buffer;
+
+  -- Multiply the fixed-point vector operands element by element.
 
   function function_vector_fixed_multiplier (
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer;
+  ) return vector_buffer;
+
+  -- Divide the fixed-point vector operands element by element.
 
   function function_vector_fixed_divider (
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer;
+  ) return vector_buffer;
 
   -- MATRIX
+
+  -- Add or subtract the fixed-point matrix operands element by element.
+
   function function_matrix_fixed_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer;
+  ) return matrix_buffer;
+
+  -- Multiply the fixed-point matrix operands element by element.
 
   function function_matrix_fixed_multiplier (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer;
+  ) return matrix_buffer;
+
+  -- Divide the fixed-point matrix operands element by element.
 
   function function_matrix_fixed_divider (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer;
+  ) return matrix_buffer;
 
   -- TENSOR
+
+  -- Add or subtract the fixed-point tensor operands element by element.
+
   function function_tensor_fixed_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer;
+  ) return tensor_buffer;
+
+  -- Multiply the fixed-point tensor operands element by element.
 
   function function_tensor_fixed_multiplier (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer;
+  ) return tensor_buffer;
+
+  -- Divide the fixed-point tensor operands element by element.
 
   function function_tensor_fixed_divider (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer;
+  ) return tensor_buffer;
 
   ------------------------------------------------------------------------------
   -- MATH - RANDOM
   ------------------------------------------------------------------------------
 
   -- SCALAR
+
+  -- Generate a pseudorandom scalar from the supplied seeds.
+
   function scalar_randomness_generation (
+    -- Initial state of the uniform random generator.
     seed1_in : integer;
     seed2_in : integer
-    ) return std_logic_vector;
+  ) return std_logic_vector;
 
   -- VECTOR
-  function vector_randomness_generation (
-    DATA_L_IN : integer;
 
+  -- Generate a vector of pseudorandom samples from the supplied seeds.
+
+  function vector_randomness_generation (
+    -- Number of vector elements to populate.
+    data_l_in : integer;
+
+    -- Initial state of the uniform random generator.
     seed1_in : integer;
     seed2_in : integer
-    ) return vector_buffer;
+  ) return vector_buffer;
 
   -- MATRIX
-  function matrix_randomness_generation (
-    DATA_I_IN : integer;
-    DATA_J_IN : integer;
 
+  -- Generate a matrix of pseudorandom samples from the supplied seeds.
+
+  function matrix_randomness_generation (
+    -- Active extents of the sample buffer.
+    data_i_in : integer;
+    data_j_in : integer;
+
+    -- Initial state of the uniform random generator.
     seed1_in : integer;
     seed2_in : integer
-    ) return matrix_buffer;
+  ) return matrix_buffer;
 
   -- TENSOR
-  function tensor_randomness_generation (
-    DATA_I_IN : integer;
-    DATA_J_IN : integer;
-    DATA_K_IN : integer;
 
+  -- Generate a tensor of pseudorandom samples from the supplied seeds.
+
+  function tensor_randomness_generation (
+    -- Active extents of the sample buffer.
+    data_i_in : integer;
+    data_j_in : integer;
+    data_k_in : integer;
+
+    -- Initial state of the uniform random generator.
     seed1_in : integer;
     seed2_in : integer
-    ) return tensor_buffer;
+  ) return tensor_buffer;
 
-end model_arithmetic_vhdl_pkg;
+end package model_arithmetic_vhdl_pkg;
+
+-- Implement the arithmetic functions declared above.
 
 package body model_arithmetic_vhdl_pkg is
 
@@ -1611,250 +1947,387 @@ package body model_arithmetic_vhdl_pkg is
   ------------------------------------------------------------------------------
 
   -- SCALAR
+
+  -- Add or subtract the integer scalar operands.
+
   function function_scalar_integer_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector is
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector is
 
-    variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
+    -- Result storage for the active scalar values.
+    variable scalar_output : std_logic_vector(DATA_SIZE - 1 downto 0);
+
   begin
+
     -- Data Inputs
-    if (OPERATION = '1') then
+    if (operation = '1') then
       scalar_output := std_logic_vector(signed(scalar_a_input) - signed(scalar_b_input));
     else
       scalar_output := std_logic_vector(signed(scalar_a_input) + signed(scalar_b_input));
     end if;
 
     return scalar_output;
+
   end function function_scalar_integer_adder;
 
-  function function_scalar_integer_multiplier (
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector is
+  -- Multiply the integer scalar operands.
 
-    variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
+  function function_scalar_integer_multiplier (
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector is
+
+    -- Result storage for the active scalar values.
+    variable scalar_output : std_logic_vector(DATA_SIZE - 1 downto 0);
+
   begin
+
     -- Data Inputs
-    scalar_output := std_logic_vector(resize(signed(scalar_a_input), DATA_SIZE/2)*resize(signed(scalar_b_input), DATA_SIZE/2));
+    scalar_output := std_logic_vector(resize(signed(scalar_a_input), DATA_SIZE / 2) * resize(signed(scalar_b_input), DATA_SIZE / 2));
 
     return scalar_output;
+
   end function function_scalar_integer_multiplier;
 
-  function function_scalar_integer_divider (
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector is
+  -- Divide the integer scalar operands.
 
-    variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
+  function function_scalar_integer_divider (
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector is
+
+    -- Result storage for the active scalar values.
+    variable scalar_output : std_logic_vector(DATA_SIZE - 1 downto 0);
+
   begin
+
     -- Data Inputs
-    scalar_output := std_logic_vector(signed(scalar_a_input)/signed(scalar_b_input));
+    scalar_output := std_logic_vector(signed(scalar_a_input) / signed(scalar_b_input));
 
     return scalar_output;
+
   end function function_scalar_integer_divider;
 
   -- VECTOR
+
+  -- Add or subtract the integer vector operands element by element.
+
   function function_vector_integer_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer is
+  ) return vector_buffer is
 
+    -- Result storage for the active vector values.
     variable vector_output : vector_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      if (OPERATION = '1') then
+    for i in 0 to to_integer(unsigned(size_in)) - 1 loop
+
+      if (operation = '1') then
         vector_output(i) := std_logic_vector(signed(vector_a_input(i)) - signed(vector_b_input(i)));
       else
         vector_output(i) := std_logic_vector(signed(vector_a_input(i)) + signed(vector_b_input(i)));
       end if;
+
     end loop;
 
     return vector_output;
+
   end function function_vector_integer_adder;
 
-  function function_vector_integer_multiplier (
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Multiply the integer vector operands element by element.
 
+  function function_vector_integer_multiplier (
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer is
+  ) return vector_buffer is
 
+    -- Result storage for the active vector values.
     variable vector_output : vector_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      vector_output(i) := std_logic_vector(resize(signed(vector_a_input(i)), DATA_SIZE/2)*resize(signed(vector_b_input(i)), DATA_SIZE/2));
+    for i in 0 to to_integer(unsigned(size_in)) - 1 loop
+
+      vector_output(i) := std_logic_vector(resize(signed(vector_a_input(i)), DATA_SIZE / 2) * resize(signed(vector_b_input(i)), DATA_SIZE / 2));
+
     end loop;
 
     return vector_output;
+
   end function function_vector_integer_multiplier;
 
-  function function_vector_integer_divider (
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Divide the integer vector operands element by element.
 
+  function function_vector_integer_divider (
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer is
+  ) return vector_buffer is
 
+    -- Result storage for the active vector values.
     variable vector_output : vector_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      vector_output(i) := std_logic_vector(signed(vector_a_input(i))/signed(vector_b_input(i)));
+    for i in 0 to to_integer(unsigned(size_in)) - 1 loop
+
+      vector_output(i) := std_logic_vector(signed(vector_a_input(i)) / signed(vector_b_input(i)));
+
     end loop;
 
     return vector_output;
+
   end function function_vector_integer_divider;
 
   -- MATRIX
+
+  -- Add or subtract the integer matrix operands element by element.
+
   function function_matrix_integer_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer is
+  ) return matrix_buffer is
 
+    -- Result storage for the active matrix values.
     variable matrix_output : matrix_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        if (OPERATION = '1') then
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        if (operation = '1') then
           matrix_output(i, j) := std_logic_vector(signed(matrix_a_input(i, j)) - signed(matrix_b_input(i, j)));
         else
           matrix_output(i, j) := std_logic_vector(signed(matrix_a_input(i, j)) + signed(matrix_b_input(i, j)));
         end if;
+
       end loop;
+
     end loop;
 
     return matrix_output;
+
   end function function_matrix_integer_adder;
 
-  function function_matrix_integer_multiplier (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Multiply the integer matrix operands element by element.
 
+  function function_matrix_integer_multiplier (
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer is
+  ) return matrix_buffer is
 
+    -- Result storage for the active matrix values.
     variable matrix_output : matrix_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        matrix_output(i, j) := std_logic_vector(resize(signed(matrix_a_input(i, j)), DATA_SIZE/2)*resize(signed(matrix_b_input(i, j)), DATA_SIZE/2));
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        matrix_output(i, j) := std_logic_vector(resize(signed(matrix_a_input(i, j)), DATA_SIZE / 2) * resize(signed(matrix_b_input(i, j)), DATA_SIZE / 2));
+
       end loop;
+
     end loop;
 
     return matrix_output;
+
   end function function_matrix_integer_multiplier;
 
-  function function_matrix_integer_divider (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Divide the integer matrix operands element by element.
 
+  function function_matrix_integer_divider (
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer is
+  ) return matrix_buffer is
 
+    -- Result storage for the active matrix values.
     variable matrix_output : matrix_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        matrix_output(i, j) := std_logic_vector(signed(matrix_a_input(i, j))/signed(matrix_b_input(i, j)));
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        matrix_output(i, j) := std_logic_vector(signed(matrix_a_input(i, j)) / signed(matrix_b_input(i, j)));
+
       end loop;
+
     end loop;
 
     return matrix_output;
+
   end function function_matrix_integer_divider;
 
   -- TENSOR
+
+  -- Add or subtract the integer tensor operands element by element.
+
   function function_tensor_integer_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer is
+  ) return tensor_buffer is
 
+    -- Result storage for the active tensor values.
     variable tensor_output : tensor_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        for k in 0 to to_integer(unsigned(SIZE_K_IN))-1 loop
-          if (OPERATION = '1') then
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        for k in 0 to to_integer(unsigned(size_k_in)) - 1 loop
+
+          if (operation = '1') then
             tensor_output(i, j, k) := std_logic_vector(signed(tensor_a_input(i, j, k)) - signed(tensor_b_input(i, j, k)));
           else
             tensor_output(i, j, k) := std_logic_vector(signed(tensor_a_input(i, j, k)) + signed(tensor_b_input(i, j, k)));
           end if;
+
         end loop;
+
       end loop;
+
     end loop;
 
     return tensor_output;
+
   end function function_tensor_integer_adder;
 
-  function function_tensor_integer_multiplier (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Multiply the integer tensor operands element by element.
 
+  function function_tensor_integer_multiplier (
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer is
+  ) return tensor_buffer is
 
+    -- Result storage for the active tensor values.
     variable tensor_output : tensor_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        for k in 0 to to_integer(unsigned(SIZE_K_IN))-1 loop
-          tensor_output(i, j, k) := std_logic_vector(resize(signed(tensor_a_input(i, j, k)), DATA_SIZE/2)*resize(signed(tensor_b_input(i, j, k)), DATA_SIZE/2));
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        for k in 0 to to_integer(unsigned(size_k_in)) - 1 loop
+
+          tensor_output(i, j, k) := std_logic_vector(resize(signed(tensor_a_input(i, j, k)), DATA_SIZE / 2) * resize(signed(tensor_b_input(i, j, k)), DATA_SIZE / 2));
+
         end loop;
+
       end loop;
+
     end loop;
 
     return tensor_output;
+
   end function function_tensor_integer_multiplier;
 
-  function function_tensor_integer_divider (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Divide the integer tensor operands element by element.
 
+  function function_tensor_integer_divider (
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer is
+  ) return tensor_buffer is
 
+    -- Result storage for the active tensor values.
     variable tensor_output : tensor_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        for k in 0 to to_integer(unsigned(SIZE_K_IN))-1 loop
-          tensor_output(i, j, k) := std_logic_vector(signed(tensor_a_input(i, j, k))/signed(tensor_b_input(i, j, k)));
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        for k in 0 to to_integer(unsigned(size_k_in)) - 1 loop
+
+          tensor_output(i, j, k) := std_logic_vector(signed(tensor_a_input(i, j, k)) / signed(tensor_b_input(i, j, k)));
+
         end loop;
+
       end loop;
+
     end loop;
 
     return tensor_output;
+
   end function function_tensor_integer_divider;
 
   ------------------------------------------------------------------------------
@@ -1862,250 +2335,387 @@ package body model_arithmetic_vhdl_pkg is
   ------------------------------------------------------------------------------
 
   -- SCALAR
+
+  -- Add or subtract the floating-point scalar operands.
+
   function function_scalar_float_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector is
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector is
 
-    variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
+    -- Result storage for the active scalar values.
+    variable scalar_output : std_logic_vector(DATA_SIZE - 1 downto 0);
+
   begin
+
     -- Data Inputs
-    if (OPERATION = '1') then
+    if (operation = '1') then
       scalar_output := to_slv(to_float(to_real(to_float(scalar_a_input, float64'high, -float64'low)) - to_real(to_float(scalar_b_input, float64'high, -float64'low)), float64'high, -float64'low));
     else
       scalar_output := to_slv(to_float(to_real(to_float(scalar_a_input, float64'high, -float64'low)) + to_real(to_float(scalar_b_input, float64'high, -float64'low)), float64'high, -float64'low));
     end if;
 
     return scalar_output;
+
   end function function_scalar_float_adder;
 
-  function function_scalar_float_multiplier (
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector is
+  -- Multiply the floating-point scalar operands.
 
-    variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
+  function function_scalar_float_multiplier (
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector is
+
+    -- Result storage for the active scalar values.
+    variable scalar_output : std_logic_vector(DATA_SIZE - 1 downto 0);
+
   begin
+
     -- Data Inputs
-    scalar_output := to_slv(to_float(to_real(to_float(scalar_a_input, float64'high, -float64'low))*to_real(to_float(scalar_b_input, float64'high, -float64'low)), float64'high, -float64'low));
+    scalar_output := to_slv(to_float(to_real(to_float(scalar_a_input, float64'high, -float64'low)) * to_real(to_float(scalar_b_input, float64'high, -float64'low)), float64'high, -float64'low));
 
     return scalar_output;
+
   end function function_scalar_float_multiplier;
 
-  function function_scalar_float_divider (
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector is
+  -- Divide the floating-point scalar operands.
 
-    variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
+  function function_scalar_float_divider (
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector is
+
+    -- Result storage for the active scalar values.
+    variable scalar_output : std_logic_vector(DATA_SIZE - 1 downto 0);
+
   begin
+
     -- Data Inputs
-    scalar_output := to_slv(to_float(to_real(to_float(scalar_a_input, float64'high, -float64'low))/to_real(to_float(scalar_b_input, float64'high, -float64'low)), float64'high, -float64'low));
+    scalar_output := to_slv(to_float(to_real(to_float(scalar_a_input, float64'high, -float64'low)) / to_real(to_float(scalar_b_input, float64'high, -float64'low)), float64'high, -float64'low));
 
     return scalar_output;
+
   end function function_scalar_float_divider;
 
   -- VECTOR
+
+  -- Add or subtract the floating-point vector operands element by element.
+
   function function_vector_float_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer is
+  ) return vector_buffer is
 
+    -- Result storage for the active vector values.
     variable vector_output : vector_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      if (OPERATION = '1') then
+    for i in 0 to to_integer(unsigned(size_in)) - 1 loop
+
+      if (operation = '1') then
         vector_output(i) := to_slv(to_float(to_real(to_float(vector_a_input(i), float64'high, -float64'low)) - to_real(to_float(vector_b_input(i), float64'high, -float64'low)), float64'high, -float64'low));
       else
         vector_output(i) := to_slv(to_float(to_real(to_float(vector_a_input(i), float64'high, -float64'low)) + to_real(to_float(vector_b_input(i), float64'high, -float64'low)), float64'high, -float64'low));
       end if;
+
     end loop;
 
     return vector_output;
+
   end function function_vector_float_adder;
 
-  function function_vector_float_multiplier (
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Multiply the floating-point vector operands element by element.
 
+  function function_vector_float_multiplier (
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer is
+  ) return vector_buffer is
 
+    -- Result storage for the active vector values.
     variable vector_output : vector_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      vector_output(i) := to_slv(to_float(to_real(to_float(vector_a_input(i), float64'high, -float64'low))*to_real(to_float(vector_b_input(i), float64'high, -float64'low)), float64'high, -float64'low));
+    for i in 0 to to_integer(unsigned(size_in)) - 1 loop
+
+      vector_output(i) := to_slv(to_float(to_real(to_float(vector_a_input(i), float64'high, -float64'low)) * to_real(to_float(vector_b_input(i), float64'high, -float64'low)), float64'high, -float64'low));
+
     end loop;
 
     return vector_output;
+
   end function function_vector_float_multiplier;
 
-  function function_vector_float_divider (
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Divide the floating-point vector operands element by element.
 
+  function function_vector_float_divider (
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer is
+  ) return vector_buffer is
 
+    -- Result storage for the active vector values.
     variable vector_output : vector_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      vector_output(i) := to_slv(to_float(to_real(to_float(vector_a_input(i), float64'high, -float64'low))/to_real(to_float(vector_b_input(i), float64'high, -float64'low)), float64'high, -float64'low));
+    for i in 0 to to_integer(unsigned(size_in)) - 1 loop
+
+      vector_output(i) := to_slv(to_float(to_real(to_float(vector_a_input(i), float64'high, -float64'low)) / to_real(to_float(vector_b_input(i), float64'high, -float64'low)), float64'high, -float64'low));
+
     end loop;
 
     return vector_output;
+
   end function function_vector_float_divider;
 
   -- MATRIX
+
+  -- Add or subtract the floating-point matrix operands element by element.
+
   function function_matrix_float_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer is
+  ) return matrix_buffer is
 
+    -- Result storage for the active matrix values.
     variable matrix_output : matrix_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        if (OPERATION = '1') then
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        if (operation = '1') then
           matrix_output(i, j) := to_slv(to_float(to_real(to_float(matrix_a_input(i, j), float64'high, -float64'low)) - to_real(to_float(matrix_b_input(i, j), float64'high, -float64'low)), float64'high, -float64'low));
         else
           matrix_output(i, j) := to_slv(to_float(to_real(to_float(matrix_a_input(i, j), float64'high, -float64'low)) + to_real(to_float(matrix_b_input(i, j), float64'high, -float64'low)), float64'high, -float64'low));
         end if;
+
       end loop;
+
     end loop;
 
     return matrix_output;
+
   end function function_matrix_float_adder;
 
-  function function_matrix_float_multiplier (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Multiply the floating-point matrix operands element by element.
 
+  function function_matrix_float_multiplier (
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer is
+  ) return matrix_buffer is
 
+    -- Result storage for the active matrix values.
     variable matrix_output : matrix_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        matrix_output(i, j) := to_slv(to_float(to_real(to_float(matrix_a_input(i, j), float64'high, -float64'low))*to_real(to_float(matrix_b_input(i, j), float64'high, -float64'low)), float64'high, -float64'low));
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        matrix_output(i, j) := to_slv(to_float(to_real(to_float(matrix_a_input(i, j), float64'high, -float64'low)) * to_real(to_float(matrix_b_input(i, j), float64'high, -float64'low)), float64'high, -float64'low));
+
       end loop;
+
     end loop;
 
     return matrix_output;
+
   end function function_matrix_float_multiplier;
 
-  function function_matrix_float_divider (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Divide the floating-point matrix operands element by element.
 
+  function function_matrix_float_divider (
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer is
+  ) return matrix_buffer is
 
+    -- Result storage for the active matrix values.
     variable matrix_output : matrix_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        matrix_output(i, j) := to_slv(to_float(to_real(to_float(matrix_a_input(i, j), float64'high, -float64'low))/to_real(to_float(matrix_b_input(i, j), float64'high, -float64'low)), float64'high, -float64'low));
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        matrix_output(i, j) := to_slv(to_float(to_real(to_float(matrix_a_input(i, j), float64'high, -float64'low)) / to_real(to_float(matrix_b_input(i, j), float64'high, -float64'low)), float64'high, -float64'low));
+
       end loop;
+
     end loop;
 
     return matrix_output;
+
   end function function_matrix_float_divider;
 
   -- TENSOR
+
+  -- Add or subtract the floating-point tensor operands element by element.
+
   function function_tensor_float_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer is
+  ) return tensor_buffer is
 
+    -- Result storage for the active tensor values.
     variable tensor_output : tensor_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        for k in 0 to to_integer(unsigned(SIZE_K_IN))-1 loop
-          if (OPERATION = '1') then
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        for k in 0 to to_integer(unsigned(size_k_in)) - 1 loop
+
+          if (operation = '1') then
             tensor_output(i, j, k) := to_slv(to_float(to_real(to_float(tensor_a_input(i, j, k), float64'high, -float64'low)) - to_real(to_float(tensor_b_input(i, j, k), float64'high, -float64'low)), float64'high, -float64'low));
           else
             tensor_output(i, j, k) := to_slv(to_float(to_real(to_float(tensor_a_input(i, j, k), float64'high, -float64'low)) + to_real(to_float(tensor_b_input(i, j, k), float64'high, -float64'low)), float64'high, -float64'low));
           end if;
+
         end loop;
+
       end loop;
+
     end loop;
 
     return tensor_output;
+
   end function function_tensor_float_adder;
 
-  function function_tensor_float_multiplier (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Multiply the floating-point tensor operands element by element.
 
+  function function_tensor_float_multiplier (
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer is
+  ) return tensor_buffer is
 
+    -- Result storage for the active tensor values.
     variable tensor_output : tensor_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        for k in 0 to to_integer(unsigned(SIZE_K_IN))-1 loop
-          tensor_output(i, j, k) := to_slv(to_float(to_real(to_float(tensor_a_input(i, j, k), float64'high, -float64'low))*to_real(to_float(tensor_b_input(i, j, k), float64'high, -float64'low)), float64'high, -float64'low));
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        for k in 0 to to_integer(unsigned(size_k_in)) - 1 loop
+
+          tensor_output(i, j, k) := to_slv(to_float(to_real(to_float(tensor_a_input(i, j, k), float64'high, -float64'low)) * to_real(to_float(tensor_b_input(i, j, k), float64'high, -float64'low)), float64'high, -float64'low));
+
         end loop;
+
       end loop;
+
     end loop;
 
     return tensor_output;
+
   end function function_tensor_float_multiplier;
 
-  function function_tensor_float_divider (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Divide the floating-point tensor operands element by element.
 
+  function function_tensor_float_divider (
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer is
+  ) return tensor_buffer is
 
+    -- Result storage for the active tensor values.
     variable tensor_output : tensor_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        for k in 0 to to_integer(unsigned(SIZE_K_IN))-1 loop
-          tensor_output(i, j, k) := to_slv(to_float(to_real(to_float(tensor_a_input(i, j, k), float64'high, -float64'low))/to_real(to_float(tensor_b_input(i, j, k), float64'high, -float64'low)), float64'high, -float64'low));
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        for k in 0 to to_integer(unsigned(size_k_in)) - 1 loop
+
+          tensor_output(i, j, k) := to_slv(to_float(to_real(to_float(tensor_a_input(i, j, k), float64'high, -float64'low)) / to_real(to_float(tensor_b_input(i, j, k), float64'high, -float64'low)), float64'high, -float64'low));
+
         end loop;
+
       end loop;
+
     end loop;
 
     return tensor_output;
+
   end function function_tensor_float_divider;
 
   ------------------------------------------------------------------------------
@@ -2113,250 +2723,387 @@ package body model_arithmetic_vhdl_pkg is
   ------------------------------------------------------------------------------
 
   -- SCALAR
+
+  -- Add or subtract the fixed-point scalar operands.
+
   function function_scalar_fixed_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector is
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector is
 
-    variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
+    -- Result storage for the active scalar values.
+    variable scalar_output : std_logic_vector(DATA_SIZE - 1 downto 0);
+
   begin
+
     -- Data Inputs
-    if (OPERATION = '1') then
-      scalar_output := std_logic_vector(to_sfixed(to_real(to_sfixed(scalar_a_input, DATA_SIZE-1, 0)) - to_real(to_sfixed(scalar_b_input, DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+    if (operation = '1') then
+      scalar_output := std_logic_vector(to_sfixed(to_real(to_sfixed(scalar_a_input, DATA_SIZE - 1, 0)) - to_real(to_sfixed(scalar_b_input, DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
     else
-      scalar_output := std_logic_vector(to_sfixed(to_real(to_sfixed(scalar_a_input, DATA_SIZE-1, 0)) + to_real(to_sfixed(scalar_b_input, DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+      scalar_output := std_logic_vector(to_sfixed(to_real(to_sfixed(scalar_a_input, DATA_SIZE - 1, 0)) + to_real(to_sfixed(scalar_b_input, DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
     end if;
 
     return scalar_output;
+
   end function function_scalar_fixed_adder;
 
-  function function_scalar_fixed_multiplier (
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector is
+  -- Multiply the fixed-point scalar operands.
 
-    variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
+  function function_scalar_fixed_multiplier (
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector is
+
+    -- Result storage for the active scalar values.
+    variable scalar_output : std_logic_vector(DATA_SIZE - 1 downto 0);
+
   begin
+
     -- Data Inputs
-    scalar_output := std_logic_vector(to_sfixed(to_real(to_sfixed(scalar_a_input, DATA_SIZE-1, 0))*to_real(to_sfixed(scalar_b_input, DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+    scalar_output := std_logic_vector(to_sfixed(to_real(to_sfixed(scalar_a_input, DATA_SIZE - 1, 0)) * to_real(to_sfixed(scalar_b_input, DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
 
     return scalar_output;
+
   end function function_scalar_fixed_multiplier;
 
-  function function_scalar_fixed_divider (
-    scalar_a_input : std_logic_vector(DATA_SIZE-1 downto 0);
-    scalar_b_input : std_logic_vector(DATA_SIZE-1 downto 0)
-    ) return std_logic_vector is
+  -- Divide the fixed-point scalar operands.
 
-    variable scalar_output : std_logic_vector(DATA_SIZE-1 downto 0);
+  function function_scalar_fixed_divider (
+    -- Operands in argument order over the active dimensions.
+    scalar_a_input : std_logic_vector(DATA_SIZE - 1 downto 0);
+    scalar_b_input : std_logic_vector(DATA_SIZE - 1 downto 0)
+  ) return std_logic_vector is
+
+    -- Result storage for the active scalar values.
+    variable scalar_output : std_logic_vector(DATA_SIZE - 1 downto 0);
+
   begin
+
     -- Data Inputs
-    scalar_output := std_logic_vector(to_sfixed(to_real(to_sfixed(scalar_a_input, DATA_SIZE-1, 0))/to_real(to_sfixed(scalar_b_input, DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+    scalar_output := std_logic_vector(to_sfixed(to_real(to_sfixed(scalar_a_input, DATA_SIZE - 1, 0)) / to_real(to_sfixed(scalar_b_input, DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
 
     return scalar_output;
+
   end function function_scalar_fixed_divider;
 
   -- VECTOR
+
+  -- Add or subtract the fixed-point vector operands element by element.
+
   function function_vector_fixed_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer is
+  ) return vector_buffer is
 
+    -- Result storage for the active vector values.
     variable vector_output : vector_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      if (OPERATION = '1') then
-        vector_output(i) := std_logic_vector(to_sfixed(to_real(to_sfixed(vector_a_input(i), DATA_SIZE-1, 0)) - to_real(to_sfixed(vector_b_input(i), DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+    for i in 0 to to_integer(unsigned(size_in)) - 1 loop
+
+      if (operation = '1') then
+        vector_output(i) := std_logic_vector(to_sfixed(to_real(to_sfixed(vector_a_input(i), DATA_SIZE - 1, 0)) - to_real(to_sfixed(vector_b_input(i), DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
       else
-        vector_output(i) := std_logic_vector(to_sfixed(to_real(to_sfixed(vector_a_input(i), DATA_SIZE-1, 0)) + to_real(to_sfixed(vector_b_input(i), DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+        vector_output(i) := std_logic_vector(to_sfixed(to_real(to_sfixed(vector_a_input(i), DATA_SIZE - 1, 0)) + to_real(to_sfixed(vector_b_input(i), DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
       end if;
+
     end loop;
 
     return vector_output;
+
   end function function_vector_fixed_adder;
 
-  function function_vector_fixed_multiplier (
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Multiply the fixed-point vector operands element by element.
 
+  function function_vector_fixed_multiplier (
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer is
+  ) return vector_buffer is
 
+    -- Result storage for the active vector values.
     variable vector_output : vector_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      vector_output(i) := std_logic_vector(to_sfixed(to_real(to_sfixed(vector_a_input(i), DATA_SIZE-1, 0))*to_real(to_sfixed(vector_b_input(i), DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+    for i in 0 to to_integer(unsigned(size_in)) - 1 loop
+
+      vector_output(i) := std_logic_vector(to_sfixed(to_real(to_sfixed(vector_a_input(i), DATA_SIZE - 1, 0)) * to_real(to_sfixed(vector_b_input(i), DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
+
     end loop;
 
     return vector_output;
+
   end function function_vector_fixed_multiplier;
 
-  function function_vector_fixed_divider (
-    SIZE_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Divide the fixed-point vector operands element by element.
 
+  function function_vector_fixed_divider (
+    -- Number of active entries in the input.
+    size_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     vector_a_input : vector_buffer;
     vector_b_input : vector_buffer
-    ) return vector_buffer is
+  ) return vector_buffer is
 
+    -- Result storage for the active vector values.
     variable vector_output : vector_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_IN))-1 loop
-      vector_output(i) := std_logic_vector(to_sfixed(to_real(to_sfixed(vector_a_input(i), DATA_SIZE-1, 0))/to_real(to_sfixed(vector_b_input(i), DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+    for i in 0 to to_integer(unsigned(size_in)) - 1 loop
+
+      vector_output(i) := std_logic_vector(to_sfixed(to_real(to_sfixed(vector_a_input(i), DATA_SIZE - 1, 0)) / to_real(to_sfixed(vector_b_input(i), DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
+
     end loop;
 
     return vector_output;
+
   end function function_vector_fixed_divider;
 
   -- MATRIX
+
+  -- Add or subtract the fixed-point matrix operands element by element.
+
   function function_matrix_fixed_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer is
+  ) return matrix_buffer is
 
+    -- Result storage for the active matrix values.
     variable matrix_output : matrix_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        if (OPERATION = '1') then
-          matrix_output(i, j) := std_logic_vector(to_sfixed(to_real(to_sfixed(matrix_a_input(i, j), DATA_SIZE-1, 0)) - to_real(to_sfixed(matrix_b_input(i, j), DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        if (operation = '1') then
+          matrix_output(i, j) := std_logic_vector(to_sfixed(to_real(to_sfixed(matrix_a_input(i, j), DATA_SIZE - 1, 0)) - to_real(to_sfixed(matrix_b_input(i, j), DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
         else
-          matrix_output(i, j) := std_logic_vector(to_sfixed(to_real(to_sfixed(matrix_a_input(i, j), DATA_SIZE-1, 0)) + to_real(to_sfixed(matrix_b_input(i, j), DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+          matrix_output(i, j) := std_logic_vector(to_sfixed(to_real(to_sfixed(matrix_a_input(i, j), DATA_SIZE - 1, 0)) + to_real(to_sfixed(matrix_b_input(i, j), DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
         end if;
+
       end loop;
+
     end loop;
 
     return matrix_output;
+
   end function function_matrix_fixed_adder;
 
-  function function_matrix_fixed_multiplier (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Multiply the fixed-point matrix operands element by element.
 
+  function function_matrix_fixed_multiplier (
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer is
+  ) return matrix_buffer is
 
+    -- Result storage for the active matrix values.
     variable matrix_output : matrix_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        matrix_output(i, j) := std_logic_vector(to_sfixed(to_real(to_sfixed(matrix_a_input(i, j), DATA_SIZE-1, 0))*to_real(to_sfixed(matrix_b_input(i, j), DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        matrix_output(i, j) := std_logic_vector(to_sfixed(to_real(to_sfixed(matrix_a_input(i, j), DATA_SIZE - 1, 0)) * to_real(to_sfixed(matrix_b_input(i, j), DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
+
       end loop;
+
     end loop;
 
     return matrix_output;
+
   end function function_matrix_fixed_multiplier;
 
-  function function_matrix_fixed_divider (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Divide the fixed-point matrix operands element by element.
 
+  function function_matrix_fixed_divider (
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     matrix_a_input : matrix_buffer;
     matrix_b_input : matrix_buffer
-    ) return matrix_buffer is
+  ) return matrix_buffer is
 
+    -- Result storage for the active matrix values.
     variable matrix_output : matrix_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        matrix_output(i, j) := std_logic_vector(to_sfixed(to_real(to_sfixed(matrix_a_input(i, j), DATA_SIZE-1, 0))/to_real(to_sfixed(matrix_b_input(i, j), DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        matrix_output(i, j) := std_logic_vector(to_sfixed(to_real(to_sfixed(matrix_a_input(i, j), DATA_SIZE - 1, 0)) / to_real(to_sfixed(matrix_b_input(i, j), DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
+
       end loop;
+
     end loop;
 
     return matrix_output;
+
   end function function_matrix_fixed_divider;
 
   -- TENSOR
+
+  -- Add or subtract the fixed-point tensor operands element by element.
+
   function function_tensor_fixed_adder (
-    OPERATION : std_logic;
+    -- Select the arithmetic operation on the input pair.
+    operation : std_logic;
 
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer is
+  ) return tensor_buffer is
 
+    -- Result storage for the active tensor values.
     variable tensor_output : tensor_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        for k in 0 to to_integer(unsigned(SIZE_K_IN))-1 loop
-          if (OPERATION = '1') then
-            tensor_output(i, j, k) := std_logic_vector(to_sfixed(to_real(to_sfixed(tensor_a_input(i, j, k), DATA_SIZE-1, 0)) - to_real(to_sfixed(tensor_b_input(i, j, k), DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        for k in 0 to to_integer(unsigned(size_k_in)) - 1 loop
+
+          if (operation = '1') then
+            tensor_output(i, j, k) := std_logic_vector(to_sfixed(to_real(to_sfixed(tensor_a_input(i, j, k), DATA_SIZE - 1, 0)) - to_real(to_sfixed(tensor_b_input(i, j, k), DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
           else
-            tensor_output(i, j, k) := std_logic_vector(to_sfixed(to_real(to_sfixed(tensor_a_input(i, j, k), DATA_SIZE-1, 0)) + to_real(to_sfixed(tensor_b_input(i, j, k), DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+            tensor_output(i, j, k) := std_logic_vector(to_sfixed(to_real(to_sfixed(tensor_a_input(i, j, k), DATA_SIZE - 1, 0)) + to_real(to_sfixed(tensor_b_input(i, j, k), DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
           end if;
+
         end loop;
+
       end loop;
+
     end loop;
 
     return tensor_output;
+
   end function function_tensor_fixed_adder;
 
-  function function_tensor_fixed_multiplier (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Multiply the fixed-point tensor operands element by element.
 
+  function function_tensor_fixed_multiplier (
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer is
+  ) return tensor_buffer is
 
+    -- Result storage for the active tensor values.
     variable tensor_output : tensor_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        for k in 0 to to_integer(unsigned(SIZE_K_IN))-1 loop
-          tensor_output(i, j, k) := std_logic_vector(to_sfixed(to_real(to_sfixed(tensor_a_input(i, j, k), DATA_SIZE-1, 0))*to_real(to_sfixed(tensor_b_input(i, j, k), DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        for k in 0 to to_integer(unsigned(size_k_in)) - 1 loop
+
+          tensor_output(i, j, k) := std_logic_vector(to_sfixed(to_real(to_sfixed(tensor_a_input(i, j, k), DATA_SIZE - 1, 0)) * to_real(to_sfixed(tensor_b_input(i, j, k), DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
+
         end loop;
+
       end loop;
+
     end loop;
 
     return tensor_output;
+
   end function function_tensor_fixed_multiplier;
 
-  function function_tensor_fixed_divider (
-    SIZE_I_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_J_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_K_IN : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  -- Divide the fixed-point tensor operands element by element.
 
+  function function_tensor_fixed_divider (
+    -- Active dimension lengths for the operation.
+    size_i_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_j_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_k_in : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+
+    -- Operands in argument order over the active dimensions.
     tensor_a_input : tensor_buffer;
     tensor_b_input : tensor_buffer
-    ) return tensor_buffer is
+  ) return tensor_buffer is
 
+    -- Result storage for the active tensor values.
     variable tensor_output : tensor_buffer;
+
   begin
+
     -- Data Inputs
-    for i in 0 to to_integer(unsigned(SIZE_I_IN))-1 loop
-      for j in 0 to to_integer(unsigned(SIZE_J_IN))-1 loop
-        for k in 0 to to_integer(unsigned(SIZE_K_IN))-1 loop
-          tensor_output(i, j, k) := std_logic_vector(to_sfixed(to_real(to_sfixed(tensor_a_input(i, j, k), DATA_SIZE-1, 0))/to_real(to_sfixed(tensor_b_input(i, j, k), DATA_SIZE-1, 0)), DATA_SIZE-1, 0));
+    for i in 0 to to_integer(unsigned(size_i_in)) - 1 loop
+
+      for j in 0 to to_integer(unsigned(size_j_in)) - 1 loop
+
+        for k in 0 to to_integer(unsigned(size_k_in)) - 1 loop
+
+          tensor_output(i, j, k) := std_logic_vector(to_sfixed(to_real(to_sfixed(tensor_a_input(i, j, k), DATA_SIZE - 1, 0)) / to_real(to_sfixed(tensor_b_input(i, j, k), DATA_SIZE - 1, 0)), DATA_SIZE - 1, 0));
+
         end loop;
+
       end loop;
+
     end loop;
 
     return tensor_output;
+
   end function function_tensor_fixed_divider;
 
   ------------------------------------------------------------------------------
@@ -2364,17 +3111,24 @@ package body model_arithmetic_vhdl_pkg is
   ------------------------------------------------------------------------------
 
   -- SCALAR
+
+  -- Generate a pseudorandom scalar from the supplied seeds.
+
   function scalar_randomness_generation (
+    -- Initial state of the uniform random generator.
     seed1_in : integer;
     seed2_in : integer
-    ) return std_logic_vector is
+  ) return std_logic_vector is
 
+    -- Local generator state advanced by each draw.
     variable seed1 : integer;
     variable seed2 : integer;
 
+    -- Uniform sample before conversion to a datapath word.
     variable r : real;
 
-    variable random_sample : std_logic_vector(DATA_SIZE-1 downto 0);
+    -- Encoded samples retained until the function returns.
+    variable random_sample : std_logic_vector(DATA_SIZE - 1 downto 0);
 
   begin
 
@@ -2382,28 +3136,39 @@ package body model_arithmetic_vhdl_pkg is
     seed2 := seed2_in;
 
     -- randomness generation
-    for m in 0 to DATA_SIZE-1 loop
+    for m in 0 to DATA_SIZE - 1 loop
+
       uniform(seed1, seed2, r);
 
       random_sample(m) := '1' when r > 0.5 else '0';
+
     end loop;
 
     return random_sample;
+
   end function scalar_randomness_generation;
 
   -- VECTOR
-  function vector_randomness_generation (
-    DATA_L_IN : integer;
 
+  -- Generate a vector of pseudorandom samples from the supplied seeds.
+
+  function vector_randomness_generation (
+    -- Number of vector elements to populate.
+    data_l_in : integer;
+
+    -- Initial state of the uniform random generator.
     seed1_in : integer;
     seed2_in : integer
-    ) return vector_buffer is
+  ) return vector_buffer is
 
+    -- Local generator state advanced by each draw.
     variable seed1 : integer;
     variable seed2 : integer;
 
+    -- Uniform sample before conversion to a datapath word.
     variable r : real;
 
+    -- Encoded samples retained until the function returns.
     variable random_sample : vector_buffer;
 
   begin
@@ -2412,31 +3177,44 @@ package body model_arithmetic_vhdl_pkg is
     seed2 := seed2_in;
 
     -- randomness generation
-    for l in 0 to DATA_L_IN-1 loop
-      for m in 0 to DATA_SIZE-1 loop
+    for l in 0 to data_l_in - 1 loop
+
+      for m in 0 to DATA_SIZE - 1 loop
+
         uniform(seed1, seed2, r);
 
         random_sample(l)(m) := '1' when r > 0.5 else '0';
+
       end loop;
+
     end loop;
 
     return random_sample;
+
   end function vector_randomness_generation;
 
   -- MATRIX
-  function matrix_randomness_generation (
-    DATA_I_IN : integer;
-    DATA_J_IN : integer;
 
+  -- Generate a matrix of pseudorandom samples from the supplied seeds.
+
+  function matrix_randomness_generation (
+    -- Active extents of the sample buffer.
+    data_i_in : integer;
+    data_j_in : integer;
+
+    -- Initial state of the uniform random generator.
     seed1_in : integer;
     seed2_in : integer
-    ) return matrix_buffer is
+  ) return matrix_buffer is
 
+    -- Local generator state advanced by each draw.
     variable seed1 : integer;
     variable seed2 : integer;
 
+    -- Uniform sample before conversion to a datapath word.
     variable r : real;
 
+    -- Encoded samples retained until the function returns.
     variable random_sample : matrix_buffer;
 
   begin
@@ -2445,34 +3223,49 @@ package body model_arithmetic_vhdl_pkg is
     seed2 := seed2_in;
 
     -- randomness generation
-    for i in 0 to DATA_I_IN-1 loop
-      for j in 0 to DATA_J_IN-1 loop
-        for m in 0 to DATA_SIZE-1 loop
+    for i in 0 to data_i_in - 1 loop
+
+      for j in 0 to data_j_in - 1 loop
+
+        for m in 0 to DATA_SIZE - 1 loop
+
           uniform(seed1, seed2, r);
 
           random_sample(i, j)(m) := '1' when r > 0.5 else '0';
+
         end loop;
+
       end loop;
+
     end loop;
 
     return random_sample;
+
   end function matrix_randomness_generation;
 
   -- TENSOR
-  function tensor_randomness_generation (
-    DATA_I_IN : integer;
-    DATA_J_IN : integer;
-    DATA_K_IN : integer;
 
+  -- Generate a tensor of pseudorandom samples from the supplied seeds.
+
+  function tensor_randomness_generation (
+    -- Active extents of the sample buffer.
+    data_i_in : integer;
+    data_j_in : integer;
+    data_k_in : integer;
+
+    -- Initial state of the uniform random generator.
     seed1_in : integer;
     seed2_in : integer
-    ) return tensor_buffer is
+  ) return tensor_buffer is
 
+    -- Local generator state advanced by each draw.
     variable seed1 : integer;
     variable seed2 : integer;
 
+    -- Uniform sample before conversion to a datapath word.
     variable r : real;
 
+    -- Encoded samples retained until the function returns.
     variable random_sample : tensor_buffer;
 
   begin
@@ -2481,19 +3274,28 @@ package body model_arithmetic_vhdl_pkg is
     seed2 := seed2_in;
 
     -- randomness generation
-    for i in 0 to DATA_I_IN-1 loop
-      for j in 0 to DATA_J_IN-1 loop
-        for k in 0 to DATA_K_IN-1 loop
-          for m in 0 to DATA_SIZE-1 loop
+    for i in 0 to data_i_in - 1 loop
+
+      for j in 0 to data_j_in - 1 loop
+
+        for k in 0 to data_k_in - 1 loop
+
+          for m in 0 to DATA_SIZE - 1 loop
+
             uniform(seed1, seed2, r);
 
             random_sample(i, j, k)(m) := '1' when r > 0.5 else '0';
+
           end loop;
+
         end loop;
+
       end loop;
+
     end loop;
 
     return random_sample;
+
   end function tensor_randomness_generation;
 
-end model_arithmetic_vhdl_pkg;
+end package body model_arithmetic_vhdl_pkg;

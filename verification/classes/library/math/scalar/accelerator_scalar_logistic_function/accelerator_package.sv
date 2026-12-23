@@ -37,6 +37,7 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Include the transaction definition before the classes that exchange it.
 `include "accelerator_transaction.sv"
 `include "accelerator_generator.sv"
 `include "accelerator_driver.sv"

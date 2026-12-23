@@ -37,20 +37,26 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Perform integer subtraction on tensor operands.
+// Sample START on the rising clock edge. READY indicates completion and RST is active low.
+// CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 module model_tensor_integer_subtractor #(
+  // Sample and dimension widths in bits.
   parameter DATA_SIZE    = 64,
   parameter CONTROL_SIZE = 4
 ) (
-  // GLOBAL
+  // Rising-edge clock and active-low reset.
   input CLK,
   input RST,
 
-  // CONTROL
+  // START requests an operation and READY indicates completion.
   input      START,
   output reg READY,
 
+  // Select addition or subtraction for the operand pair.
   input OPERATION,
 
+  // Qualify incoming samples for the active stream dimensions.
   input DATA_A_IN_I_ENABLE,
   input DATA_A_IN_J_ENABLE,
   input DATA_A_IN_K_ENABLE,
@@ -58,17 +64,19 @@ module model_tensor_integer_subtractor #(
   input DATA_B_IN_J_ENABLE,
   input DATA_B_IN_K_ENABLE,
 
+  // Coordinate outgoing transfers along the active stream dimensions.
   output reg DATA_OUT_I_ENABLE,
   output reg DATA_OUT_J_ENABLE,
   output reg DATA_OUT_K_ENABLE,
 
-  // DATA
+  // Dimension limits and data words for the active streams.
   input [CONTROL_SIZE-1:0] SIZE_I_IN,
   input [CONTROL_SIZE-1:0] SIZE_J_IN,
   input [CONTROL_SIZE-1:0] SIZE_K_IN,
   input [   DATA_SIZE-1:0] DATA_A_IN,
   input [   DATA_SIZE-1:0] DATA_B_IN,
 
+  // Result word and overflow indicator.
   output reg [DATA_SIZE-1:0] DATA_OUT,
   output reg                 OVERFLOW_OUT
 );
@@ -79,52 +87,53 @@ module model_tensor_integer_subtractor #(
   // Types
   //////////////////////////////////////////////////////////////////////////////
 
+  // State encoding for the adder sequencer.
   typedef enum logic [2:0] {
-    STARTER_STATE,
-    INPUT_I_STATE,
-    INPUT_J_STATE,
-    INPUT_K_STATE,
-    ENDER_I_STATE,
-    ENDER_J_STATE,
-    ENDER_K_STATE
-  } adder_ctrl_fsm;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Constants
-  //////////////////////////////////////////////////////////////////////////////
+    STATE_STARTER,
+    STATE_INPUT_I,
+    STATE_INPUT_J,
+    STATE_INPUT_K,
+    STATE_ENDER_I,
+    STATE_ENDER_J,
+    STATE_ENDER_K
+  } adder_ctrl_fsm_t;
 
   //////////////////////////////////////////////////////////////////////////////
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
   // Finite State Machine
-  adder_ctrl_fsm                    adder_ctrl_fsm_int;
+  adder_ctrl_fsm_t adder_ctrl_fsm_int;
 
   // Data Internal
-  reg            [CONTROL_SIZE-1:0] index_i_loop;
-  reg            [CONTROL_SIZE-1:0] index_j_loop;
-  reg            [CONTROL_SIZE-1:0] index_k_loop;
+  reg [CONTROL_SIZE-1:0] index_i_loop;
+  reg [CONTROL_SIZE-1:0] index_j_loop;
+  reg [CONTROL_SIZE-1:0] index_k_loop;
 
-  reg                               data_a_in_i_integer_adder_int;
-  reg                               data_a_in_j_integer_adder_int;
-  reg                               data_a_in_k_integer_adder_int;
-  reg                               data_b_in_i_integer_adder_int;
-  reg                               data_b_in_j_integer_adder_int;
-  reg                               data_b_in_k_integer_adder_int;
+  // Track received operand samples until the element operation can start.
+  reg data_a_in_i_integer_adder_int;
+  reg data_a_in_j_integer_adder_int;
+  reg data_a_in_k_integer_adder_int;
+  reg data_b_in_i_integer_adder_int;
+  reg data_b_in_j_integer_adder_int;
+  reg data_b_in_k_integer_adder_int;
 
   // SCALAR ADDER
-  // CONTROL
-  reg                               start_scalar_integer_adder;
-  wire                              ready_scalar_integer_adder;
+  // Launch an element operation on the integer adder.
+  reg  start_scalar_integer_adder;
+  // Completion from the integer adder.
+  wire ready_scalar_integer_adder;
 
-  reg                               operation_scalar_integer_adder;
+  // Retain the add or subtract selection for the current element.
+  reg operation_scalar_integer_adder;
 
-  // DATA
-  reg            [   DATA_SIZE-1:0] data_a_in_scalar_integer_adder;
-  reg            [   DATA_SIZE-1:0] data_b_in_scalar_integer_adder;
+  // Operand storage for the integer adder.
+  reg [DATA_SIZE-1:0] data_a_in_scalar_integer_adder;
+  reg [DATA_SIZE-1:0] data_b_in_scalar_integer_adder;
 
-  wire           [   DATA_SIZE-1:0] data_out_scalar_integer_adder;
-  wire                              overflow_out_scalar_integer_adder;
+  // Result from the integer adder with overflow status.
+  wire [DATA_SIZE-1:0] data_out_scalar_integer_adder;
+  wire                 overflow_out_scalar_integer_adder;
 
   //////////////////////////////////////////////////////////////////////////////
   // Body
@@ -132,37 +141,37 @@ module model_tensor_integer_subtractor #(
 
   // DATA_OUT = DATA_A_IN ± DATA_B_IN
 
-  // CONTROL
-  always @(posedge CLK or negedge RST) begin : ctrl_fsm
+  // Advance the operation state and coordinate data transfers on each clock edge.
+  always @(posedge CLK or negedge RST) begin : p_control
     if (RST == 1'b0) begin
-      adder_ctrl_fsm_int <= STARTER_STATE;
+      adder_ctrl_fsm_int <= STATE_STARTER;
 
       // Data Outputs
-      DATA_OUT                       <= ZERO_DATA;
-      OVERFLOW_OUT                   <= 1'b0;
+      DATA_OUT     <= ZERO_DATA;
+      OVERFLOW_OUT <= 1'b0;
 
       // Control Outputs
-      READY                          <= 1'b0;
+      READY <= 1'b0;
 
-      DATA_OUT_I_ENABLE              <= 1'b0;
-      DATA_OUT_J_ENABLE              <= 1'b0;
-      DATA_OUT_K_ENABLE              <= 1'b0;
+      DATA_OUT_I_ENABLE <= 1'b0;
+      DATA_OUT_J_ENABLE <= 1'b0;
+      DATA_OUT_K_ENABLE <= 1'b0;
 
       // Control Internal
-      start_scalar_integer_adder     <= 1'b0;
+      start_scalar_integer_adder <= 1'b0;
 
       operation_scalar_integer_adder <= 1'b0;
 
-      index_i_loop                   <= ZERO_CONTROL;
-      index_j_loop                   <= ZERO_CONTROL;
-      index_k_loop                   <= ZERO_CONTROL;
+      index_i_loop <= ZERO_CONTROL;
+      index_j_loop <= ZERO_CONTROL;
+      index_k_loop <= ZERO_CONTROL;
 
-      data_a_in_i_integer_adder_int  <= 1'b0;
-      data_a_in_j_integer_adder_int  <= 1'b0;
-      data_a_in_k_integer_adder_int  <= 1'b0;
-      data_b_in_i_integer_adder_int  <= 1'b0;
-      data_b_in_j_integer_adder_int  <= 1'b0;
-      data_b_in_k_integer_adder_int  <= 1'b0;
+      data_a_in_i_integer_adder_int <= 1'b0;
+      data_a_in_j_integer_adder_int <= 1'b0;
+      data_a_in_k_integer_adder_int <= 1'b0;
+      data_b_in_i_integer_adder_int <= 1'b0;
+      data_b_in_j_integer_adder_int <= 1'b0;
+      data_b_in_k_integer_adder_int <= 1'b0;
 
       // Data Internal
       data_a_in_scalar_integer_adder <= ZERO_DATA;
@@ -171,23 +180,23 @@ module model_tensor_integer_subtractor #(
     end else begin
 
       case (adder_ctrl_fsm_int)
-        STARTER_STATE: begin  // STEP 0
+        STATE_STARTER: begin  // STEP 0
           // Control Outputs
           READY <= 1'b0;
 
           if (START == 1'b1) begin
             // Control Outputs
-            DATA_OUT_I_ENABLE  <= 1'b1;
-            DATA_OUT_J_ENABLE  <= 1'b1;
-            DATA_OUT_K_ENABLE  <= 1'b1;
+            DATA_OUT_I_ENABLE <= 1'b1;
+            DATA_OUT_J_ENABLE <= 1'b1;
+            DATA_OUT_K_ENABLE <= 1'b1;
 
             // Assignations
-            index_i_loop       <= ZERO_CONTROL;
-            index_j_loop       <= ZERO_CONTROL;
-            index_k_loop       <= ZERO_CONTROL;
+            index_i_loop <= ZERO_CONTROL;
+            index_j_loop <= ZERO_CONTROL;
+            index_k_loop <= ZERO_CONTROL;
 
             // FSM Control
-            adder_ctrl_fsm_int <= INPUT_I_STATE;
+            adder_ctrl_fsm_int <= STATE_INPUT_I;
           end else begin
             // Control Outputs
             DATA_OUT_I_ENABLE <= 1'b0;
@@ -196,16 +205,16 @@ module model_tensor_integer_subtractor #(
           end
 
         end
-        INPUT_I_STATE: begin  // STEP 1
+        STATE_INPUT_I: begin  // STEP 1
 
           if ((DATA_A_IN_I_ENABLE == 1'b1) && (DATA_A_IN_J_ENABLE == 1'b1) && (DATA_A_IN_K_ENABLE == 1'b1)) begin
             // Data Inputs
             data_a_in_scalar_integer_adder <= DATA_A_IN;
 
             // Control Internal
-            data_a_in_i_integer_adder_int  <= 1'b1;
-            data_a_in_j_integer_adder_int  <= 1'b1;
-            data_a_in_k_integer_adder_int  <= 1'b1;
+            data_a_in_i_integer_adder_int <= 1'b1;
+            data_a_in_j_integer_adder_int <= 1'b1;
+            data_a_in_k_integer_adder_int <= 1'b1;
           end
 
           if ((DATA_B_IN_I_ENABLE == 1'b1) && (DATA_B_IN_J_ENABLE == 1'b1) && (DATA_B_IN_K_ENABLE == 1'b1)) begin
@@ -213,9 +222,9 @@ module model_tensor_integer_subtractor #(
             data_b_in_scalar_integer_adder <= DATA_B_IN;
 
             // Control Internal
-            data_b_in_i_integer_adder_int  <= 1'b1;
-            data_b_in_j_integer_adder_int  <= 1'b1;
-            data_b_in_k_integer_adder_int  <= 1'b1;
+            data_b_in_i_integer_adder_int <= 1'b1;
+            data_b_in_j_integer_adder_int <= 1'b1;
+            data_b_in_k_integer_adder_int <= 1'b1;
           end
 
           // Control Outputs
@@ -223,39 +232,41 @@ module model_tensor_integer_subtractor #(
           DATA_OUT_J_ENABLE <= 1'b0;
           DATA_OUT_K_ENABLE <= 1'b0;
 
-          if (data_a_in_i_integer_adder_int == 1'b1 && data_a_in_j_integer_adder_int == 1'b1 && data_a_in_k_integer_adder_int == 1'b1 && data_b_in_i_integer_adder_int == 1'b1 && data_b_in_j_integer_adder_int == 1'b1 && data_b_in_k_integer_adder_int == 1'b1) begin
+          if (data_a_in_i_integer_adder_int == 1'b1 && data_a_in_j_integer_adder_int == 1'b1 &&
+              data_a_in_k_integer_adder_int == 1'b1 && data_b_in_i_integer_adder_int == 1'b1 &&
+              data_b_in_j_integer_adder_int == 1'b1 && data_b_in_k_integer_adder_int == 1'b1) begin
             // Control Internal
-            start_scalar_integer_adder     <= 1'b1;
+            start_scalar_integer_adder <= 1'b1;
 
             operation_scalar_integer_adder <= OPERATION;
 
-            data_a_in_i_integer_adder_int  <= 1'b0;
-            data_a_in_j_integer_adder_int  <= 1'b0;
-            data_a_in_k_integer_adder_int  <= 1'b0;
-            data_b_in_i_integer_adder_int  <= 1'b0;
-            data_b_in_j_integer_adder_int  <= 1'b0;
-            data_b_in_k_integer_adder_int  <= 1'b0;
+            data_a_in_i_integer_adder_int <= 1'b0;
+            data_a_in_j_integer_adder_int <= 1'b0;
+            data_a_in_k_integer_adder_int <= 1'b0;
+            data_b_in_i_integer_adder_int <= 1'b0;
+            data_b_in_j_integer_adder_int <= 1'b0;
+            data_b_in_k_integer_adder_int <= 1'b0;
 
             // FSM Control
             if ((index_j_loop == SIZE_J_IN - ONE_CONTROL) && (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
-              adder_ctrl_fsm_int <= ENDER_I_STATE;
+              adder_ctrl_fsm_int <= STATE_ENDER_I;
             end else if (index_k_loop == SIZE_K_IN - ONE_CONTROL) begin
-              adder_ctrl_fsm_int <= ENDER_J_STATE;
+              adder_ctrl_fsm_int <= STATE_ENDER_J;
             end else begin
-              adder_ctrl_fsm_int <= ENDER_K_STATE;
+              adder_ctrl_fsm_int <= STATE_ENDER_K;
             end
           end
 
         end
-        INPUT_J_STATE: begin  // STEP 2
+        STATE_INPUT_J: begin  // STEP 2
 
           if ((DATA_A_IN_J_ENABLE == 1'b1) && (DATA_A_IN_K_ENABLE == 1'b1)) begin
             // Data Inputs
             data_a_in_scalar_integer_adder <= DATA_A_IN;
 
             // Control Internal
-            data_a_in_j_integer_adder_int  <= 1'b1;
-            data_a_in_k_integer_adder_int  <= 1'b1;
+            data_a_in_j_integer_adder_int <= 1'b1;
+            data_a_in_k_integer_adder_int <= 1'b1;
           end
 
           if ((DATA_B_IN_J_ENABLE == 1'b1) && (DATA_B_IN_K_ENABLE == 1'b1)) begin
@@ -263,44 +274,45 @@ module model_tensor_integer_subtractor #(
             data_b_in_scalar_integer_adder <= DATA_B_IN;
 
             // Control Internal
-            data_b_in_j_integer_adder_int  <= 1'b1;
-            data_b_in_k_integer_adder_int  <= 1'b1;
+            data_b_in_j_integer_adder_int <= 1'b1;
+            data_b_in_k_integer_adder_int <= 1'b1;
           end
 
           // Control Outputs
           DATA_OUT_J_ENABLE <= 1'b0;
           DATA_OUT_K_ENABLE <= 1'b0;
 
-          if (data_a_in_j_integer_adder_int == 1'b1 && data_a_in_k_integer_adder_int == 1'b1 && data_b_in_j_integer_adder_int == 1'b1 && data_b_in_k_integer_adder_int == 1'b1) begin
+          if (data_a_in_j_integer_adder_int == 1'b1 && data_a_in_k_integer_adder_int == 1'b1 &&
+              data_b_in_j_integer_adder_int == 1'b1 && data_b_in_k_integer_adder_int == 1'b1) begin
             // Control Internal
-            start_scalar_integer_adder     <= 1'b1;
+            start_scalar_integer_adder <= 1'b1;
 
             operation_scalar_integer_adder <= OPERATION;
 
-            data_a_in_j_integer_adder_int  <= 1'b0;
-            data_a_in_k_integer_adder_int  <= 1'b0;
-            data_b_in_j_integer_adder_int  <= 1'b0;
-            data_b_in_k_integer_adder_int  <= 1'b0;
+            data_a_in_j_integer_adder_int <= 1'b0;
+            data_a_in_k_integer_adder_int <= 1'b0;
+            data_b_in_j_integer_adder_int <= 1'b0;
+            data_b_in_k_integer_adder_int <= 1'b0;
 
             // FSM Control
             if ((index_j_loop == SIZE_J_IN - ONE_CONTROL) && (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
-              adder_ctrl_fsm_int <= ENDER_I_STATE;
+              adder_ctrl_fsm_int <= STATE_ENDER_I;
             end else if (index_k_loop == SIZE_K_IN - ONE_CONTROL) begin
-              adder_ctrl_fsm_int <= ENDER_J_STATE;
+              adder_ctrl_fsm_int <= STATE_ENDER_J;
             end else begin
-              adder_ctrl_fsm_int <= ENDER_K_STATE;
+              adder_ctrl_fsm_int <= STATE_ENDER_K;
             end
           end
 
         end
-        INPUT_K_STATE: begin  // STEP 3
+        STATE_INPUT_K: begin  // STEP 3
 
           if (DATA_A_IN_K_ENABLE == 1'b1) begin
             // Data Inputs
             data_a_in_scalar_integer_adder <= DATA_A_IN;
 
             // Control Internal
-            data_a_in_k_integer_adder_int  <= 1'b1;
+            data_a_in_k_integer_adder_int <= 1'b1;
           end
 
           if (DATA_B_IN_K_ENABLE == 1'b1) begin
@@ -308,7 +320,7 @@ module model_tensor_integer_subtractor #(
             data_b_in_scalar_integer_adder <= DATA_B_IN;
 
             // Control Internal
-            data_b_in_k_integer_adder_int  <= 1'b1;
+            data_b_in_k_integer_adder_int <= 1'b1;
           end
 
           // Control Outputs
@@ -316,63 +328,65 @@ module model_tensor_integer_subtractor #(
 
           if (data_a_in_k_integer_adder_int == 1'b1 && data_b_in_k_integer_adder_int == 1'b1) begin
             // Control Internal
-            start_scalar_integer_adder     <= 1'b1;
+            start_scalar_integer_adder <= 1'b1;
 
             operation_scalar_integer_adder <= OPERATION;
 
-            data_a_in_k_integer_adder_int  <= 1'b0;
-            data_b_in_k_integer_adder_int  <= 1'b0;
+            data_a_in_k_integer_adder_int <= 1'b0;
+            data_b_in_k_integer_adder_int <= 1'b0;
 
             // FSM Control
             if ((index_j_loop == SIZE_J_IN - ONE_CONTROL) && (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
-              adder_ctrl_fsm_int <= ENDER_I_STATE;
+              adder_ctrl_fsm_int <= STATE_ENDER_I;
             end else if (index_k_loop == SIZE_K_IN - ONE_CONTROL) begin
-              adder_ctrl_fsm_int <= ENDER_J_STATE;
+              adder_ctrl_fsm_int <= STATE_ENDER_J;
             end else begin
-              adder_ctrl_fsm_int <= ENDER_K_STATE;
+              adder_ctrl_fsm_int <= STATE_ENDER_K;
             end
           end
 
         end
-        ENDER_I_STATE: begin  // STEP 4
+        STATE_ENDER_I: begin  // STEP 4
 
           if (ready_scalar_integer_adder == 1'b1) begin
-            if ((index_i_loop == SIZE_I_IN - ONE_CONTROL) && (index_j_loop == SIZE_J_IN - ONE_CONTROL) && (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
+            if ((index_i_loop == SIZE_I_IN - ONE_CONTROL) && (index_j_loop == SIZE_J_IN - ONE_CONTROL) &&
+                (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
               // Data Outputs
-              DATA_OUT           <= data_out_scalar_integer_adder;
-              OVERFLOW_OUT       <= overflow_out_scalar_integer_adder;
+              DATA_OUT     <= data_out_scalar_integer_adder;
+              OVERFLOW_OUT <= overflow_out_scalar_integer_adder;
 
               // Control Outputs
-              DATA_OUT_I_ENABLE  <= 1'b1;
-              DATA_OUT_J_ENABLE  <= 1'b1;
-              DATA_OUT_K_ENABLE  <= 1'b1;
+              DATA_OUT_I_ENABLE <= 1'b1;
+              DATA_OUT_J_ENABLE <= 1'b1;
+              DATA_OUT_K_ENABLE <= 1'b1;
 
-              READY              <= 1'b1;
+              READY <= 1'b1;
 
               // Control Internal
-              index_i_loop       <= ZERO_CONTROL;
-              index_j_loop       <= ZERO_CONTROL;
-              index_k_loop       <= ZERO_CONTROL;
+              index_i_loop <= ZERO_CONTROL;
+              index_j_loop <= ZERO_CONTROL;
+              index_k_loop <= ZERO_CONTROL;
 
               // FSM Control
-              adder_ctrl_fsm_int <= STARTER_STATE;
-            end else if ((index_i_loop < SIZE_I_IN - ONE_CONTROL) && (index_j_loop == SIZE_J_IN - ONE_CONTROL) && (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
+              adder_ctrl_fsm_int <= STATE_STARTER;
+            end else if ((index_i_loop < SIZE_I_IN - ONE_CONTROL) && (index_j_loop == SIZE_J_IN - ONE_CONTROL) &&
+                         (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
               // Data Outputs
-              DATA_OUT           <= data_out_scalar_integer_adder;
-              OVERFLOW_OUT       <= overflow_out_scalar_integer_adder;
+              DATA_OUT     <= data_out_scalar_integer_adder;
+              OVERFLOW_OUT <= overflow_out_scalar_integer_adder;
 
               // Control Outputs
-              DATA_OUT_I_ENABLE  <= 1'b1;
-              DATA_OUT_J_ENABLE  <= 1'b1;
-              DATA_OUT_K_ENABLE  <= 1'b1;
+              DATA_OUT_I_ENABLE <= 1'b1;
+              DATA_OUT_J_ENABLE <= 1'b1;
+              DATA_OUT_K_ENABLE <= 1'b1;
 
               // Control Internal
-              index_i_loop       <= index_i_loop + ONE_CONTROL;
-              index_j_loop       <= ZERO_CONTROL;
-              index_k_loop       <= ZERO_CONTROL;
+              index_i_loop <= index_i_loop + ONE_CONTROL;
+              index_j_loop <= ZERO_CONTROL;
+              index_k_loop <= ZERO_CONTROL;
 
               // FSM Control
-              adder_ctrl_fsm_int <= INPUT_I_STATE;
+              adder_ctrl_fsm_int <= STATE_INPUT_I;
             end
           end else begin
             // Control Internal
@@ -380,24 +394,24 @@ module model_tensor_integer_subtractor #(
           end
 
         end
-        ENDER_J_STATE: begin  // STEP 5
+        STATE_ENDER_J: begin  // STEP 5
 
           if (ready_scalar_integer_adder == 1'b1) begin
             if ((index_j_loop < SIZE_J_IN - ONE_CONTROL) && (index_k_loop == SIZE_K_IN - ONE_CONTROL)) begin
               // Data Outputs
-              DATA_OUT           <= data_out_scalar_integer_adder;
-              OVERFLOW_OUT       <= overflow_out_scalar_integer_adder;
+              DATA_OUT     <= data_out_scalar_integer_adder;
+              OVERFLOW_OUT <= overflow_out_scalar_integer_adder;
 
               // Control Outputs
-              DATA_OUT_J_ENABLE  <= 1'b1;
-              DATA_OUT_K_ENABLE  <= 1'b1;
+              DATA_OUT_J_ENABLE <= 1'b1;
+              DATA_OUT_K_ENABLE <= 1'b1;
 
               // Control Internal
-              index_j_loop       <= index_j_loop + ONE_CONTROL;
-              index_k_loop       <= ZERO_CONTROL;
+              index_j_loop <= index_j_loop + ONE_CONTROL;
+              index_k_loop <= ZERO_CONTROL;
 
               // FSM Control
-              adder_ctrl_fsm_int <= INPUT_J_STATE;
+              adder_ctrl_fsm_int <= STATE_INPUT_J;
             end
           end else begin
             // Control Internal
@@ -405,22 +419,22 @@ module model_tensor_integer_subtractor #(
           end
 
         end
-        ENDER_K_STATE: begin  // STEP 6
+        STATE_ENDER_K: begin  // STEP 6
 
           if (ready_scalar_integer_adder == 1'b1) begin
             if (index_k_loop < SIZE_K_IN - ONE_CONTROL) begin
               // Data Outputs
-              DATA_OUT           <= data_out_scalar_integer_adder;
-              OVERFLOW_OUT       <= overflow_out_scalar_integer_adder;
+              DATA_OUT     <= data_out_scalar_integer_adder;
+              OVERFLOW_OUT <= overflow_out_scalar_integer_adder;
 
               // Control Outputs
-              DATA_OUT_K_ENABLE  <= 1'b1;
+              DATA_OUT_K_ENABLE <= 1'b1;
 
               // Control Internal
-              index_k_loop       <= index_k_loop + ONE_CONTROL;
+              index_k_loop <= index_k_loop + ONE_CONTROL;
 
               // FSM Control
-              adder_ctrl_fsm_int <= INPUT_K_STATE;
+              adder_ctrl_fsm_int <= STATE_INPUT_K;
             end
           end else begin
             // Control Internal
@@ -430,7 +444,7 @@ module model_tensor_integer_subtractor #(
         end
         default: begin
           // FSM Control
-          adder_ctrl_fsm_int <= STARTER_STATE;
+          adder_ctrl_fsm_int <= STATE_STARTER;
         end
       endcase
     end
@@ -440,7 +454,7 @@ module model_tensor_integer_subtractor #(
   model_scalar_integer_adder #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) scalar_integer_adder (
+  ) u_scalar_integer_adder (
     // GLOBAL
     .CLK(CLK),
     .RST(RST),
@@ -459,4 +473,4 @@ module model_tensor_integer_subtractor #(
     .OVERFLOW_OUT(overflow_out_scalar_integer_adder)
   );
 
-endmodule
+endmodule : model_tensor_integer_subtractor

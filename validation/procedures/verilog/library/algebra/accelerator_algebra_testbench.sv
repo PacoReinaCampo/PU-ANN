@@ -37,16 +37,14 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Connect the algebra stimulus to the selected test instances.
 module accelerator_algebra_testbench;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Types
-  //////////////////////////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////////////////////////
   // Constants
   //////////////////////////////////////////////////////////////////////////////
 
+  // Width of each sample word in bits.
   parameter DATA_SIZE = 64;
   parameter CONTROL_SIZE = 4;
 
@@ -60,22 +58,27 @@ module accelerator_algebra_testbench;
   parameter SIZE_I = 64;
   parameter SIZE_J = 64;
 
+  // Size parameter for the test data path.
   parameter SIZE = 64;
 
   // VECTOR-FUNCTIONALITY
   parameter STIMULUS_ACCELERATOR_DOT_PRODUCT_TEST = 0;
 
+  // Enable case 0 for the dot test operations.
   parameter STIMULUS_ACCELERATOR_DOT_PRODUCT_CASE_0 = 0;
 
+  // Enable case 1 for the dot test operations.
   parameter STIMULUS_ACCELERATOR_DOT_PRODUCT_CASE_1 = 0;
 
   // MATRIX-FUNCTIONALITY
   parameter STIMULUS_ACCELERATOR_MATRIX_PRODUCT_TEST = 0;
   parameter STIMULUS_ACCELERATOR_MATRIX_TRANSPOSE_TEST = 0;
 
+  // Enable case 0 for the matrix test operations.
   parameter STIMULUS_ACCELERATOR_MATRIX_PRODUCT_CASE_0 = 0;
   parameter STIMULUS_ACCELERATOR_MATRIX_TRANSPOSE_CASE_0 = 0;
 
+  // Enable case 1 for the matrix test operations.
   parameter STIMULUS_ACCELERATOR_MATRIX_PRODUCT_CASE_1 = 0;
   parameter STIMULUS_ACCELERATOR_MATRIX_TRANSPOSE_CASE_1 = 0;
 
@@ -83,9 +86,11 @@ module accelerator_algebra_testbench;
   parameter STIMULUS_ACCELERATOR_TENSOR_PRODUCT_TEST = 0;
   parameter STIMULUS_ACCELERATOR_TENSOR_TRANSPOSE_TEST = 0;
 
+  // Enable case 0 for the tensor test operations.
   parameter STIMULUS_ACCELERATOR_TENSOR_PRODUCT_CASE_0 = 0;
   parameter STIMULUS_ACCELERATOR_TENSOR_TRANSPOSE_CASE_0 = 0;
 
+  // Enable case 1 for the tensor test operations.
   parameter STIMULUS_ACCELERATOR_TENSOR_PRODUCT_CASE_1 = 0;
   parameter STIMULUS_ACCELERATOR_TENSOR_TRANSPOSE_CASE_1 = 0;
 
@@ -93,38 +98,40 @@ module accelerator_algebra_testbench;
   // Signals
   //////////////////////////////////////////////////////////////////////////////
 
-  // GLOBAL
-  wire                 CLK;
-  wire                 RST;
+  // Clock and reset for the current test.
+  wire clk;
+  wire rst;
 
   // DOT PRODUCT
-  // CONTROL
-  wire                 start_dot_product;
-  wire                 ready_dot_product;
+  // Start and completion handshake for the dot product test.
+  wire start_dot_product;
+  wire ready_dot_product;
 
-  wire                 data_a_in_enable_dot_product;
-  wire                 data_b_in_enable_dot_product;
-  wire                 data_out_enable_dot_product;
+  // Qualify incoming samples on the A stream.
+  wire data_a_in_enable_dot_product;
+  wire data_b_in_enable_dot_product;
+  wire data_out_enable_dot_product;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] length_in_dot_product;
   wire [DATA_SIZE-1:0] data_a_in_dot_product;
   wire [DATA_SIZE-1:0] data_b_in_dot_product;
   wire [DATA_SIZE-1:0] data_out_dot_product;
 
   // MATRIX PRODUCT
-  // CONTROL
-  wire                 start_matrix_product;
-  wire                 ready_matrix_product;
+  // Start and completion handshake for the matrix product test.
+  wire start_matrix_product;
+  wire ready_matrix_product;
 
-  wire                 data_a_in_i_enable_matrix_product;
-  wire                 data_a_in_j_enable_matrix_product;
-  wire                 data_b_in_i_enable_matrix_product;
-  wire                 data_b_in_j_enable_matrix_product;
-  wire                 data_out_i_enable_matrix_product;
-  wire                 data_out_j_enable_matrix_product;
+  // Qualify incoming samples on the A stream.
+  wire data_a_in_i_enable_matrix_product;
+  wire data_a_in_j_enable_matrix_product;
+  wire data_b_in_i_enable_matrix_product;
+  wire data_b_in_j_enable_matrix_product;
+  wire data_out_i_enable_matrix_product;
+  wire data_out_j_enable_matrix_product;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] size_a_i_in_matrix_product;
   wire [DATA_SIZE-1:0] size_a_j_in_matrix_product;
   wire [DATA_SIZE-1:0] size_b_i_in_matrix_product;
@@ -134,35 +141,38 @@ module accelerator_algebra_testbench;
   wire [DATA_SIZE-1:0] data_out_matrix_product;
 
   // MATRIX TRANSPOSE
-  // CONTROL
-  wire                 start_matrix_transpose;
-  wire                 ready_matrix_transpose;
+  // Start and completion handshake for the matrix transpose test.
+  wire start_matrix_transpose;
+  wire ready_matrix_transpose;
 
-  wire                 data_in_i_enable_matrix_transpose;
-  wire                 data_in_j_enable_matrix_transpose;
-  wire                 data_out_i_enable_matrix_transpose;
-  wire                 data_out_j_enable_matrix_transpose;
+  // Qualify incoming samples on the sample stream.
+  wire data_in_i_enable_matrix_transpose;
+  wire data_in_j_enable_matrix_transpose;
+  wire data_out_i_enable_matrix_transpose;
+  wire data_out_j_enable_matrix_transpose;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] size_i_in_matrix_transpose;
   wire [DATA_SIZE-1:0] size_j_in_matrix_transpose;
   wire [DATA_SIZE-1:0] data_in_matrix_transpose;
   wire [DATA_SIZE-1:0] data_out_matrix_transpose;
 
   // TENSOR TRANSPOSE
-  // CONTROL
-  wire                 start_tensor_transpose;
-  wire                 ready_tensor_transpose;
+  // Start and completion handshake for the tensor transpose test.
+  wire start_tensor_transpose;
+  wire ready_tensor_transpose;
 
-  wire                 data_in_i_enable_tensor_transpose;
-  wire                 data_in_j_enable_tensor_transpose;
-  wire                 data_in_k_enable_tensor_transpose;
+  // Qualify incoming samples on the sample stream.
+  wire data_in_i_enable_tensor_transpose;
+  wire data_in_j_enable_tensor_transpose;
+  wire data_in_k_enable_tensor_transpose;
 
-  wire                 data_out_i_enable_tensor_transpose;
-  wire                 data_out_j_enable_tensor_transpose;
-  wire                 data_out_k_enable_tensor_transpose;
+  // Coordinate sample requests and responses on the sample stream.
+  wire data_out_i_enable_tensor_transpose;
+  wire data_out_j_enable_tensor_transpose;
+  wire data_out_k_enable_tensor_transpose;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] size_i_in_tensor_transpose;
   wire [DATA_SIZE-1:0] size_j_in_tensor_transpose;
   wire [DATA_SIZE-1:0] size_k_in_tensor_transpose;
@@ -170,21 +180,22 @@ module accelerator_algebra_testbench;
   wire [DATA_SIZE-1:0] data_out_tensor_transpose;
 
   // TENSOR PRODUCT
-  // CONTROL
-  wire                 start_tensor_product;
-  wire                 ready_tensor_product;
+  // Start and completion handshake for the tensor product test.
+  wire start_tensor_product;
+  wire ready_tensor_product;
 
-  wire                 data_a_in_i_enable_tensor_product;
-  wire                 data_a_in_j_enable_tensor_product;
-  wire                 data_a_in_k_enable_tensor_product;
-  wire                 data_b_in_i_enable_tensor_product;
-  wire                 data_b_in_j_enable_tensor_product;
-  wire                 data_b_in_k_enable_tensor_product;
-  wire                 data_out_i_enable_tensor_product;
-  wire                 data_out_j_enable_tensor_product;
-  wire                 data_out_k_enable_tensor_product;
+  // Qualify incoming samples on the A stream.
+  wire data_a_in_i_enable_tensor_product;
+  wire data_a_in_j_enable_tensor_product;
+  wire data_a_in_k_enable_tensor_product;
+  wire data_b_in_i_enable_tensor_product;
+  wire data_b_in_j_enable_tensor_product;
+  wire data_b_in_k_enable_tensor_product;
+  wire data_out_i_enable_tensor_product;
+  wire data_out_j_enable_tensor_product;
+  wire data_out_k_enable_tensor_product;
 
-  // DATA
+  // Active dimensions and sample words for the test operands.
   wire [DATA_SIZE-1:0] size_a_i_in_tensor_product;
   wire [DATA_SIZE-1:0] size_a_j_in_tensor_product;
   wire [DATA_SIZE-1:0] size_a_k_in_tensor_product;
@@ -199,6 +210,7 @@ module accelerator_algebra_testbench;
   // Body
   //////////////////////////////////////////////////////////////////////////////
 
+  // Generate algebra test vectors and coordinate their transfer.
   accelerator_algebra_stimulus #(
     // SYSTEM-SIZE
     .DATA_SIZE   (DATA_SIZE),
@@ -237,118 +249,118 @@ module accelerator_algebra_testbench;
 
     .STIMULUS_ACCELERATOR_TENSOR_PRODUCT_CASE_1  (STIMULUS_ACCELERATOR_TENSOR_PRODUCT_CASE_1),
     .STIMULUS_ACCELERATOR_TENSOR_TRANSPOSE_CASE_1(STIMULUS_ACCELERATOR_TENSOR_TRANSPOSE_CASE_1)
-  ) algebra_stimulus (
+  ) u_algebra_stimulus (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .clk(clk),
+    .rst(rst),
 
     // DOT PRODUCT
     // CONTROL
-    .DOT_PRODUCT_START(start_dot_product),
-    .DOT_PRODUCT_READY(ready_dot_product),
+    .dot_product_start(start_dot_product),
+    .dot_product_ready(ready_dot_product),
 
-    .DOT_PRODUCT_DATA_A_IN_ENABLE(data_a_in_enable_dot_product),
-    .DOT_PRODUCT_DATA_B_IN_ENABLE(data_b_in_enable_dot_product),
-    .DOT_PRODUCT_DATA_OUT_ENABLE (data_out_enable_dot_product),
+    .dot_product_data_a_in_enable(data_a_in_enable_dot_product),
+    .dot_product_data_b_in_enable(data_b_in_enable_dot_product),
+    .dot_product_data_out_enable (data_out_enable_dot_product),
 
     // DATA
-    .DOT_PRODUCT_LENGTH_IN(length_in_dot_product),
-    .DOT_PRODUCT_DATA_A_IN(data_a_in_dot_product),
-    .DOT_PRODUCT_DATA_B_IN(data_b_in_matrix_product),
-    .DOT_PRODUCT_DATA_OUT (data_out_matrix_product),
+    .dot_product_length_in(length_in_dot_product),
+    .dot_product_data_a_in(data_a_in_dot_product),
+    .dot_product_data_b_in(data_b_in_matrix_product),
+    .dot_product_data_out (data_out_matrix_product),
 
     // MATRIX PRODUCT
     // CONTROL
-    .MATRIX_PRODUCT_START(start_matrix_product),
-    .MATRIX_PRODUCT_READY(ready_matrix_product),
+    .matrix_product_start(start_matrix_product),
+    .matrix_product_ready(ready_matrix_product),
 
-    .MATRIX_PRODUCT_DATA_A_IN_I_ENABLE(data_a_in_i_enable_matrix_product),
-    .MATRIX_PRODUCT_DATA_A_IN_J_ENABLE(data_a_in_j_enable_matrix_product),
-    .MATRIX_PRODUCT_DATA_B_IN_I_ENABLE(data_b_in_i_enable_matrix_product),
-    .MATRIX_PRODUCT_DATA_B_IN_J_ENABLE(data_b_in_j_enable_matrix_product),
-    .MATRIX_PRODUCT_DATA_OUT_I_ENABLE (data_out_i_enable_matrix_product),
-    .MATRIX_PRODUCT_DATA_OUT_J_ENABLE (data_out_j_enable_matrix_product),
+    .matrix_product_data_a_in_i_enable(data_a_in_i_enable_matrix_product),
+    .matrix_product_data_a_in_j_enable(data_a_in_j_enable_matrix_product),
+    .matrix_product_data_b_in_i_enable(data_b_in_i_enable_matrix_product),
+    .matrix_product_data_b_in_j_enable(data_b_in_j_enable_matrix_product),
+    .matrix_product_data_out_i_enable (data_out_i_enable_matrix_product),
+    .matrix_product_data_out_j_enable (data_out_j_enable_matrix_product),
 
     // DATA
-    .MATRIX_PRODUCT_SIZE_A_I_IN(size_a_i_in_matrix_product),
-    .MATRIX_PRODUCT_SIZE_A_J_IN(size_a_j_in_matrix_product),
-    .MATRIX_PRODUCT_SIZE_B_I_IN(size_b_i_in_matrix_product),
-    .MATRIX_PRODUCT_SIZE_B_J_IN(size_b_j_in_matrix_product),
-    .MATRIX_PRODUCT_DATA_A_IN  (data_a_in_matrix_product),
-    .MATRIX_PRODUCT_DATA_B_IN  (data_b_in_matrix_product),
-    .MATRIX_PRODUCT_DATA_OUT   (data_out_matrix_product),
+    .matrix_product_size_a_i_in(size_a_i_in_matrix_product),
+    .matrix_product_size_a_j_in(size_a_j_in_matrix_product),
+    .matrix_product_size_b_i_in(size_b_i_in_matrix_product),
+    .matrix_product_size_b_j_in(size_b_j_in_matrix_product),
+    .matrix_product_data_a_in  (data_a_in_matrix_product),
+    .matrix_product_data_b_in  (data_b_in_matrix_product),
+    .matrix_product_data_out   (data_out_matrix_product),
 
     // MATRIX TRANSPOSE
     // CONTROL
-    .MATRIX_TRANSPOSE_START(start_matrix_transpose),
-    .MATRIX_TRANSPOSE_READY(ready_matrix_transpose),
+    .matrix_transpose_start(start_matrix_transpose),
+    .matrix_transpose_ready(ready_matrix_transpose),
 
-    .MATRIX_TRANSPOSE_DATA_IN_I_ENABLE (data_in_i_enable_matrix_transpose),
-    .MATRIX_TRANSPOSE_DATA_IN_J_ENABLE (data_in_j_enable_matrix_transpose),
-    .MATRIX_TRANSPOSE_DATA_OUT_I_ENABLE(data_out_i_enable_matrix_transpose),
-    .MATRIX_TRANSPOSE_DATA_OUT_J_ENABLE(data_out_j_enable_matrix_transpose),
+    .matrix_transpose_data_in_i_enable (data_in_i_enable_matrix_transpose),
+    .matrix_transpose_data_in_j_enable (data_in_j_enable_matrix_transpose),
+    .matrix_transpose_data_out_i_enable(data_out_i_enable_matrix_transpose),
+    .matrix_transpose_data_out_j_enable(data_out_j_enable_matrix_transpose),
 
     // DATA
-    .MATRIX_TRANSPOSE_SIZE_I_IN(size_i_in_matrix_transpose),
-    .MATRIX_TRANSPOSE_SIZE_J_IN(size_j_in_matrix_transpose),
-    .MATRIX_TRANSPOSE_DATA_IN  (data_in_matrix_transpose),
-    .MATRIX_TRANSPOSE_DATA_OUT (data_out_matrix_transpose),
+    .matrix_transpose_size_i_in(size_i_in_matrix_transpose),
+    .matrix_transpose_size_j_in(size_j_in_matrix_transpose),
+    .matrix_transpose_data_in  (data_in_matrix_transpose),
+    .matrix_transpose_data_out (data_out_matrix_transpose),
 
     // TENSOR PRODUCT
     // CONTROL
-    .TENSOR_PRODUCT_START(start_tensor_product),
-    .TENSOR_PRODUCT_READY(ready_tensor_product),
+    .tensor_product_start(start_tensor_product),
+    .tensor_product_ready(ready_tensor_product),
 
-    .TENSOR_PRODUCT_DATA_A_IN_I_ENABLE(data_a_in_i_enable_tensor_product),
-    .TENSOR_PRODUCT_DATA_A_IN_J_ENABLE(data_a_in_j_enable_tensor_product),
-    .TENSOR_PRODUCT_DATA_A_IN_K_ENABLE(data_a_in_k_enable_tensor_product),
-    .TENSOR_PRODUCT_DATA_B_IN_I_ENABLE(data_b_in_i_enable_tensor_product),
-    .TENSOR_PRODUCT_DATA_B_IN_J_ENABLE(data_b_in_j_enable_tensor_product),
-    .TENSOR_PRODUCT_DATA_B_IN_K_ENABLE(data_b_in_k_enable_tensor_product),
-    .TENSOR_PRODUCT_DATA_OUT_I_ENABLE (data_out_i_enable_tensor_product),
-    .TENSOR_PRODUCT_DATA_OUT_J_ENABLE (data_out_j_enable_tensor_product),
-    .TENSOR_PRODUCT_DATA_OUT_K_ENABLE (data_out_k_enable_tensor_product),
+    .tensor_product_data_a_in_i_enable(data_a_in_i_enable_tensor_product),
+    .tensor_product_data_a_in_j_enable(data_a_in_j_enable_tensor_product),
+    .tensor_product_data_a_in_k_enable(data_a_in_k_enable_tensor_product),
+    .tensor_product_data_b_in_i_enable(data_b_in_i_enable_tensor_product),
+    .tensor_product_data_b_in_j_enable(data_b_in_j_enable_tensor_product),
+    .tensor_product_data_b_in_k_enable(data_b_in_k_enable_tensor_product),
+    .tensor_product_data_out_i_enable (data_out_i_enable_tensor_product),
+    .tensor_product_data_out_j_enable (data_out_j_enable_tensor_product),
+    .tensor_product_data_out_k_enable (data_out_k_enable_tensor_product),
 
     // DATA
-    .TENSOR_PRODUCT_SIZE_A_I_IN(size_a_i_in_tensor_product),
-    .TENSOR_PRODUCT_SIZE_A_J_IN(size_a_j_in_tensor_product),
-    .TENSOR_PRODUCT_SIZE_A_K_IN(size_a_k_in_tensor_product),
-    .TENSOR_PRODUCT_SIZE_B_I_IN(size_b_i_in_tensor_product),
-    .TENSOR_PRODUCT_SIZE_B_J_IN(size_b_j_in_tensor_product),
-    .TENSOR_PRODUCT_SIZE_B_K_IN(size_b_k_in_tensor_product),
-    .TENSOR_PRODUCT_DATA_A_IN  (data_a_in_tensor_product),
-    .TENSOR_PRODUCT_DATA_B_IN  (data_b_in_tensor_product),
-    .TENSOR_PRODUCT_DATA_OUT   (data_out_tensor_product),
+    .tensor_product_size_a_i_in(size_a_i_in_tensor_product),
+    .tensor_product_size_a_j_in(size_a_j_in_tensor_product),
+    .tensor_product_size_a_k_in(size_a_k_in_tensor_product),
+    .tensor_product_size_b_i_in(size_b_i_in_tensor_product),
+    .tensor_product_size_b_j_in(size_b_j_in_tensor_product),
+    .tensor_product_size_b_k_in(size_b_k_in_tensor_product),
+    .tensor_product_data_a_in  (data_a_in_tensor_product),
+    .tensor_product_data_b_in  (data_b_in_tensor_product),
+    .tensor_product_data_out   (data_out_tensor_product),
 
     // TENSOR TRANSPOSE
     // CONTROL
-    .TENSOR_TRANSPOSE_START(start_tensor_transpose),
-    .TENSOR_TRANSPOSE_READY(ready_tensor_transpose),
+    .tensor_transpose_start(start_tensor_transpose),
+    .tensor_transpose_ready(ready_tensor_transpose),
 
-    .TENSOR_TRANSPOSE_DATA_IN_I_ENABLE(data_in_i_enable_tensor_transpose),
-    .TENSOR_TRANSPOSE_DATA_IN_J_ENABLE(data_in_j_enable_tensor_transpose),
-    .TENSOR_TRANSPOSE_DATA_IN_K_ENABLE(data_in_k_enable_tensor_transpose),
+    .tensor_transpose_data_in_i_enable(data_in_i_enable_tensor_transpose),
+    .tensor_transpose_data_in_j_enable(data_in_j_enable_tensor_transpose),
+    .tensor_transpose_data_in_k_enable(data_in_k_enable_tensor_transpose),
 
-    .TENSOR_TRANSPOSE_DATA_OUT_I_ENABLE(data_out_i_enable_tensor_transpose),
-    .TENSOR_TRANSPOSE_DATA_OUT_J_ENABLE(data_out_j_enable_tensor_transpose),
-    .TENSOR_TRANSPOSE_DATA_OUT_K_ENABLE(data_out_k_enable_tensor_transpose),
+    .tensor_transpose_data_out_i_enable(data_out_i_enable_tensor_transpose),
+    .tensor_transpose_data_out_j_enable(data_out_j_enable_tensor_transpose),
+    .tensor_transpose_data_out_k_enable(data_out_k_enable_tensor_transpose),
 
     // DATA
-    .TENSOR_TRANSPOSE_SIZE_I_IN(size_i_in_tensor_transpose),
-    .TENSOR_TRANSPOSE_SIZE_J_IN(size_j_in_tensor_transpose),
-    .TENSOR_TRANSPOSE_SIZE_K_IN(size_k_in_tensor_transpose),
-    .TENSOR_TRANSPOSE_DATA_IN  (data_in_tensor_transpose),
-    .TENSOR_TRANSPOSE_DATA_OUT (data_out_tensor_transpose)
+    .tensor_transpose_size_i_in(size_i_in_tensor_transpose),
+    .tensor_transpose_size_j_in(size_j_in_tensor_transpose),
+    .tensor_transpose_size_k_in(size_k_in_tensor_transpose),
+    .tensor_transpose_data_in  (data_in_tensor_transpose),
+    .tensor_transpose_data_out (data_out_tensor_transpose)
   );
 
   // DOT PRODUCT
   accelerator_dot_product #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) dot_product (
+  ) u_dot_product (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_dot_product),
@@ -369,10 +381,10 @@ module accelerator_algebra_testbench;
   accelerator_matrix_product #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) matrix_product (
+  ) u_matrix_product (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_matrix_product),
@@ -399,10 +411,10 @@ module accelerator_algebra_testbench;
   accelerator_matrix_transpose #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) matrix_transpose (
+  ) u_matrix_transpose (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_matrix_transpose),
@@ -424,10 +436,10 @@ module accelerator_algebra_testbench;
   accelerator_tensor_product #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) tensor_product (
+  ) u_tensor_product (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_tensor_product),
@@ -459,10 +471,10 @@ module accelerator_algebra_testbench;
   accelerator_tensor_transpose #(
     .DATA_SIZE   (DATA_SIZE),
     .CONTROL_SIZE(CONTROL_SIZE)
-  ) tensor_transpose (
+  ) u_tensor_transpose (
     // GLOBAL
-    .CLK(CLK),
-    .RST(RST),
+    .CLK(clk),
+    .RST(rst),
 
     // CONTROL
     .START(start_tensor_transpose),

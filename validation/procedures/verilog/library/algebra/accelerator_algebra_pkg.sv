@@ -37,11 +37,8 @@
 // Author(s):
 //   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
+// Declare the algebra test data and stimulus interface.
 package accelerator_algebra_pkg;
-
-  //////////////////////////////////////////////////////////////////////////////
-  // Types
-  //////////////////////////////////////////////////////////////////////////////
 
   //////////////////////////////////////////////////////////////////////////////
   // Constants
@@ -61,15 +58,18 @@ package accelerator_algebra_pkg;
   parameter SIZE_I = 64;
   parameter SIZE_J = 64;
 
+  // Size parameter for the test data path.
   parameter SIZE = 64;
 
   // VECTOR-FUNCTIONALITY
   parameter STIMULUS_ACCELERATOR_DOT_PRODUCT_TEST = 0;
   parameter STIMULUS_ACCELERATOR_VECTOR_TRANSPOSE_TEST = 0;
 
+  // Enable case 0 for the dot test operations.
   parameter STIMULUS_ACCELERATOR_DOT_PRODUCT_CASE_0 = 0;
   parameter STIMULUS_ACCELERATOR_VECTOR_TRANSPOSE_CASE_0 = 0;
 
+  // Enable case 1 for the dot test operations.
   parameter STIMULUS_ACCELERATOR_DOT_PRODUCT_CASE_1 = 0;
   parameter STIMULUS_ACCELERATOR_VECTOR_TRANSPOSE_CASE_1 = 0;
 
@@ -77,9 +77,11 @@ package accelerator_algebra_pkg;
   parameter STIMULUS_ACCELERATOR_MATRIX_PRODUCT_TEST = 0;
   parameter STIMULUS_ACCELERATOR_MATRIX_TRANSPOSE_TEST = 0;
 
+  // Enable case 0 for the matrix test operations.
   parameter STIMULUS_ACCELERATOR_MATRIX_PRODUCT_CASE_0 = 0;
   parameter STIMULUS_ACCELERATOR_MATRIX_TRANSPOSE_CASE_0 = 0;
 
+  // Enable case 1 for the matrix test operations.
   parameter STIMULUS_ACCELERATOR_MATRIX_PRODUCT_CASE_1 = 0;
   parameter STIMULUS_ACCELERATOR_MATRIX_TRANSPOSE_CASE_1 = 0;
 
@@ -87,9 +89,11 @@ package accelerator_algebra_pkg;
   parameter STIMULUS_ACCELERATOR_TENSOR_PRODUCT_TEST = 0;
   parameter STIMULUS_ACCELERATOR_TENSOR_TRANSPOSE_TEST = 0;
 
+  // Enable case 0 for the tensor test operations.
   parameter STIMULUS_ACCELERATOR_TENSOR_PRODUCT_CASE_0 = 0;
   parameter STIMULUS_ACCELERATOR_TENSOR_TRANSPOSE_CASE_0 = 0;
 
+  // Enable case 1 for the tensor test operations.
   parameter STIMULUS_ACCELERATOR_TENSOR_PRODUCT_CASE_1 = 0;
   parameter STIMULUS_ACCELERATOR_TENSOR_TRANSPOSE_CASE_1 = 0;
 

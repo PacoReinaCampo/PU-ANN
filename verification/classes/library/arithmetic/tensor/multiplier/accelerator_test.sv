@@ -39,12 +39,16 @@
 
 `include "accelerator_package.sv"
 
+// Configure the environment to generate and check five operand pairs.
 program accelerator_test (
+  // Shared interface for driving requests and sampling responses.
   peripheral_design_if vif
 );
+  // Verification environment for the current simulation.
   accelerator_environment environment;
 
-  initial begin
+  // Start the test sequence and coordinate simulation completion.
+  initial begin : p_run_test
     environment                       = new(vif);
     environment.agent.generator.count = 5;
     environment.run();

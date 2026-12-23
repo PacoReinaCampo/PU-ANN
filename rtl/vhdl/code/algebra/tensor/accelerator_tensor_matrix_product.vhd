@@ -39,51 +39,61 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+  use work.accelerator_arithmetic_vhdl_pkg.all;
+  use work.accelerator_math_vhdl_pkg.all;
 
-use work.accelerator_arithmetic_vhdl_pkg.all;
-use work.accelerator_math_vhdl_pkg.all;
+-- Sequence the input and result transfers for tensor matrix product.
+-- Sample START on the rising clock edge. READY indicates completion and RST is active low.
+-- CONTROL_SIZE sets the dimension widths and DATA_SIZE sets the sample width.
 
 entity accelerator_tensor_matrix_product is
   generic (
+    -- Word and control widths in bits.
     DATA_SIZE    : integer := 64;
     CONTROL_SIZE : integer := 4
-    );
+  );
   port (
-    -- GLOBAL
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Processing clock and reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    -- CONTROL
-    START : in  std_logic;
-    READY : out std_logic;
+    -- Request an operation and indicate completion.
+    start : in    std_logic;
+    ready : out   std_logic;
 
-    DATA_A_IN_I_ENABLE : in std_logic;
-    DATA_A_IN_J_ENABLE : in std_logic;
-    DATA_A_IN_K_ENABLE : in std_logic;
-    DATA_B_IN_I_ENABLE : in std_logic;
-    DATA_B_IN_J_ENABLE : in std_logic;
+    -- Operand transfer strobes for the active dimensions.
+    data_a_in_i_enable : in    std_logic;
+    data_a_in_j_enable : in    std_logic;
+    data_a_in_k_enable : in    std_logic;
+    data_b_in_i_enable : in    std_logic;
+    data_b_in_j_enable : in    std_logic;
 
-    DATA_I_ENABLE : out std_logic;
-    DATA_J_ENABLE : out std_logic;
-    DATA_K_ENABLE : out std_logic;
+    -- Stream strobes for the active dimensions.
+    data_i_enable : out   std_logic;
+    data_j_enable : out   std_logic;
+    data_k_enable : out   std_logic;
 
-    DATA_OUT_I_ENABLE : out std_logic;
-    DATA_OUT_J_ENABLE : out std_logic;
+    -- Result transfer strobes for the active dimensions.
+    data_out_i_enable : out   std_logic;
+    data_out_j_enable : out   std_logic;
 
-    -- DATA
-    SIZE_A_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_A_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_A_K_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_B_I_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
-    SIZE_B_J_IN : in std_logic_vector(CONTROL_SIZE-1 downto 0);
+    -- Active dimension lengths.
+    size_a_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_a_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_a_k_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_b_i_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
+    size_b_j_in : in    std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
-    DATA_A_IN : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_B_IN : in  std_logic_vector(DATA_SIZE-1 downto 0);
-    DATA_OUT  : out std_logic_vector(DATA_SIZE-1 downto 0)
-    );
-end entity;
+    -- Operand and result words.
+    data_a_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_b_in : in    std_logic_vector(DATA_SIZE - 1 downto 0);
+    data_out  : out   std_logic_vector(DATA_SIZE - 1 downto 0)
+  );
+end entity accelerator_tensor_matrix_product;
+
+-- Sequence scalar operations and advance the datapath on completion.
 
 architecture accelerator_tensor_matrix_product_architecture of accelerator_tensor_matrix_product is
 
@@ -92,55 +102,50 @@ architecture accelerator_tensor_matrix_product_architecture of accelerator_tenso
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  type product_ctrl_fsm is (
-    STARTER_STATE,                      -- STEP 0
-    INPUT_I_STATE,                      -- STEP 1
-    INPUT_J_STATE,                      -- STEP 2
-    INPUT_K_STATE,                      -- STEP 3
-    ENDER_I_STATE,                      -- STEP 4
-    ENDER_J_STATE,                      -- STEP 5
-    ENDER_K_STATE,                      -- STEP 6
-    CLEAN_I_STATE,                      -- STEP 7
-    CLEAN_J_STATE,                      -- STEP 8
-    CLEAN_K_STATE,                      -- STEP 9
-    SCALAR_MULTIPLIER_I_STATE,          -- STEP 10
-    SCALAR_MULTIPLIER_J_STATE,          -- STEP 11
-    SCALAR_MULTIPLIER_K_STATE,          -- STEP 12
-    SCALAR_ADDER_I_STATE,               -- STEP 13
-    SCALAR_ADDER_J_STATE,               -- STEP 14
-    SCALAR_ADDER_K_STATE                -- STEP 15
-    );
+
+  type product_ctrl_fsm_t is (
+    STATE_STARTER,             -- STEP 0
+    STATE_INPUT_I,             -- STEP 1
+    STATE_INPUT_J,             -- STEP 2
+    STATE_INPUT_K,             -- STEP 3
+    STATE_ENDER_I,             -- STEP 4
+    STATE_ENDER_J,             -- STEP 5
+    STATE_ENDER_K,             -- STEP 6
+    STATE_CLEAN_I,             -- STEP 7
+    STATE_CLEAN_J,             -- STEP 8
+    STATE_CLEAN_K,             -- STEP 9
+    STATE_SCALAR_MULTIPLIER_I, -- STEP 10
+    STATE_SCALAR_MULTIPLIER_J, -- STEP 11
+    STATE_SCALAR_MULTIPLIER_K, -- STEP 12
+    STATE_SCALAR_ADDER_I,      -- STEP 13
+    STATE_SCALAR_ADDER_J,      -- STEP 14
+    STATE_SCALAR_ADDER_K       -- STEP 15
+  );
 
   -- Buffer
-  type tensor_buffer is array (0 to CONTROL_SIZE**3-1) of std_logic_vector(DATA_SIZE-1 downto 0);
 
-  -- Store the innermost axis contiguously in a single memory.
-  function tensor_index(i, j, k : unsigned) return natural is
-  begin
-    return (to_integer(i)*CONTROL_SIZE + to_integer(j))*CONTROL_SIZE + to_integer(k);
-  end function;
+  -- Store tensor elements in a linear address space.
 
-  ------------------------------------------------------------------------------
-  -- Constants
-  ------------------------------------------------------------------------------
+  type tensor_buffer_t is array(0 to CONTROL_SIZE ** 3 - 1) of std_logic_vector(DATA_SIZE - 1 downto 0);
 
   ------------------------------------------------------------------------------
   -- Signals
   ------------------------------------------------------------------------------
 
   -- Finite State Machine
-  signal product_ctrl_fsm_int : product_ctrl_fsm;
+  signal product_ctrl_fsm_int : product_ctrl_fsm_t;
 
-  -- Buffer
-  signal tensor_a_int : tensor_buffer;
+  -- Working storage for the current tensor data.
+  signal tensor_a_int : tensor_buffer_t;
   signal matrix_b_int : matrix_buffer;
 
   -- Control Internal
-  signal index_i_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_j_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_k_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
-  signal index_m_loop : std_logic_vector(CONTROL_SIZE-1 downto 0);
+  signal index_i_loop : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal index_j_loop : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal index_k_loop : std_logic_vector(CONTROL_SIZE - 1 downto 0);
+  signal index_m_loop : std_logic_vector(CONTROL_SIZE - 1 downto 0);
 
+  -- Track the received operand elements for the current operation.
   signal data_a_in_i_product_int : std_logic;
   signal data_a_in_j_product_int : std_logic;
   signal data_a_in_k_product_int : std_logic;
@@ -148,30 +153,47 @@ architecture accelerator_tensor_matrix_product_architecture of accelerator_tenso
   signal data_b_in_j_product_int : std_logic;
 
   -- SCALAR ADDER
-  -- CONTROL
+  -- Request and completion for the scalar floating-point adder.
   signal start_scalar_float_adder : std_logic;
   signal ready_scalar_float_adder : std_logic;
 
+  -- Addition or subtraction selector for the scalar unit.
   signal operation_scalar_float_adder : std_logic;
 
-  -- DATA
-  signal data_a_in_scalar_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_scalar_float_adder : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Operand words supplied to the scalar unit.
+  signal data_a_in_scalar_float_adder : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_scalar_float_adder : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_scalar_float_adder     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Scalar result and arithmetic status.
+  signal data_out_scalar_float_adder     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_scalar_float_adder : std_logic;
 
   -- SCALAR MULTIPLIER
-  -- CONTROL
+  -- Request and completion for the scalar floating-point multiplier.
   signal start_scalar_float_multiplier : std_logic;
   signal ready_scalar_float_multiplier : std_logic;
 
-  -- DATA
-  signal data_a_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
-  signal data_b_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Operand words supplied to the scalar unit.
+  signal data_a_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE - 1 downto 0);
+  signal data_b_in_scalar_float_multiplier : std_logic_vector(DATA_SIZE - 1 downto 0);
 
-  signal data_out_scalar_float_multiplier     : std_logic_vector(DATA_SIZE-1 downto 0);
+  -- Scalar result and arithmetic status.
+  signal data_out_scalar_float_multiplier     : std_logic_vector(DATA_SIZE - 1 downto 0);
   signal overflow_out_scalar_float_multiplier : std_logic;
+
+  -- Store the innermost axis contiguously in a single memory.
+
+  function tensor_index (
+    -- Unsigned tensor coordinates in outer-to-inner order.
+    i : unsigned;
+    j : unsigned;
+    k : unsigned
+  ) return natural is
+  begin
+
+    return (to_integer(i) * CONTROL_SIZE + to_integer(j)) * CONTROL_SIZE + to_integer(k);
+
+  end function;
 
 begin
 
@@ -181,24 +203,25 @@ begin
 
   -- DATA_OUT = DATA_A_IN · DATA_B_IN
 
-  -- CONTROL
-  ctrl_fsm : process(CLK, RST)
+  -- Advance on rising clock edges with asynchronous active-low reset.
+  p_control : process (clk, rst)
   begin
-    if (RST = '0') then
-      product_ctrl_fsm_int <= STARTER_STATE;
+
+    if (rst = '0') then
+      product_ctrl_fsm_int <= STATE_STARTER;
 
       -- Data Outputs
-      DATA_OUT <= ZERO_DATA;
+      data_out <= ZERO_DATA;
 
       -- Control Outputs
-      READY <= '0';
+      ready <= '0';
 
-      DATA_I_ENABLE <= '0';
-      DATA_J_ENABLE <= '0';
-      DATA_K_ENABLE <= '0';
+      data_i_enable <= '0';
+      data_j_enable <= '0';
+      data_k_enable <= '0';
 
-      DATA_OUT_I_ENABLE <= '0';
-      DATA_OUT_J_ENABLE <= '0';
+      data_out_i_enable <= '0';
+      data_out_j_enable <= '0';
 
       -- Control Internal
       start_scalar_float_adder      <= '0';
@@ -223,21 +246,22 @@ begin
 
       data_a_in_scalar_float_multiplier <= ZERO_DATA;
       data_b_in_scalar_float_multiplier <= ZERO_DATA;
-
-    elsif (rising_edge(CLK)) then
+    elsif (rising_edge(clk)) then
 
       case product_ctrl_fsm_int is
-        when STARTER_STATE =>           -- STEP 0
-          -- Control Outputs
-          DATA_OUT_I_ENABLE <= '0';
-          DATA_OUT_J_ENABLE <= '0';
 
-          if (START = '1') then
-            if ((unsigned(SIZE_A_I_IN) = unsigned(SIZE_B_I_IN)) and (unsigned(SIZE_A_K_IN) = unsigned(SIZE_B_J_IN))) then
+        when STATE_STARTER => -- STEP 0
+
+          -- Control Outputs
+          data_out_i_enable <= '0';
+          data_out_j_enable <= '0';
+
+          if (start = '1') then
+            if ((unsigned(size_a_i_in) = unsigned(size_b_i_in)) and (unsigned(size_a_k_in) = unsigned(size_b_j_in))) then
               -- Control Outputs
-              DATA_I_ENABLE <= '1';
-              DATA_J_ENABLE <= '1';
-              DATA_K_ENABLE <= '1';
+              data_i_enable <= '1';
+              data_j_enable <= '1';
+              data_k_enable <= '1';
 
               -- Control Internal
               index_i_loop <= ZERO_CONTROL;
@@ -246,25 +270,25 @@ begin
               index_m_loop <= ZERO_CONTROL;
 
               -- FSM Control
-              product_ctrl_fsm_int <= INPUT_I_STATE;
+              product_ctrl_fsm_int <= STATE_INPUT_I;
             else
               -- Control Outputs
-              READY <= '1';
+              ready <= '1';
             end if;
           else
             -- Control Outputs
-            READY <= '0';
+            ready <= '0';
 
-            DATA_I_ENABLE <= '0';
-            DATA_J_ENABLE <= '0';
-            DATA_K_ENABLE <= '0';
+            data_i_enable <= '0';
+            data_j_enable <= '0';
+            data_k_enable <= '0';
           end if;
 
-        when INPUT_I_STATE =>           -- STEP 1
+        when STATE_INPUT_I => -- STEP 1
 
-          if ((DATA_A_IN_I_ENABLE = '1') and (DATA_A_IN_J_ENABLE = '1') and (DATA_A_IN_K_ENABLE = '1')) then
+          if ((data_a_in_i_enable = '1') and (data_a_in_j_enable = '1') and (data_a_in_k_enable = '1')) then
             -- Data Inputs
-            tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= DATA_A_IN;
+            tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= data_a_in;
 
             -- Control Internal
             data_a_in_i_product_int <= '1';
@@ -272,9 +296,9 @@ begin
             data_a_in_k_product_int <= '1';
           end if;
 
-          if ((DATA_B_IN_I_ENABLE = '1') and (DATA_B_IN_J_ENABLE = '1')) then
+          if ((data_b_in_i_enable = '1') and (data_b_in_j_enable = '1')) then
             -- Data Inputs
-            matrix_b_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop))) <= DATA_B_IN;
+            matrix_b_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop))) <= data_b_in;
 
             -- Control Internal
             data_b_in_i_product_int <= '1';
@@ -282,9 +306,9 @@ begin
           end if;
 
           -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
+          data_i_enable <= '0';
+          data_j_enable <= '0';
+          data_k_enable <= '0';
 
           if (data_a_in_i_product_int = '1' and data_a_in_j_product_int = '1' and data_a_in_k_product_int = '1' and data_b_in_i_product_int = '1' and data_b_in_j_product_int = '1') then
             -- Control Internal
@@ -295,31 +319,31 @@ begin
             data_b_in_j_product_int <= '0';
 
             -- FSM Control
-            product_ctrl_fsm_int <= ENDER_K_STATE;
+            product_ctrl_fsm_int <= STATE_ENDER_K;
           end if;
 
-        when INPUT_J_STATE =>           -- STEP 2
+        when STATE_INPUT_J => -- STEP 2
 
-          if ((DATA_A_IN_J_ENABLE = '1') and (DATA_A_IN_K_ENABLE = '1')) then
+          if ((data_a_in_j_enable = '1') and (data_a_in_k_enable = '1')) then
             -- Data Inputs
-            tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= DATA_A_IN;
+            tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= data_a_in;
 
             -- Control Internal
             data_a_in_j_product_int <= '1';
             data_a_in_k_product_int <= '1';
           end if;
 
-          if (DATA_B_IN_J_ENABLE = '1') then
+          if (data_b_in_j_enable = '1') then
             -- Data Inputs
-            matrix_b_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop))) <= DATA_B_IN;
+            matrix_b_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop))) <= data_b_in;
 
             -- Control Internal
             data_b_in_j_product_int <= '1';
           end if;
 
           -- Control Outputs
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
+          data_j_enable <= '0';
+          data_k_enable <= '0';
 
           if (data_a_in_j_product_int = '1' and data_a_in_k_product_int = '1' and data_b_in_j_product_int = '1') then
             -- Control Internal
@@ -328,45 +352,45 @@ begin
             data_b_in_j_product_int <= '0';
 
             -- FSM Control
-            if (unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL)) then
-              product_ctrl_fsm_int <= ENDER_J_STATE;
+            if (unsigned(index_k_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL)) then
+              product_ctrl_fsm_int <= STATE_ENDER_J;
             else
-              product_ctrl_fsm_int <= ENDER_K_STATE;
+              product_ctrl_fsm_int <= STATE_ENDER_K;
             end if;
           end if;
 
-        when INPUT_K_STATE =>           -- STEP 3
+        when STATE_INPUT_K => -- STEP 3
 
-          if (DATA_A_IN_K_ENABLE = '1') then
+          if (data_a_in_k_enable = '1') then
             -- Data Inputs
-            tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= DATA_A_IN;
+            tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop))) <= data_a_in;
 
             -- FSM Control
-            if (unsigned(index_j_loop) = unsigned(SIZE_A_J_IN)-unsigned(ONE_CONTROL) and unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL)) then
-              product_ctrl_fsm_int <= ENDER_I_STATE;
-            elsif (unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL)) then
-              product_ctrl_fsm_int <= ENDER_J_STATE;
+            if (unsigned(index_j_loop) = unsigned(size_a_j_in) - unsigned(ONE_CONTROL) and unsigned(index_k_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL)) then
+              product_ctrl_fsm_int <= STATE_ENDER_I;
+            elsif (unsigned(index_k_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL)) then
+              product_ctrl_fsm_int <= STATE_ENDER_J;
             else
-              product_ctrl_fsm_int <= ENDER_K_STATE;
+              product_ctrl_fsm_int <= STATE_ENDER_K;
             end if;
           end if;
 
           -- Control Outputs
-          DATA_K_ENABLE <= '0';
+          data_k_enable <= '0';
 
-        when ENDER_I_STATE =>           -- STEP 4
+        when STATE_ENDER_I => -- STEP 4
 
-          if ((unsigned(index_i_loop) = unsigned(SIZE_A_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_A_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL))) then  -- Control Internal
+          if ((unsigned(index_i_loop) = unsigned(size_a_i_in) - unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(size_a_j_in) - unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL))) then -- Control Internal
             index_i_loop <= ZERO_CONTROL;
             index_j_loop <= ZERO_CONTROL;
             index_k_loop <= ZERO_CONTROL;
 
             -- FSM Control
-            product_ctrl_fsm_int <= CLEAN_I_STATE;
-          elsif ((unsigned(index_i_loop) < unsigned(SIZE_A_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_A_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL))) then  -- Control Outputs
-            DATA_I_ENABLE <= '1';
-            DATA_J_ENABLE <= '1';
-            DATA_K_ENABLE <= '1';
+            product_ctrl_fsm_int <= STATE_CLEAN_I;
+          elsif ((unsigned(index_i_loop) < unsigned(size_a_i_in) - unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(size_a_j_in) - unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL))) then -- Control Outputs
+            data_i_enable <= '1';
+            data_j_enable <= '1';
+            data_k_enable <= '1';
 
             -- Control Internal
             index_i_loop <= std_logic_vector(unsigned(index_i_loop) + unsigned(ONE_CONTROL));
@@ -374,106 +398,106 @@ begin
             index_k_loop <= ZERO_CONTROL;
 
             -- FSM Control
-            product_ctrl_fsm_int <= INPUT_I_STATE;
+            product_ctrl_fsm_int <= STATE_INPUT_I;
           end if;
 
-        when ENDER_J_STATE =>           -- STEP 5
+        when STATE_ENDER_J => -- STEP 5
 
-          if ((unsigned(index_j_loop) < unsigned(SIZE_A_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL))) then  -- Control Outputs
-            DATA_J_ENABLE <= '1';
-            DATA_K_ENABLE <= '1';
+          if ((unsigned(index_j_loop) < unsigned(size_a_j_in) - unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL))) then -- Control Outputs
+            data_j_enable <= '1';
+            data_k_enable <= '1';
 
             -- Control Internal
             index_j_loop <= std_logic_vector(unsigned(index_j_loop) + unsigned(ONE_CONTROL));
             index_k_loop <= ZERO_CONTROL;
 
             -- FSM Control
-            product_ctrl_fsm_int <= INPUT_J_STATE;
+            product_ctrl_fsm_int <= STATE_INPUT_J;
           end if;
 
-        when ENDER_K_STATE =>           -- STEP 6
+        when STATE_ENDER_K => -- STEP 6
 
-          if (unsigned(index_k_loop) < unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL)) then  -- Control Outputs
-            DATA_K_ENABLE <= '1';
+          if (unsigned(index_k_loop) < unsigned(size_a_k_in) - unsigned(ONE_CONTROL)) then -- Control Outputs
+            data_k_enable <= '1';
 
             -- Control Internal
             index_k_loop <= std_logic_vector(unsigned(index_k_loop) + unsigned(ONE_CONTROL));
 
             -- FSM Control
-            product_ctrl_fsm_int <= INPUT_K_STATE;
+            product_ctrl_fsm_int <= STATE_INPUT_K;
           end if;
 
-        when CLEAN_I_STATE =>           -- STEP 7
+        when STATE_CLEAN_I => -- STEP 7
 
           -- Data Inputs
           data_a_in_scalar_float_multiplier <= tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop)));
           data_b_in_scalar_float_multiplier <= matrix_b_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)));
 
           -- Control Outputs
-          DATA_I_ENABLE <= '0';
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
+          data_i_enable <= '0';
+          data_j_enable <= '0';
+          data_k_enable <= '0';
 
-          DATA_OUT_I_ENABLE <= '0';
-          DATA_OUT_J_ENABLE <= '0';
+          data_out_i_enable <= '0';
+          data_out_j_enable <= '0';
 
           -- Control Internal
           start_scalar_float_multiplier <= '1';
 
           -- FSM Control
-          if ((unsigned(index_j_loop) = unsigned(SIZE_A_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL))) then
-            product_ctrl_fsm_int <= SCALAR_MULTIPLIER_I_STATE;
-          elsif (unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL)) then
-            product_ctrl_fsm_int <= SCALAR_MULTIPLIER_J_STATE;
+          if ((unsigned(index_j_loop) = unsigned(size_a_j_in) - unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL))) then
+            product_ctrl_fsm_int <= STATE_SCALAR_MULTIPLIER_I;
+          elsif (unsigned(index_k_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL)) then
+            product_ctrl_fsm_int <= STATE_SCALAR_MULTIPLIER_J;
           else
-            product_ctrl_fsm_int <= SCALAR_MULTIPLIER_K_STATE;
+            product_ctrl_fsm_int <= STATE_SCALAR_MULTIPLIER_K;
           end if;
 
-        when CLEAN_J_STATE =>           -- STEP 8
+        when STATE_CLEAN_J => -- STEP 8
 
           -- Data Inputs
           data_a_in_scalar_float_multiplier <= tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop)));
           data_b_in_scalar_float_multiplier <= matrix_b_int(to_integer(unsigned(index_i_loop)), to_integer(unsigned(index_j_loop)));
 
           -- Control Outputs
-          DATA_J_ENABLE <= '0';
-          DATA_K_ENABLE <= '0';
+          data_j_enable <= '0';
+          data_k_enable <= '0';
 
-          DATA_OUT_J_ENABLE <= '0';
+          data_out_j_enable <= '0';
 
           -- Control Internal
           start_scalar_float_multiplier <= '1';
 
           -- FSM Control
-          if ((unsigned(index_j_loop) = unsigned(SIZE_A_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL))) then
-            product_ctrl_fsm_int <= SCALAR_MULTIPLIER_I_STATE;
-          elsif (unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL)) then
-            product_ctrl_fsm_int <= SCALAR_MULTIPLIER_J_STATE;
+          if ((unsigned(index_j_loop) = unsigned(size_a_j_in) - unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL))) then
+            product_ctrl_fsm_int <= STATE_SCALAR_MULTIPLIER_I;
+          elsif (unsigned(index_k_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL)) then
+            product_ctrl_fsm_int <= STATE_SCALAR_MULTIPLIER_J;
           else
-            product_ctrl_fsm_int <= SCALAR_MULTIPLIER_K_STATE;
+            product_ctrl_fsm_int <= STATE_SCALAR_MULTIPLIER_K;
           end if;
 
-        when CLEAN_K_STATE =>           -- STEP 9
+        when STATE_CLEAN_K => -- STEP 9
 
           -- Data Inputs
           data_a_in_scalar_float_multiplier <= tensor_a_int(tensor_index(unsigned(index_i_loop), unsigned(index_j_loop), unsigned(index_k_loop)));
 
           -- Control Outputs
-          DATA_K_ENABLE <= '0';
+          data_k_enable <= '0';
 
           -- Control Internal
           start_scalar_float_multiplier <= '1';
 
           -- FSM Control
-          if ((unsigned(index_j_loop) = unsigned(SIZE_A_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL))) then
-            product_ctrl_fsm_int <= SCALAR_MULTIPLIER_I_STATE;
-          elsif (unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL)) then
-            product_ctrl_fsm_int <= SCALAR_MULTIPLIER_J_STATE;
+          if ((unsigned(index_j_loop) = unsigned(size_a_j_in) - unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL))) then
+            product_ctrl_fsm_int <= STATE_SCALAR_MULTIPLIER_I;
+          elsif (unsigned(index_k_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL)) then
+            product_ctrl_fsm_int <= STATE_SCALAR_MULTIPLIER_J;
           else
-            product_ctrl_fsm_int <= SCALAR_MULTIPLIER_K_STATE;
+            product_ctrl_fsm_int <= STATE_SCALAR_MULTIPLIER_K;
           end if;
 
-        when SCALAR_MULTIPLIER_I_STATE =>  -- STEP 10
+        when STATE_SCALAR_MULTIPLIER_I => -- STEP 10
 
           if (ready_scalar_float_multiplier = '1') then
             -- Control Internal
@@ -491,13 +515,13 @@ begin
             end if;
 
             -- FSM Control
-            product_ctrl_fsm_int <= SCALAR_ADDER_I_STATE;
+            product_ctrl_fsm_int <= STATE_SCALAR_ADDER_I;
           else
             -- Control Internal
             start_scalar_float_multiplier <= '0';
           end if;
 
-        when SCALAR_MULTIPLIER_J_STATE =>  -- STEP 11
+        when STATE_SCALAR_MULTIPLIER_J => -- STEP 11
 
           if (ready_scalar_float_multiplier = '1') then
             -- Control Internal
@@ -515,13 +539,13 @@ begin
             end if;
 
             -- FSM Control
-            product_ctrl_fsm_int <= SCALAR_ADDER_J_STATE;
+            product_ctrl_fsm_int <= STATE_SCALAR_ADDER_J;
           else
             -- Control Internal
             start_scalar_float_multiplier <= '0';
           end if;
 
-        when SCALAR_MULTIPLIER_K_STATE =>  -- STEP 12
+        when STATE_SCALAR_MULTIPLIER_K => -- STEP 12
 
           if (ready_scalar_float_multiplier = '1') then
             -- Control Internal
@@ -539,25 +563,25 @@ begin
             end if;
 
             -- FSM Control
-            product_ctrl_fsm_int <= SCALAR_ADDER_K_STATE;
+            product_ctrl_fsm_int <= STATE_SCALAR_ADDER_K;
           else
             -- Control Internal
             start_scalar_float_multiplier <= '0';
           end if;
 
-        when SCALAR_ADDER_I_STATE =>    -- STEP 13
+        when STATE_SCALAR_ADDER_I => -- STEP 13
 
           if (ready_scalar_float_adder = '1') then
-            if ((unsigned(index_i_loop) = unsigned(SIZE_A_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_A_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL))) then
-              if (unsigned(index_m_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL)) then
+            if ((unsigned(index_i_loop) = unsigned(size_a_i_in) - unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(size_a_j_in) - unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL))) then
+              if (unsigned(index_m_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL)) then
                 -- Data Outputs
-                DATA_OUT <= data_out_scalar_float_adder;
+                data_out <= data_out_scalar_float_adder;
 
                 -- Control Outputs
-                DATA_OUT_I_ENABLE <= '1';
-                DATA_OUT_J_ENABLE <= '1';
+                data_out_i_enable <= '1';
+                data_out_j_enable <= '1';
 
-                READY <= '1';
+                ready <= '1';
 
                 -- Control Internal
                 index_i_loop <= ZERO_CONTROL;
@@ -566,84 +590,84 @@ begin
                 index_m_loop <= ZERO_CONTROL;
 
                 -- FSM Control
-                product_ctrl_fsm_int <= STARTER_STATE;
+                product_ctrl_fsm_int <= STATE_STARTER;
               else
                 -- Control Internal
-                index_m_loop <= std_logic_vector(unsigned(index_m_loop)+unsigned(ONE_CONTROL));
+                index_m_loop <= std_logic_vector(unsigned(index_m_loop) + unsigned(ONE_CONTROL));
 
                 -- FSM Control
-                product_ctrl_fsm_int <= CLEAN_I_STATE;
+                product_ctrl_fsm_int <= STATE_CLEAN_I;
               end if;
-            elsif ((unsigned(index_i_loop) < unsigned(SIZE_A_I_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(SIZE_A_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL))) then
-              if (unsigned(index_m_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL)) then
+            elsif ((unsigned(index_i_loop) < unsigned(size_a_i_in) - unsigned(ONE_CONTROL)) and (unsigned(index_j_loop) = unsigned(size_a_j_in) - unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL))) then
+              if (unsigned(index_m_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL)) then
                 -- Data Outputs
-                DATA_OUT <= data_out_scalar_float_adder;
+                data_out <= data_out_scalar_float_adder;
 
                 -- Control Outputs
-                DATA_OUT_I_ENABLE <= '1';
-                DATA_OUT_J_ENABLE <= '1';
+                data_out_i_enable <= '1';
+                data_out_j_enable <= '1';
 
                 -- Control Internal
-                index_i_loop <= std_logic_vector(unsigned(index_i_loop)+unsigned(ONE_CONTROL));
+                index_i_loop <= std_logic_vector(unsigned(index_i_loop) + unsigned(ONE_CONTROL));
                 index_j_loop <= ZERO_CONTROL;
                 index_k_loop <= ZERO_CONTROL;
                 index_m_loop <= ZERO_CONTROL;
               else
                 -- Control Internal
-                index_m_loop <= std_logic_vector(unsigned(index_m_loop)+unsigned(ONE_CONTROL));
+                index_m_loop <= std_logic_vector(unsigned(index_m_loop) + unsigned(ONE_CONTROL));
               end if;
 
               -- FSM Control
-              product_ctrl_fsm_int <= CLEAN_I_STATE;
+              product_ctrl_fsm_int <= STATE_CLEAN_I;
             end if;
           else
             -- Control Internal
             start_scalar_float_adder <= '0';
           end if;
 
-        when SCALAR_ADDER_J_STATE =>    -- STEP 14
+        when STATE_SCALAR_ADDER_J => -- STEP 14
 
           if (ready_scalar_float_adder = '1') then
-            if ((unsigned(index_j_loop) < unsigned(SIZE_A_J_IN)-unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL))) then
-              if (unsigned(index_m_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL)) then
+            if ((unsigned(index_j_loop) < unsigned(size_a_j_in) - unsigned(ONE_CONTROL)) and (unsigned(index_k_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL))) then
+              if (unsigned(index_m_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL)) then
                 -- Data Outputs
-                DATA_OUT <= data_out_scalar_float_adder;
+                data_out <= data_out_scalar_float_adder;
 
                 -- Control Outputs
-                DATA_OUT_J_ENABLE <= '1';
+                data_out_j_enable <= '1';
 
                 -- Control Internal
-                index_j_loop <= std_logic_vector(unsigned(index_j_loop)+unsigned(ONE_CONTROL));
+                index_j_loop <= std_logic_vector(unsigned(index_j_loop) + unsigned(ONE_CONTROL));
                 index_k_loop <= ZERO_CONTROL;
                 index_m_loop <= ZERO_CONTROL;
               else
                 -- Control Internal
-                index_m_loop <= std_logic_vector(unsigned(index_m_loop)+unsigned(ONE_CONTROL));
+                index_m_loop <= std_logic_vector(unsigned(index_m_loop) + unsigned(ONE_CONTROL));
               end if;
 
               -- FSM Control
-              product_ctrl_fsm_int <= CLEAN_J_STATE;
+              product_ctrl_fsm_int <= STATE_CLEAN_J;
             end if;
           else
             -- Control Internal
             start_scalar_float_adder <= '0';
           end if;
 
-        when SCALAR_ADDER_K_STATE =>    -- STEP 15
+        when STATE_SCALAR_ADDER_K => -- STEP 15
 
           if (ready_scalar_float_adder = '1') then
-            if (unsigned(index_k_loop) < unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL)) then
-              if (unsigned(index_m_loop) = unsigned(SIZE_A_K_IN)-unsigned(ONE_CONTROL)) then
+            if (unsigned(index_k_loop) < unsigned(size_a_k_in) - unsigned(ONE_CONTROL)) then
+              if (unsigned(index_m_loop) = unsigned(size_a_k_in) - unsigned(ONE_CONTROL)) then
                 -- Control Internal
-                index_k_loop <= std_logic_vector(unsigned(index_k_loop)+unsigned(ONE_CONTROL));
+                index_k_loop <= std_logic_vector(unsigned(index_k_loop) + unsigned(ONE_CONTROL));
                 index_m_loop <= ZERO_CONTROL;
               else
                 -- Control Internal
-                index_m_loop <= std_logic_vector(unsigned(index_m_loop)+unsigned(ONE_CONTROL));
+                index_m_loop <= std_logic_vector(unsigned(index_m_loop) + unsigned(ONE_CONTROL));
               end if;
 
               -- FSM Control
-              product_ctrl_fsm_int <= CLEAN_K_STATE;
+              product_ctrl_fsm_int <= STATE_CLEAN_K;
             end if;
           else
             -- Control Internal
@@ -651,58 +675,62 @@ begin
           end if;
 
         when others =>
+
           -- FSM Control
-          product_ctrl_fsm_int <= STARTER_STATE;
+          product_ctrl_fsm_int <= STATE_STARTER;
+
       end case;
+
     end if;
-  end process;
+
+  end process p_control;
 
   -- SCALAR ADDER
-  scalar_float_adder : accelerator_scalar_float_adder
+  u_scalar_float_adder : accelerator_scalar_float_adder
     generic map (
       DATA_SIZE    => DATA_SIZE,
       CONTROL_SIZE => CONTROL_SIZE
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       -- CONTROL
-      START => start_scalar_float_adder,
-      READY => ready_scalar_float_adder,
+      start => start_scalar_float_adder,
+      ready => ready_scalar_float_adder,
 
-      OPERATION => operation_scalar_float_adder,
+      operation => operation_scalar_float_adder,
 
       -- DATA
-      DATA_A_IN => data_a_in_scalar_float_adder,
-      DATA_B_IN => data_b_in_scalar_float_adder,
+      data_a_in => data_a_in_scalar_float_adder,
+      data_b_in => data_b_in_scalar_float_adder,
 
-      DATA_OUT     => data_out_scalar_float_adder,
-      OVERFLOW_OUT => overflow_out_scalar_float_adder
-      );
+      data_out     => data_out_scalar_float_adder,
+      overflow_out => overflow_out_scalar_float_adder
+    );
 
   -- SCALAR MULTIPLIER
-  scalar_float_multiplier : accelerator_scalar_float_multiplier
+  u_scalar_float_multiplier : accelerator_scalar_float_multiplier
     generic map (
       DATA_SIZE    => DATA_SIZE,
       CONTROL_SIZE => CONTROL_SIZE
-      )
+    )
     port map (
       -- GLOBAL
-      CLK => CLK,
-      RST => RST,
+      clk => clk,
+      rst => rst,
 
       -- CONTROL
-      START => start_scalar_float_multiplier,
-      READY => ready_scalar_float_multiplier,
+      start => start_scalar_float_multiplier,
+      ready => ready_scalar_float_multiplier,
 
       -- DATA
-      DATA_A_IN => data_a_in_scalar_float_multiplier,
-      DATA_B_IN => data_b_in_scalar_float_multiplier,
+      data_a_in => data_a_in_scalar_float_multiplier,
+      data_b_in => data_b_in_scalar_float_multiplier,
 
-      DATA_OUT     => data_out_scalar_float_multiplier,
-      OVERFLOW_OUT => overflow_out_scalar_float_multiplier
-      );
+      data_out     => data_out_scalar_float_multiplier,
+      overflow_out => overflow_out_scalar_float_multiplier
+    );
 
-end architecture;
+end architecture accelerator_tensor_matrix_product_architecture;

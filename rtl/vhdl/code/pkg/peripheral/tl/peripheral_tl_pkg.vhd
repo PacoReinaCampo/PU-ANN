@@ -40,18 +40,20 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
 
+-- Define the TileLink interface parameters used by peripheral adapters.
 package peripheral_tl_pkg is
 
-  constant TL_ADDR_WIDTH : integer := 32;
-  constant TL_DATA_WIDTH : integer := 32;
-  constant TL_SOURCE_WIDTH : integer := 4;
-  constant TL_PUT_FULL : std_logic_vector(2 downto 0) := "000";
-  constant TL_PUT_PARTIAL : std_logic_vector(2 downto 0) := "001";
-  constant TL_GET : std_logic_vector(2 downto 0) := "100";
-  constant TL_ACCESS_ACK : std_logic_vector(2 downto 0) := "000";
+  -- TileLink field widths and request and response opcodes.
+  constant TL_ADDR_WIDTH      : integer                      := 32;
+  constant TL_DATA_WIDTH      : integer                      := 32;
+  constant TL_SOURCE_WIDTH    : integer                      := 4;
+  constant TL_PUT_FULL        : std_logic_vector(2 downto 0) := "000";
+  constant TL_PUT_PARTIAL     : std_logic_vector(2 downto 0) := "001";
+  constant TL_GET             : std_logic_vector(2 downto 0) := "100";
+  constant TL_ACCESS_ACK      : std_logic_vector(2 downto 0) := "000";
   constant TL_ACCESS_ACK_DATA : std_logic_vector(2 downto 0) := "001";
 
-end peripheral_tl_pkg;
+end package peripheral_tl_pkg;

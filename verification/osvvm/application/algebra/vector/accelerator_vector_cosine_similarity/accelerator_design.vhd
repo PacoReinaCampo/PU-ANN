@@ -39,22 +39,29 @@
 --   Paco Reina Campo <pacoreinacampo@queenfield.tech>
 
 library ieee;
-use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
+  use ieee.std_logic_1164.all;
+  use ieee.numeric_std.all;
+
+-- Register the ripple-carry sum on the rising edge. Active-low reset clears the sum and carry.
 
 entity accelerator_design is
   generic (
+    -- Set the operand width before allowing one more bit for carry.
     DATA_SIZE : positive := 4
-    );
+  );
   port (
-    CLK : in std_logic;
-    RST : in std_logic;
+    -- Register on rising edges and clear asynchronously on low reset.
+    clk : in    std_logic;
+    rst : in    std_logic;
 
-    DATA_A_IN : in  unsigned(DATA_SIZE-1 downto 0);
-    DATA_B_IN : in  unsigned(DATA_SIZE-1 downto 0);
-    DATA_OUT  : out unsigned(DATA_SIZE downto 0)
-    );
+    -- The sum has one more bit than either unsigned operand.
+    data_a_in : in    unsigned(DATA_SIZE - 1 downto 0);
+    data_b_in : in    unsigned(DATA_SIZE - 1 downto 0);
+    data_out  : out   unsigned(DATA_SIZE downto 0)
+  );
 end entity accelerator_design;
+
+-- Propagate carry through the operand bits within a single cycle.
 
 architecture accelerator_design_architecture of accelerator_design is
 
@@ -64,28 +71,36 @@ begin
   -- Body
   ------------------------------------------------------------------------------
 
-  design : process (CLK, RST) is
-    variable carry_int : std_logic;
-  begin
-    if(RST = '0') then
-      DATA_OUT <= (others => '0');
-    elsif(rising_edge(CLK)) then
-      carry_int := '0';
+  -- Propagate carry from one bit position to the next.
+  p_ripple_sum : process (clk, rst) is
 
-      for index_loop in 0 to DATA_SIZE-1 loop
-        if(index_loop = 0) then
-          DATA_OUT(index_loop) <= DATA_A_IN(index_loop) xor DATA_B_IN(index_loop);
+    -- Retain intermediate carry during bitwise addition.
+    variable carry : std_logic;
+
+  begin
+
+    if (rst = '0') then
+      data_out <= (others => '0');
+    elsif (rising_edge(clk)) then
+      carry := '0';
+
+      for bit_index in 0 to DATA_SIZE - 1 loop
+
+        if (bit_index = 0) then
+          data_out(bit_index) <= data_a_in(bit_index) xor data_b_in(bit_index);
         else
-          DATA_OUT(index_loop) <= DATA_A_IN(index_loop) xor DATA_B_IN(index_loop) xor carry_int;
+          data_out(bit_index) <= data_a_in(bit_index) xor data_b_in(bit_index) xor carry;
         end if;
 
-        carry_int := (DATA_A_IN(index_loop) and DATA_B_IN(index_loop)) or
-                     (DATA_A_IN(index_loop) and carry_int) or
-                     (DATA_B_IN(index_loop) and carry_int);
+        carry := (data_a_in(bit_index) and data_b_in(bit_index)) or
+                 (data_a_in(bit_index) and carry) or
+                 (data_b_in(bit_index) and carry);
+
       end loop;
 
-      DATA_OUT(DATA_SIZE) <= carry_int;
+      data_out(DATA_SIZE) <= carry;
     end if;
-  end process design;
+
+  end process p_ripple_sum;
 
 end architecture accelerator_design_architecture;
